@@ -6,6 +6,7 @@ import { useTapGuard } from '../../hooks/useAntiDoubleTap';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 import { Player, RoundDelta } from '../../types/game';
 import { soundManager, triggerHaptic } from '../../utils/soundManager';
+import { pickUnseenItem } from '../../utils/usedItemsMemory';
 import { ActiveTurnBanner } from '../ActiveTurnBanner';
 import { ConfirmModal } from '../ConfirmModal';
 import { LeaderboardScreen } from '../LeaderboardScreen';
@@ -61,7 +62,6 @@ export const FootballAuctionFlow: React.FC<FootballAuctionFlowProps> = ({
   const [deltasMap, setDeltasMap] = useState<Record<string, number>>({});
   const [roundDeltas, setRoundDeltas] = useState<RoundDelta[]>([]);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
-  const usedPromptIdsRef = useRef<Set<string>>(new Set());
   const roundSettledRef = useRef<boolean>(false);
 
   const isRoundInProgress = phase === 'BIDDING' || phase === 'VERIFYING';
@@ -78,14 +78,11 @@ export const FootballAuctionFlow: React.FC<FootballAuctionFlowProps> = ({
   };
 
   const pickNextPrompt = (): FootballAuctionPrompt => {
-    let available = scopedPrompts.filter((p) => !usedPromptIdsRef.current.has(p.id));
-    if (available.length === 0) {
-      usedPromptIdsRef.current.clear();
-      available = scopedPrompts;
-    }
-    const chosen = available[Math.floor(Math.random() * available.length)] ?? scopedPrompts[0];
-    usedPromptIdsRef.current.add(chosen.id);
-    return chosen;
+    const chosenId = pickUnseenItem(
+      `fb_auction:${settings.scope}`,
+      scopedPrompts.map((p) => p.id)
+    );
+    return scopedPrompts.find((p) => p.id === chosenId) ?? scopedPrompts[0];
   };
 
   const finishVerification = (won: boolean, finalCount: number) => {
@@ -137,7 +134,6 @@ export const FootballAuctionFlow: React.FC<FootballAuctionFlowProps> = ({
   const handleStartAuction = guard(() => {
     soundManager.unlock();
     soundManager.play('next');
-    usedPromptIdsRef.current.clear();
     setRoundNum(1);
     setDeltasMap({});
     setRoundDeltas([]);

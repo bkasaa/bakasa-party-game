@@ -9,6 +9,8 @@ export type AppScreen =
   | 'FORGER_GAME'
   | 'COURT_GAME'
   | 'HEADSUP_GAME'
+  | 'GENERAL_THREE_GAME'
+  | 'GENERAL_CHARADES_GAME'
   | 'ARCADE_SETUP'
   | 'ARCADE_HUB'
   | 'ARCADE_PAINT'
@@ -39,7 +41,9 @@ export type GameId =
   | 'draw'
   | 'forger'
   | 'court'
-  | 'headsup';
+  | 'headsup'
+  | 'general_three'
+  | 'general_charades';
 
 export type FootballGameId =
   | 'football_spy'

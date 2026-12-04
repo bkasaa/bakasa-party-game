@@ -54,6 +54,8 @@ type TournamentGameId =
   | 'bomb_classic'
   | 'draw'
   | 'forger'
+  | 'general_three'
+  | 'general_charades'
   | 'football_spy'
   | 'football_password'
   | 'football_chain'
@@ -78,6 +80,8 @@ const TOURNAMENT_CATALOG: TournamentGameMeta[] = [
   { id: 'bomb_classic', title: 'القنبلة', section: 'ألعاب القعدة' },
   { id: 'draw', title: 'رسمة في 10 ثواني', section: 'ألعاب القعدة' },
   { id: 'forger', title: 'المزور (3+)', section: 'ألعاب القعدة', minPlayers: 3 },
+  { id: 'general_three', title: 'قول 3 في العام 🎯', section: 'ألعاب القعدة' },
+  { id: 'general_charades', title: 'خمن في العام 🎙️', section: 'ألعاب القعدة' },
   { id: 'football_spy', title: 'جاسوس الكورة', section: 'قعدة اللاعيبة ⚽' },
   { id: 'football_password', title: 'كلمة السر', section: 'قعدة اللاعيبة ⚽' },
   { id: 'football_chain', title: 'قول اسم لاعب', section: 'قعدة اللاعيبة ⚽' },
@@ -258,6 +262,24 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
         )}
         {currentGameId === 'forger' && (
           <ForgerGameFlow
+            players={tournamentPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
+        {currentGameId === 'general_three' && (
+          <FootballThreeGameFlow
+            variant="general"
+            players={tournamentPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
+        {currentGameId === 'general_charades' && (
+          <FootballCharadesFlow
+            variant="general"
             players={tournamentPlayers}
             onApplyDeltas={handleApplyGameDeltas}
             onExitToHub={exitCurrentToConfirm}

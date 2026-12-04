@@ -16,6 +16,8 @@ const THUMB_GRADIENT: Record<GameId | SpyIconType, string> = {
   forger: 'from-[#064e3b] via-[#059669] to-[#10b981]',
   court: 'from-[#4c1d95] via-[#6d28d9] to-[#a855f7]',
   headsup: 'from-[#9a3412] via-[#e11d48] to-[#f43f5e]',
+  general_three: 'from-[#b45309] via-[#f59e0b] to-[#fbbf24]',
+  general_charades: 'from-[#3730a3] via-[#6366f1] to-[#8b5cf6]',
   places: 'from-[#7c2d12] via-[#d97706] to-[#f59e0b]',
   food: 'from-[#991b1b] via-[#dc2626] to-[#ef4444]',
   movies: 'from-[#0f172a] via-[#1d4ed8] to-[#3b82f6]',

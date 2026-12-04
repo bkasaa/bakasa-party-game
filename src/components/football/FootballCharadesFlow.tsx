@@ -11,11 +11,12 @@ import {
   Users,
 } from 'lucide-react';
 import {
+  DEFAULT_FOOTBALL_SETTINGS,
   FOOTBALL_CHARADES_CARDS,
-  FootballCharadesCard,
   FootballGlobalSettings,
   filterByScope,
 } from '../../data/footballData';
+import { GENERAL_CHARADES_CARDS } from '../../data/generalPartyExtras';
 import { useTapGuard } from '../../hooks/useAntiDoubleTap';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 import { Player, RoundDelta } from '../../types/game';
@@ -31,8 +32,9 @@ import { FootballSettingsBar } from './FootballSettingsBar';
 
 interface FootballCharadesFlowProps {
   players: Player[];
-  initialSettings: FootballGlobalSettings;
-  onUpdateSettings: (next: FootballGlobalSettings) => void;
+  variant?: 'football' | 'general';
+  initialSettings?: FootballGlobalSettings;
+  onUpdateSettings?: (next: FootballGlobalSettings) => void;
   onApplyDeltas: (deltas: RoundDelta[]) => void;
   onExitToHub: () => void;
   onTournamentFinish?: (deltas: RoundDelta[]) => void;
@@ -46,8 +48,15 @@ interface CharadesTurn {
   team: TeamId;
 }
 
+interface CharadesDisplayCard {
+  word: string;
+  kind: string;
+  forbidden: string[];
+}
+
 export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
   players,
+  variant = 'football',
   initialSettings,
   onUpdateSettings,
   onApplyDeltas,
@@ -55,12 +64,14 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
   onTournamentFinish,
 }) => {
   const guard = useTapGuard(350);
+  const isGeneral = variant === 'general';
+  const baseSettings = initialSettings ?? DEFAULT_FOOTBALL_SETTINGS;
 
   const [phase, setPhase] = useState<CharadesPhase>('READY');
   const [settings, setSettings] = useState<FootballGlobalSettings>(() => ({
-    ...initialSettings,
-    turnSeconds: [30, 45, 60, 90].includes(initialSettings.turnSeconds)
-      ? initialSettings.turnSeconds
+    ...baseSettings,
+    turnSeconds: [30, 45, 60, 90].includes(baseSettings.turnSeconds)
+      ? baseSettings.turnSeconds
       : 45,
   }));
 
@@ -87,7 +98,9 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
   const [turnOrder, setTurnOrder] = useState<CharadesTurn[]>([]);
   const [turnIdx, setTurnIdx] = useState<number>(0);
   const [partnerId, setPartnerId] = useState<string>('');
-  const [currentCard, setCurrentCard] = useState<FootballCharadesCard>(FOOTBALL_CHARADES_CARDS[0]);
+  const [currentCard, setCurrentCard] = useState<CharadesDisplayCard>(
+    isGeneral ? GENERAL_CHARADES_CARDS[0] : FOOTBALL_CHARADES_CARDS[0]
+  );
   const [turnCorrectWords, setTurnCorrectWords] = useState<string[]>([]);
   const [turnSkippedCount, setTurnSkippedCount] = useState<number>(0);
   const [secondsLeft, setSecondsLeft] = useState<number>(settings.turnSeconds);
@@ -100,19 +113,29 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
   const deadlineRef = useRef<number>(0);
   const lastTickSecRef = useRef<number>(settings.turnSeconds);
 
-  const scopedCards = useMemo(() => {
-    const base = filterByScope(FOOTBALL_CHARADES_CARDS, settings.scope);
+  const scopedCards = useMemo<CharadesDisplayCard[]>(() => {
     const custom = getCustomContent();
+    if (isGeneral) {
+      if (custom.words.length === 0) return GENERAL_CHARADES_CARDS;
+      const customCards: CharadesDisplayCard[] = custom.words.map((word) => ({
+        word,
+        kind: 'كلماتك ✍️',
+        forbidden: [],
+      }));
+      if (custom.mode === 'custom_only') return customCards;
+      return [...customCards, ...GENERAL_CHARADES_CARDS];
+    }
+
+    const base = filterByScope(FOOTBALL_CHARADES_CARDS, settings.scope);
     if (custom.footballNames.length === 0) return base;
-    const customCards: FootballCharadesCard[] = custom.footballNames.map((name) => ({
+    const customCards: CharadesDisplayCard[] = custom.footballNames.map((name) => ({
       word: name,
       kind: 'لاعب',
-      scope: 'local',
       forbidden: [],
     }));
     if (custom.mode === 'custom_only') return customCards;
     return [...customCards, ...base];
-  }, [settings.scope]);
+  }, [isGeneral, settings.scope]);
 
   const redPlayers = useMemo(
     () => players.filter((p) => (teamMap[p.id] ?? 'red') === 'red'),
@@ -129,9 +152,12 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
     setShowExitConfirm(true);
   });
 
-  const drawNextCard = (): FootballCharadesCard => {
+  const drawNextCard = (): CharadesDisplayCard => {
     const words = scopedCards.map((c) => c.word);
-    const chosenWord = pickUnseenItem(`fb_charades:${settings.scope}`, words);
+    const chosenWord = pickUnseenItem(
+      isGeneral ? 'gen_charades:all' : `fb_charades:${settings.scope}`,
+      words
+    );
     return scopedCards.find((c) => c.word === chosenWord) ?? scopedCards[0];
   };
 
@@ -345,7 +371,13 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
   return (
     <div className="min-h-screen flex flex-col">
       <TopBar
-        title={phase === 'LEADERBOARD' ? 'النتيجة' : 'خمن في الكورة 🎙️'}
+        title={
+          phase === 'LEADERBOARD'
+            ? 'النتيجة'
+            : isGeneral
+              ? 'خمن في العام 🎙️'
+              : 'خمن في الكورة 🎙️'
+        }
         exitVariant={isRoundInProgress ? 'exit' : 'back'}
         exitLabel={isRoundInProgress ? 'خروج' : 'رجوع'}
         onExit={handleHeaderExit}
@@ -361,25 +393,55 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
               </div>
 
               <h2 className="text-2xl font-black text-[#1E293B] dark:text-white mb-2">
-                خمن في الكورة ({turnDuration} ثانية!)
+                {isGeneral ? `خمن في العام (${turnDuration} ثانية!)` : `خمن في الكورة (${turnDuration} ثانية!)`}
               </h2>
               <p className="text-xs sm:text-sm font-bold text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
-                {scopedCards.length} كارت (لاعبين، مدربين، أندية، وملاعب)! اوصف لفريقك من غير ما
-                تقول الكلمات الممنوعة. كل إجابة صح تدي +25 نقطة والفريق الفائز ياخد +40 بونص!
+                {isGeneral
+                  ? `${scopedCards.length} كارت منوع (أفلام، أكلات، دول، حيوانات، مهن، ومواقف)! اوصف لفريقك من غير ما تقول الكلمات الممنوعة. كل إجابة صح تدي +25 نقطة والفريق الفائز ياخد +40 بونص!`
+                  : `${scopedCards.length} كارت (لاعبين، مدربين، أندية، وملاعب)! اوصف لفريقك من غير ما تقول الكلمات الممنوعة. كل إجابة صح تدي +25 نقطة والفريق الفائز ياخد +40 بونص!`}
               </p>
             </div>
 
             <div className="w-full max-w-md">
-              <FootballSettingsBar
-                settings={settings}
-                onChange={(next) => {
-                  setSettings(next);
-                  onUpdateSettings(next);
-                }}
-                showRounds={false}
-                secondsLabel="مدة كل جولة:"
-                secondsOptions={[30, 45, 60, 90]}
-              />
+              {isGeneral ? (
+                <div className="w-full rounded-3xl qada-card p-4 text-right">
+                  <div className="text-xs font-black text-[#64748B] dark:text-[#94A3B8] mb-2">
+                    مدة كل جولة:
+                  </div>
+                  <div className="grid grid-cols-4 gap-2">
+                    {[30, 45, 60, 90].map((sec) => (
+                      <button
+                        key={sec}
+                        type="button"
+                        onClick={() => {
+                          soundManager.play('click');
+                          const next = { ...settings, turnSeconds: sec };
+                          setSettings(next);
+                          onUpdateSettings?.(next);
+                        }}
+                        className={`min-h-[40px] rounded-xl text-xs font-black border transition-all ${
+                          settings.turnSeconds === sec
+                            ? 'bg-[#6366F1] text-white border-[#4F46E5] shadow-[0_2px_0_#3730A3]'
+                            : 'bg-[#FFF9F0] dark:bg-[#0F172A] border-[#E7DEC8] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1]'
+                        }`}
+                      >
+                        {sec} ث
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <FootballSettingsBar
+                  settings={settings}
+                  onChange={(next) => {
+                    setSettings(next);
+                    onUpdateSettings?.(next);
+                  }}
+                  showRounds={false}
+                  secondsLabel="مدة كل جولة:"
+                  secondsOptions={[30, 45, 60, 90]}
+                />
+              )}
             </div>
 
             {/* Manual / Random Team Split */}
@@ -582,22 +644,28 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
               </div>
 
               {/* Forbidden Words */}
-              <div className="rounded-2xl bg-[#FFF1F2]/90 dark:bg-rose-950/45 border border-[#FECDD3] dark:border-rose-800/70 p-3.5 text-right">
-                <div className="text-xs font-black text-[#BE123C] dark:text-rose-300 flex items-center gap-1.5 mb-2">
-                  <Ban className="w-4 h-4 shrink-0" />
-                  <span>ممنوع تقول الكلمات دي:</span>
+              {currentCard.forbidden.length > 0 ? (
+                <div className="rounded-2xl bg-[#FFF1F2]/90 dark:bg-rose-950/45 border border-[#FECDD3] dark:border-rose-800/70 p-3.5 text-right">
+                  <div className="text-xs font-black text-[#BE123C] dark:text-rose-300 flex items-center gap-1.5 mb-2">
+                    <Ban className="w-4 h-4 shrink-0" />
+                    <span>ممنوع تقول الكلمات دي:</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {currentCard.forbidden.map((word) => (
+                      <span
+                        key={word}
+                        className="rounded-lg bg-white dark:bg-[#1E293B] border border-[#FDA4AF] dark:border-rose-800 px-2.5 py-1 text-xs sm:text-sm font-black text-[#9F1239] dark:text-rose-200"
+                      >
+                        {word}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {currentCard.forbidden.map((word) => (
-                    <span
-                      key={word}
-                      className="rounded-lg bg-white dark:bg-[#1E293B] border border-[#FDA4AF] dark:border-rose-800 px-2.5 py-1 text-xs sm:text-sm font-black text-[#9F1239] dark:text-rose-200"
-                    >
-                      {word}
-                    </span>
-                  ))}
+              ) : (
+                <div className="rounded-2xl bg-[#F0FDFA]/90 dark:bg-teal-950/40 border border-[#99F6E4] dark:border-teal-800/70 p-3 text-xs font-black text-[#0F766E] dark:text-teal-300">
+                  كلمة من كلماتك الخاصة — اوصفها لفريقك من غير ما تقول الاسم!
                 </div>
-              </div>
+              )}
             </div>
 
             {/* Big Rapid Action Controls */}
@@ -675,7 +743,7 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
           <LeaderboardScreen
             players={players}
             deltas={roundDeltas}
-            summaryHeadline={`خمن في الكورة 🎙️ · الأحمر ${teamScores.red} - ${teamScores.blue} الأزرق`}
+            summaryHeadline={`${isGeneral ? 'خمن في العام' : 'خمن في الكورة'} 🎙️ · الأحمر ${teamScores.red} - ${teamScores.blue} الأزرق`}
             isTournamentMode={Boolean(onTournamentFinish)}
             onNewRound={() => setPhase('READY')}
             onFinishGame={() => {

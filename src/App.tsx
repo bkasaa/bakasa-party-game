@@ -217,6 +217,8 @@ export default function App() {
       case 'FORGER_GAME':
       case 'COURT_GAME':
       case 'HEADSUP_GAME':
+      case 'GENERAL_THREE_GAME':
+      case 'GENERAL_CHARADES_GAME':
         return 'HUB';
       case 'ARCADE_SETUP':
         return 'HOME';
@@ -393,6 +395,10 @@ export default function App() {
       setScreen('COURT_GAME');
     } else if (gameId === 'headsup') {
       setScreen('HEADSUP_GAME');
+    } else if (gameId === 'general_three') {
+      setScreen('GENERAL_THREE_GAME');
+    } else if (gameId === 'general_charades') {
+      setScreen('GENERAL_CHARADES_GAME');
     }
   };
 
@@ -568,6 +574,24 @@ export default function App() {
 
       {screen === 'HEADSUP_GAME' && (
         <HeadsUpGameFlow
+          players={players}
+          onApplyDeltas={handleApplyDeltas}
+          onExitToHub={() => setScreen('HUB')}
+        />
+      )}
+
+      {screen === 'GENERAL_THREE_GAME' && (
+        <FootballThreeGameFlow
+          variant="general"
+          players={players}
+          onApplyDeltas={handleApplyDeltas}
+          onExitToHub={() => setScreen('HUB')}
+        />
+      )}
+
+      {screen === 'GENERAL_CHARADES_GAME' && (
+        <FootballCharadesFlow
+          variant="general"
           players={players}
           onApplyDeltas={handleApplyDeltas}
           onExitToHub={() => setScreen('HUB')}

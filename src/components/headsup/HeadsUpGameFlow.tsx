@@ -6,6 +6,7 @@ import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 import { CategoryBank, Player, RoundDelta } from '../../types/game';
 import { getCustomContent } from '../../utils/customContentStorage';
 import { soundManager, triggerHaptic } from '../../utils/soundManager';
+import { pickUnseenBatch } from '../../utils/usedItemsMemory';
 import { ActiveTurnBanner } from '../ActiveTurnBanner';
 import { CategoryFilterBar } from '../CategoryFilterBar';
 import { ConfirmModal } from '../ConfirmModal';
@@ -68,7 +69,6 @@ export const HeadsUpGameFlow: React.FC<HeadsUpGameFlowProps> = ({
   const baselineAngleRef = useRef<number | null>(null);
   const lastTiltActionAtRef = useRef<number>(0);
   const tiltNeutralReadyRef = useRef<boolean>(true);
-  const usedWordsRef = useRef<Set<string>>(new Set());
   const flashTimerRef = useRef<number | null>(null);
 
   const isRoundInProgress = phase === 'PASS_PLAYER' || phase === 'ACTIVE_FOREHEAD';
@@ -188,13 +188,11 @@ export const HeadsUpGameFlow: React.FC<HeadsUpGameFlowProps> = ({
 
   const buildShuffledDeck = useCallback((): string[] => {
     const source = filteredPool.length > 0 ? filteredPool : HEADSUP_CATEGORIES[0].items;
-    let unused = source.filter((w) => !usedWordsRef.current.has(w));
-    if (unused.length < 15) {
-      usedWordsRef.current.clear();
-      unused = [...source];
-    }
-    return [...unused].sort(() => Math.random() - 0.5);
-  }, [filteredPool]);
+    const bucketKey = `headsup:${
+      selectedCategoryIds.length > 0 ? [...selectedCategoryIds].sort().join(',') : 'all'
+    }`;
+    return pickUnseenBatch(bucketKey, source, Math.min(source.length, 40));
+  }, [filteredPool, selectedCategoryIds]);
 
   const currentPlayerIndex = turnOrder[turnStep] ?? 0;
   const currentPlayer = players[currentPlayerIndex] ?? players[0];
@@ -202,7 +200,6 @@ export const HeadsUpGameFlow: React.FC<HeadsUpGameFlowProps> = ({
   const handleStartSession = guard(() => {
     soundManager.unlock();
     soundManager.play('next');
-    usedWordsRef.current.clear();
 
     const order: number[] = [];
     for (let r = 0; r < roundsPerPlayer; r++) {
@@ -237,7 +234,6 @@ export const HeadsUpGameFlow: React.FC<HeadsUpGameFlowProps> = ({
     (outcome: 'correct' | 'skip') => {
       setDeck((prevDeck) => {
         const word = prevDeck[deckIndex] ?? 'كلمة';
-        usedWordsRef.current.add(word);
         setTurnLogs((logs) => [...logs, { word, outcome }]);
         if (outcome === 'correct') {
           soundManager.play('catch');

@@ -2,9 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ChevronLeft,
   Eraser,
+  History,
   Moon,
   RotateCcw,
   Settings,
+  Sparkles,
   Sun,
   Users,
   Volume2,
@@ -30,6 +32,7 @@ import {
   RichBookRulesIcon,
   RichCourtIcon,
   RichDrawIcon,
+  RichFootballGameIcon,
   RichFootballHubIcon,
   RichForgerIcon,
   RichHeadsUpIcon,
@@ -67,11 +70,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const { isDark, toggleTheme } = useTheme();
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [closingRulesModal, setClosingRulesModal] = useState(false);
+  const [showChangelogModal, setShowChangelogModal] = useState(false);
+  const [closingChangelogModal, setClosingChangelogModal] = useState(false);
   const [showResetHistoryModal, setShowResetHistoryModal] = useState(false);
   const [usedCount, setUsedCount] = useState<number>(() => getUsedItemsCount());
   const [resetToast, setResetToast] = useState<string | null>(null);
   const [muted, setMuted] = useState(() => soundManager.isMuted());
   const closeModalTimerRef = useRef<number | null>(null);
+  const closeChangelogTimerRef = useRef<number | null>(null);
 
   const openRulesModal = () => {
     if (closeModalTimerRef.current !== null) {
@@ -95,7 +101,30 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }, 180);
   };
 
+  const openChangelogModal = () => {
+    if (closeChangelogTimerRef.current !== null) {
+      window.clearTimeout(closeChangelogTimerRef.current);
+      closeChangelogTimerRef.current = null;
+    }
+    soundManager.unlock();
+    soundManager.play('whoosh');
+    setClosingChangelogModal(false);
+    setShowChangelogModal(true);
+  };
+
+  const closeChangelogModal = () => {
+    if (closeChangelogTimerRef.current !== null) return;
+    soundManager.play('whoosh');
+    setClosingChangelogModal(true);
+    closeChangelogTimerRef.current = window.setTimeout(() => {
+      closeChangelogTimerRef.current = null;
+      setShowChangelogModal(false);
+      setClosingChangelogModal(false);
+    }, 180);
+  };
+
   useNavigationGuard(showRulesModal, closeRulesModal, { blockUnload: false });
+  useNavigationGuard(showChangelogModal, closeChangelogModal, { blockUnload: false });
   useNavigationGuard(showResetHistoryModal, () => setShowResetHistoryModal(false), {
     blockUnload: false,
   });
@@ -114,6 +143,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       if (closeModalTimerRef.current !== null) {
         window.clearTimeout(closeModalTimerRef.current);
         closeModalTimerRef.current = null;
+      }
+      if (closeChangelogTimerRef.current !== null) {
+        window.clearTimeout(closeChangelogTimerRef.current);
+        closeChangelogTimerRef.current = null;
       }
     };
   }, []);
@@ -222,13 +255,24 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             ألعاب القعدة والتحدي على موبايل واحد
           </p>
 
-          <div className="relative inline-flex items-center gap-2 rounded-2xl qada-glass-pill px-4 py-1.5 text-xs sm:text-sm font-black text-[#1E293B] dark:text-[#F8FAFC]">
-            <Users className="w-4 h-4 text-[#FF6B4A]" />
-            <span className="tabular-nums">من 2 إلى 20 لاعب</span>
-            <span className="text-[#CBD5E1] dark:text-[#475569]">·</span>
-            <span className="text-[#0D9488] dark:text-[#2DD4BF] tabular-nums">
-              {formatNumber(totalGamesCount)} لعبة وتحدي
-            </span>
+          <div className="relative flex flex-wrap items-center justify-center gap-2">
+            <div className="inline-flex items-center gap-2 rounded-2xl qada-glass-pill px-4 py-1.5 text-xs sm:text-sm font-black text-[#1E293B] dark:text-[#F8FAFC]">
+              <Users className="w-4 h-4 text-[#FF6B4A]" />
+              <span className="tabular-nums">من 2 إلى 20 لاعب</span>
+              <span className="text-[#CBD5E1] dark:text-[#475569]">·</span>
+              <span className="text-[#0D9488] dark:text-[#2DD4BF] tabular-nums">
+                {formatNumber(totalGamesCount)} لعبة وتحدي
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={guard(openChangelogModal)}
+              className="inline-flex items-center gap-1.5 rounded-2xl qada-glass-pill hover:brightness-105 active:scale-95 px-3.5 py-1.5 text-xs sm:text-sm font-black text-[#0F766E] dark:text-[#2DD4BF] transition-all"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
+              <span>v2.0 · التحديثات</span>
+            </button>
           </div>
         </div>
 
@@ -605,6 +649,32 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <div className="rounded-2xl bg-[#FFFBEB]/85 dark:bg-amber-950/40 border-2 border-[#FDE68A] dark:border-amber-800/60 p-4">
                 <div className="flex items-center gap-2.5 text-lg font-black text-[#B45309] dark:text-amber-300 mb-1.5">
                   <RichIconBadge tone="amber" size="sm">
+                    <RichFootballGameIcon id="football_three" className="w-6 h-6" />
+                  </RichIconBadge>
+                  <h3>8. قول 3 في العام 🎯</h3>
+                </div>
+                <p className="text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed tabular-nums">
+                  تحدي سرعة في الأفلام والأكلات والدول والحيوانات والمواقف — قول 3 إجابات صح قبل
+                  انتهاء الـ 12 ثانية عشان تاخد +50 نقطة!
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-[#EEF2FF]/85 dark:bg-indigo-950/40 border-2 border-[#C7D2FE] dark:border-indigo-800/60 p-4">
+                <div className="flex items-center gap-2.5 text-lg font-black text-[#4338CA] dark:text-indigo-300 mb-1.5">
+                  <RichIconBadge tone="royal" size="sm">
+                    <RichFootballGameIcon id="football_charades" className="w-6 h-6" />
+                  </RichIconBadge>
+                  <h3>9. خمن في العام 🎙️</h3>
+                </div>
+                <p className="text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed">
+                  تقسيمة فرق (أحمر ضد أزرق) ووصف أفلام وأكلات ومهن ومواقف لفريقك من غير ما تقول
+                  الكلمات الممنوعة قبل ما الوقت يخلص!
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-[#FFFBEB]/85 dark:bg-amber-950/40 border-2 border-[#FDE68A] dark:border-amber-800/60 p-4">
+                <div className="flex items-center gap-2.5 text-lg font-black text-[#B45309] dark:text-amber-300 mb-1.5">
+                  <RichIconBadge tone="amber" size="sm">
                     <RichTrophyIcon className="w-6 h-6" />
                   </RichIconBadge>
                   <h3>وضع السهرة الكاملة 🏆</h3>
@@ -688,6 +758,127 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 className="w-full min-h-[48px] rounded-2xl bakasa-btn-green text-white font-black text-base"
               >
                 تمام، يلا نلعب!
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Changelog / Version History Modal */}
+      {showChangelogModal && (
+        <div
+          className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/82 ${
+            closingChangelogModal ? 'animate-modal-backdrop-out' : 'animate-modal-backdrop'
+          }`}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="changelog-modal-title"
+        >
+          <div
+            className={`w-full max-w-md max-h-[85vh] rounded-3xl qada-glass-modal flex flex-col overflow-hidden ${
+              closingChangelogModal ? 'animate-modal-out' : 'animate-modal-in'
+            }`}
+          >
+            <div className="px-5 py-4 border-b border-[#E7DEC8]/70 dark:border-white/10 flex items-center justify-between gap-3 bg-white/40 dark:bg-[#0F172A]/50">
+              <h2
+                id="changelog-modal-title"
+                className="text-xl font-black text-[#1E293B] dark:text-white flex items-center gap-2.5"
+              >
+                <span className="w-9 h-9 rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/70 border border-[#A7F3D0] dark:border-emerald-700 flex items-center justify-center text-[#059669] dark:text-emerald-400 shrink-0">
+                  <History className="w-5 h-5" />
+                </span>
+                <span>سجل التحديثات والإصدارات</span>
+              </h2>
+              <button
+                type="button"
+                aria-label="إغلاق"
+                onClick={closeChangelogModal}
+                className="min-w-[40px] min-h-[40px] rounded-xl qada-glass-pill flex items-center justify-center text-[#1E293B] dark:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto flex flex-col gap-3.5 text-right">
+              {/* v2.0 Latest */}
+              <div className="rounded-2xl bg-[#ECFDF5]/90 dark:bg-emerald-950/45 border-2 border-[#6EE7B7] dark:border-emerald-700/80 p-4">
+                <div className="flex items-center justify-between gap-2 mb-2.5">
+                  <div className="flex items-center gap-2">
+                    <span dir="ltr" className="text-lg font-black text-[#065F46] dark:text-emerald-300">
+                      v2.0
+                    </span>
+                    <span className="text-xs font-black text-[#047857] dark:text-emerald-200">
+                      تحديث القعدة الكبيرة ✨
+                    </span>
+                  </div>
+                  <span className="rounded-lg bg-[#10B981] text-white px-2.5 py-0.5 text-[11px] font-black shrink-0">
+                    الأحدث
+                  </span>
+                </div>
+                <ul className="space-y-1.5 text-xs sm:text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed list-disc pr-4">
+                  <li>
+                    إضافة لعبتي <strong>&quot;قول 3 في العام 🎯&quot;</strong> و{' '}
+                    <strong>&quot;خمن في العام 🎙️&quot;</strong> في قسم ألعاب القعدة بأكثر من 240
+                    كارت وتحدي منوع (أفلام، أكلات، دول، حيوانات، مهن، ومواقف).
+                  </li>
+                  <li>
+                    إضافة <strong>3 مضامير</strong> في سباق العربيات 🏎️: كلاسيك 🌿، الصحراء 🏜️
+                    (رملة بتبطّأ العربية)، والجليد ❄️ (انزلاق ودريفت).
+                  </li>
+                  <li>
+                    تحديث سرقة الدجاج 🐔 بالخبط المباشر وصعقة دوخة لمدة ثانيتين بنجوم دوّارة، وتحسين
+                    استجابة أزرار خلاويص 🕵️‍♂️ متعددة اللمس.
+                  </li>
+                  <li>
+                    إضافة +200 كلمة وتحدي ولاعب جديد في كل الألعاب + منع تكرار الكروت المحفوظ
+                    تلقائياً في جميع الأوضاع.
+                  </li>
+                </ul>
+              </div>
+
+              {/* v1.5 */}
+              <div className="rounded-2xl bg-[#FFFBEB]/90 dark:bg-amber-950/40 border border-[#FDE68A] dark:border-amber-800/70 p-4">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex items-center gap-2">
+                    <span dir="ltr" className="text-base font-black text-[#B45309] dark:text-amber-300">
+                      v1.5
+                    </span>
+                    <span className="text-xs font-black text-[#92400E] dark:text-amber-200">
+                      السهرة الكاملة وقعدة اللاعيبة
+                    </span>
+                  </div>
+                </div>
+                <ul className="space-y-1.5 text-xs sm:text-sm font-bold text-[#475569] dark:text-slate-300 leading-relaxed list-disc pr-4">
+                  <li>إضافة وضع السهرة الكاملة 🏆 (بطولات من 3 أو 5 أو 7 ألعاب وتتويج البطل).</li>
+                  <li>إضافة قسم قعدة اللاعيبة ⚽ (8 تحديات كروية جماعية) ولعبة بدون كلام 🎭 بالجيروسكوب.</li>
+                  <li>تطوير برج التوازن 🐘 وخلاويص بوضع الضلمة 🔦 والزومبي 🧟‍♂️.</li>
+                </ul>
+              </div>
+
+              {/* v1.0 */}
+              <div className="rounded-2xl bg-white/75 dark:bg-slate-900/60 border border-[#E7DEC8] dark:border-white/10 p-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <span dir="ltr" className="text-base font-black text-[#475569] dark:text-slate-300">
+                    v1.0
+                  </span>
+                  <span className="text-xs font-black text-[#64748B] dark:text-slate-400">
+                    الإطلاق الأول لـ قعدة الشلة
+                  </span>
+                </div>
+                <ul className="space-y-1.5 text-xs sm:text-sm font-bold text-[#475569] dark:text-slate-300 leading-relaxed list-disc pr-4">
+                  <li>إطلاق ألعاب القعدة الأساسية (الجاسوس، القنبلة، رسمة في 10 ثواني، المزور، محكمة الصحاب).</li>
+                  <li>إطلاق تحدي الشاشة 2D ومكتبة الكلمات الخاصة ودعم التثبيت كتطبيق أوفلاين (PWA).</li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-[#E7DEC8]/70 dark:border-white/10 bg-white/40 dark:bg-[#0F172A]/50">
+              <button
+                type="button"
+                onClick={closeChangelogModal}
+                className="w-full min-h-[48px] rounded-2xl bakasa-btn-green text-white font-black text-base"
+              >
+                تمام، فهمت!
               </button>
             </div>
           </div>

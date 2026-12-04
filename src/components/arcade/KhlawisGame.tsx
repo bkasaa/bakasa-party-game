@@ -930,6 +930,7 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
   const secondsLeftRef = useRef<number>(secondsLeft);
   const roundEndedRef = useRef<boolean>(false);
   const finishTimerRef = useRef<number | null>(null);
+  const activeButtonPointersRef = useRef<Map<string, number>>(new Map());
 
   // Keep seekerPlayerIdx within bounds if players were edited
   useEffect(() => {
@@ -992,6 +993,7 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
       slot.dy = 0;
       slot.active = false;
     });
+    activeButtonPointersRef.current.clear();
     setJoyVisuals([
       { kx: 0, ky: 0, active: false },
       { kx: 0, ky: 0, active: false },
@@ -2273,6 +2275,49 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
     resetJoySlot(slotIdx);
   };
 
+  // Zero-latency multi-touch pointerdown/pointerup helper for active arena & HUD buttons
+  const getInstantTouchProps = (btnKey: string, action: () => void) => ({
+    style: { touchAction: 'none' as const },
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      e.preventDefault();
+      e.stopPropagation();
+      soundManager.unlock();
+      activeButtonPointersRef.current.set(btnKey, e.pointerId);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore synthetic pointer capture failures
+      }
+    },
+    onPointerUp: (e: React.PointerEvent<HTMLButtonElement>) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const trackedId = activeButtonPointersRef.current.get(btnKey);
+      if (trackedId !== e.pointerId) return;
+      activeButtonPointersRef.current.delete(btnKey);
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Ignore release errors
+      }
+      action();
+    },
+    onPointerCancel: (e: React.PointerEvent<HTMLButtonElement>) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (activeButtonPointersRef.current.get(btnKey) === e.pointerId) {
+        activeButtonPointersRef.current.delete(btnKey);
+      }
+    },
+    onLostPointerCapture: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (activeButtonPointersRef.current.get(btnKey) === e.pointerId) {
+        activeButtonPointersRef.current.delete(btnKey);
+      }
+    },
+  });
+
   const activePlayer =
     phase === 'HIDE_HANDOFF' || phase === 'HIDE_ACTIVE'
       ? players[currentHiderPlayerIdx]
@@ -2585,7 +2630,7 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
             <div className="flex items-center gap-1.5 pointer-events-auto">
               <button
                 type="button"
-                onClick={() => setShowExitConfirm(true)}
+                {...getInstantTouchProps('hud_exit', () => setShowExitConfirm(true))}
                 className="min-h-[36px] px-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 border border-rose-300/60 text-white text-xs font-black shadow-lg flex items-center gap-1"
               >
                 <ShieldAlert className="w-3.5 h-3.5" />
@@ -2593,10 +2638,10 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => {
+                {...getInstantTouchProps('hud_mute', () => {
                   const next = soundManager.toggleMute();
                   setMuted(next);
-                }}
+                })}
                 aria-label={muted ? 'تشغيل الصوت' : 'كتم الصوت'}
                 className="w-[36px] h-[36px] rounded-xl bg-slate-900/90 border border-white/25 text-white flex items-center justify-center shadow-lg"
               >
@@ -2775,8 +2820,10 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
                     <button
                       dir="rtl"
                       type="button"
-                      onClick={() => handleInspectFurniture(slotIdx)}
-                      className={`absolute ${inspectPosClass} z-40 min-h-[40px] px-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 border-2 border-amber-200 border-b-4 border-b-amber-800 text-slate-950 font-black text-[11px] shadow-xl flex items-center gap-1 animate-pulse transition-transform`}
+                      {...getInstantTouchProps(`inspect_slot_${slotIdx}`, () =>
+                        handleInspectFurniture(slotIdx)
+                      )}
+                      className={`absolute ${inspectPosClass} z-40 min-h-[40px] px-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 border-2 border-amber-200 border-b-4 border-b-amber-800 text-slate-950 font-black text-[11px] shadow-xl flex items-center gap-1 animate-pulse transition-transform select-none`}
                     >
                       <Search className="w-3.5 h-3.5" />
                       <span>فتّش 🔍</span>
@@ -2791,8 +2838,8 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
             {phase === 'HIDE_ACTIVE' && (nearbyFurn || isCurrentHidden) && (
               <button
                 type="button"
-                onClick={handleToggleHideInFurniture}
-                className={`min-h-[54px] px-4 rounded-2xl border-2 border-b-4 font-black text-sm text-white shadow-xl active:scale-95 transition-transform flex items-center gap-2 ${
+                {...getInstantTouchProps('toggle_hide', handleToggleHideInFurniture)}
+                className={`min-h-[54px] px-4 rounded-2xl border-2 border-b-4 font-black text-sm text-white shadow-xl active:scale-95 transition-transform flex items-center gap-2 select-none ${
                   isCurrentHidden
                     ? 'bg-amber-500 border-amber-200 border-b-amber-700 text-slate-950'
                     : 'bg-violet-600 border-violet-300 border-b-violet-900 animate-pulse'
@@ -2815,7 +2862,8 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
             {phase === 'HIDE_ACTIVE' && (
               <button
                 type="button"
-                onClick={guard(() => {
+                {...getInstantTouchProps('done_hiding', () => {
+                  if (phase !== 'HIDE_ACTIVE') return;
                   soundManager.play('next');
                   clearJoystick();
                   if (hideStep + 1 < hiderQueue.length) {
@@ -2825,7 +2873,7 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
                     setPhase('SEEK_HANDOFF');
                   }
                 })}
-                className="min-h-[48px] px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 border-2 border-emerald-200 border-b-4 border-b-emerald-800 text-white font-black text-sm shadow-xl flex items-center gap-1.5 transition-transform"
+                className="min-h-[48px] px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 border-2 border-emerald-200 border-b-4 border-b-emerald-800 text-white font-black text-sm shadow-xl flex items-center gap-1.5 transition-transform select-none"
               >
                 <Check className="w-4 h-4" />
                 <span>استخبيت! ✅</span>
@@ -2835,8 +2883,8 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
             {phase === 'SEEK_ACTIVE' && activeHunterCount === 1 && hunterNearbyFurns[0] && (
               <button
                 type="button"
-                onClick={() => handleInspectFurniture(0)}
-                className="min-h-[56px] px-4 rounded-2xl bg-amber-500 hover:bg-amber-400 active:scale-95 border-2 border-amber-200 border-b-4 border-b-amber-800 text-slate-950 font-black text-sm shadow-xl flex items-center gap-2 animate-pulse transition-transform"
+                {...getInstantTouchProps('inspect_single', () => handleInspectFurniture(0))}
+                className="min-h-[56px] px-4 rounded-2xl bg-amber-500 hover:bg-amber-400 active:scale-95 border-2 border-amber-200 border-b-4 border-b-amber-800 text-slate-950 font-black text-sm shadow-xl flex items-center gap-2 animate-pulse transition-transform select-none"
               >
                 <Search className="w-5 h-5" />
                 <span>فتّش {hunterNearbyFurns[0].label} 🔍</span>

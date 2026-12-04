@@ -338,6 +338,29 @@ export const CardWatermark: React.FC<CardWatermarkProps> = ({ kind, className = 
         </>
       )}
 
+      {kind === 'general_three' && (
+        <>
+          <path d="M36 26 L39 34 L48 34 L41 39 L44 48 L36 43 L28 48 L31 39 L24 34 L33 34 Z" fill="none" stroke="white" strokeWidth="1.8" />
+          <path d="M74 18 L78 28 L88 28 L80 34 L83 44 L74 38 L65 44 L68 34 L60 28 L70 28 Z" fill="none" stroke="white" strokeWidth="1.8" />
+          <path d="M112 26 L115 34 L124 34 L117 39 L120 48 L112 43 L104 48 L107 39 L100 34 L109 34 Z" fill="none" stroke="white" strokeWidth="1.8" />
+          <circle cx="196" cy="45" r="20" fill="none" stroke="white" strokeWidth="2" />
+          <line x1="196" y1="45" x2="196" y2="31" stroke="white" strokeWidth="2" strokeLinecap="round" />
+          <line x1="196" y1="45" x2="207" y2="49" stroke="white" strokeWidth="2" strokeLinecap="round" />
+        </>
+      )}
+
+      {kind === 'general_charades' && (
+        <>
+          <rect x="34" y="20" width="18" height="30" rx="9" fill="none" stroke="white" strokeWidth="2" />
+          <path d="M26 42 C26 57 60 57 60 42" fill="none" stroke="white" strokeWidth="2" />
+          <line x1="43" y1="54" x2="43" y2="68" stroke="white" strokeWidth="2" />
+          <line x1="32" y1="68" x2="54" y2="68" stroke="white" strokeWidth="2" />
+          <path d="M102 22 H148 Q158 22 158 32 V48 Q158 58 148 58 H120 L108 68 V58 H102 Q92 58 92 48 V32 Q92 22 102 22 Z" fill="none" stroke="white" strokeWidth="1.8" />
+          <circle cx="198" cy="45" r="18" fill="none" stroke="white" strokeWidth="2" />
+          <line x1="186" y1="33" x2="210" y2="57" stroke="white" strokeWidth="2" strokeLinecap="round" />
+        </>
+      )}
+
       {kind === 'football_charades' && (
         <>
           <rect x="34" y="20" width="18" height="30" rx="9" fill="none" stroke="white" strokeWidth="2" />

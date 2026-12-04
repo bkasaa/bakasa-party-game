@@ -34,6 +34,40 @@ type MatchPhase =
   | 'WINNER_SPOTLIGHT'
   | 'LEADERBOARD';
 type PickupKind = 'star' | 'turbo' | 'freeze';
+type TrackThemeId = 'classic' | 'desert' | 'ice';
+
+const TRACK_THEMES: Record<
+  TrackThemeId,
+  {
+    name: string;
+    emoji: string;
+    desc: string;
+    bgHex: string;
+    activeClass: string;
+  }
+> = {
+  classic: {
+    name: 'كلاسيك',
+    emoji: '🌿',
+    desc: 'أسفلت متوازن وعشب أخضر',
+    bgHex: '#28b94d',
+    activeClass: 'bg-[#16a34a] text-white border-[#15803d] shadow-[0_3px_0_#14532d]',
+  },
+  desert: {
+    name: 'صحراء',
+    emoji: '🏜️',
+    desc: 'رمال بتبطّئ العربية بره الطريق',
+    bgHex: '#e6c280',
+    activeClass: 'bg-[#d97706] text-white border-[#b45309] shadow-[0_3px_0_#78350f]',
+  },
+  ice: {
+    name: 'جليد',
+    emoji: '❄️',
+    desc: 'انزلاق وتفحيط على الجليد',
+    bgHex: '#dbeafe',
+    activeClass: 'bg-[#0284c7] text-white border-[#0369a1] shadow-[0_3px_0_#075985]',
+  },
+};
 
 interface TrackSpectator {
   x: number;
@@ -310,6 +344,7 @@ export const RacingGame: React.FC<RacingGameProps> = ({
   onExitToArcadeHub,
 }) => {
   const [phase, setPhase] = useState<MatchPhase>('SETUP');
+  const [selectedTrack, setSelectedTrack] = useState<TrackThemeId>('classic');
   const [totalRounds, setTotalRounds] = useState<number>(3);
   const [targetLaps, setTargetLaps] = useState<number>(DEFAULT_TARGET_LAPS);
   const [currentRound, setCurrentRound] = useState<number>(1);
@@ -391,25 +426,47 @@ export const RacingGame: React.FC<RacingGameProps> = ({
   }, []);
 
   const buildTrackBuffer = useCallback(
-    (w: number, h: number, loop: Vec2[], roadW: number) => {
+    (w: number, h: number, loop: Vec2[], roadW: number, trackTheme: TrackThemeId) => {
       const buf = document.createElement('canvas');
       buf.width = w;
       buf.height = h;
       const ctx = buf.getContext('2d');
       if (!ctx || loop.length < 4) return buf;
 
-      // Lush green grass backdrop
-      ctx.fillStyle = '#28b94d';
-      ctx.fillRect(0, 0, w, h);
-
-      // Decorative grass patches
-      ctx.fillStyle = 'rgba(22, 163, 74, 0.45)';
-      for (let i = 0; i < 14; i++) {
-        const px = ((i * 97) % (w - 60)) + 30;
-        const py = ((i * 151) % (h - 60)) + 30;
-        ctx.beginPath();
-        ctx.arc(px, py, 16 + (i % 3) * 8, 0, Math.PI * 2);
-        ctx.fill();
+      // 1. Track terrain backdrop + subtle patches
+      if (trackTheme === 'desert') {
+        ctx.fillStyle = '#e6c280';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(212, 163, 89, 0.55)';
+        for (let i = 0; i < 14; i++) {
+          const px = ((i * 97) % (w - 60)) + 30;
+          const py = ((i * 151) % (h - 60)) + 30;
+          ctx.beginPath();
+          ctx.ellipse(px, py, 24 + (i % 3) * 10, 12 + (i % 2) * 6, (i % 4) * 0.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (trackTheme === 'ice') {
+        ctx.fillStyle = '#dbeafe';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.72)';
+        for (let i = 0; i < 14; i++) {
+          const px = ((i * 97) % (w - 60)) + 30;
+          const py = ((i * 151) % (h - 60)) + 30;
+          ctx.beginPath();
+          ctx.arc(px, py, 18 + (i % 3) * 8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        ctx.fillStyle = '#28b94d';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(22, 163, 74, 0.45)';
+        for (let i = 0; i < 14; i++) {
+          const px = ((i * 97) % (w - 60)) + 30;
+          const py = ((i * 151) % (h - 60)) + 30;
+          ctx.beginPath();
+          ctx.arc(px, py, 16 + (i % 3) * 8, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
       const traceLoop = () => {
@@ -424,39 +481,47 @@ export const RacingGame: React.FC<RacingGameProps> = ({
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
 
-      // 1. Dark curb outline
+      // Dark curb outline
       traceLoop();
-      ctx.strokeStyle = '#1e293b';
+      ctx.strokeStyle =
+        trackTheme === 'desert' ? '#78350f' : trackTheme === 'ice' ? '#075985' : '#1e293b';
       ctx.lineWidth = roadW + 14;
       ctx.stroke();
 
-      // 2. White curb base
+      // Primary curb base
       traceLoop();
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = trackTheme === 'desert' ? '#fef3c7' : '#ffffff';
       ctx.lineWidth = roadW + 9;
       ctx.stroke();
 
-      // 3. Red alternating curb dashes
+      // Alternating curb dashes
       ctx.save();
       ctx.setLineDash([12, 12]);
       traceLoop();
-      ctx.strokeStyle = '#ef4444';
+      ctx.strokeStyle =
+        trackTheme === 'desert' ? '#d97706' : trackTheme === 'ice' ? '#0284c7' : '#ef4444';
       ctx.lineWidth = roadW + 9;
       ctx.stroke();
       ctx.restore();
 
-      // 4. Asphalt surface
+      // Road surface
       traceLoop();
-      ctx.strokeStyle = '#9bb0be';
+      ctx.strokeStyle =
+        trackTheme === 'desert' ? '#7c6a58' : trackTheme === 'ice' ? '#93c5fd' : '#9bb0be';
       ctx.lineWidth = roadW;
       ctx.stroke();
 
-      // Subtle inner asphalt texture line
+      // Inner road sheen / lane line
       ctx.save();
       ctx.setLineDash([14, 18]);
       traceLoop();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle =
+        trackTheme === 'ice'
+          ? 'rgba(255, 255, 255, 0.58)'
+          : trackTheme === 'desert'
+            ? 'rgba(254, 243, 199, 0.3)'
+            : 'rgba(255, 255, 255, 0.25)';
+      ctx.lineWidth = trackTheme === 'ice' ? 3 : 2.5;
       ctx.stroke();
       ctx.restore();
 
@@ -477,7 +542,7 @@ export const RacingGame: React.FC<RacingGameProps> = ({
       }
       ctx.restore();
 
-      // Decorative trees along safe center/margins away from road (stored for smooth sliding collisions)
+      // Decorative obstacles away from road (trees / boulders / crystal pines)
       const treeCandidates = [
         { x: w * 0.5, y: h * 0.5 },
         { x: w * 0.5, y: h * 0.1 },
@@ -489,8 +554,10 @@ export const RacingGame: React.FC<RacingGameProps> = ({
       for (const tc of treeCandidates) {
         if (closestTrackPoint(tc.x, tc.y, loop).dist > roadW * 0.95) {
           placedTrees.push({ x: tc.x, y: tc.y, r: 14 });
-          ctx.fillStyle = '#15803d';
-          ctx.strokeStyle = '#14532d';
+          ctx.fillStyle =
+            trackTheme === 'desert' ? '#92400e' : trackTheme === 'ice' ? '#0284c7' : '#15803d';
+          ctx.strokeStyle =
+            trackTheme === 'desert' ? '#78350f' : trackTheme === 'ice' ? '#075985' : '#14532d';
           ctx.lineWidth = 2.5;
           ctx.beginPath();
           ctx.arc(tc.x, tc.y, 14, 0, Math.PI * 2);
@@ -514,7 +581,7 @@ export const RacingGame: React.FC<RacingGameProps> = ({
 
     const loop = catmullRomLoop(def.anchors, w, h, 15);
     trackLoopRef.current = loop;
-    trackBufferRef.current = buildTrackBuffer(w, h, loop, roadW);
+    trackBufferRef.current = buildTrackBuffer(w, h, loop, roadW, selectedTrack);
 
     const startPt = loop[0];
     const nextPt = loop[2];
@@ -596,7 +663,7 @@ export const RacingGame: React.FC<RacingGameProps> = ({
     setJoyVisuals(players.map(() => ({ kx: 0, ky: 0, active: false })));
     setCarLaps(players.map(() => 1));
     setActiveStates(players.map(() => ({ turbo: false, frozen: false })));
-  }, [buildTrackBuffer, currentRound, players, syncArenaSize]);
+  }, [buildTrackBuffer, currentRound, players, selectedTrack, syncArenaSize]);
 
   const finishRound = useCallback(
     (explicitWinnerIdx?: number) => {
@@ -907,29 +974,34 @@ export const RacingGame: React.FC<RacingGameProps> = ({
 
         const joy = joyInputsRef.current[i] ?? { dx: 0, dy: 0, mag: 0 };
         const trackInfo = closestTrackPoint(car.x, car.y, loop);
-        const onGrass = trackInfo.dist > roadW * 0.58;
+        const onOffRoad = trackInfo.dist > roadW * 0.58;
         const isTurbo = car.turboUntil > now;
+        const offRoadMult =
+          selectedTrack === 'desert' ? 0.54 : selectedTrack === 'ice' ? 0.86 : 0.72;
+        const turnRate = selectedTrack === 'ice' ? 10 : 26;
+        const accelRate = selectedTrack === 'ice' ? 5.2 : 20;
+        const brakeRate = selectedTrack === 'ice' ? 3.2 : 18;
         const maxSpeed =
-          BASE_CAR_SPEED * (isTurbo ? 1.58 : 1) * (onGrass && !isTurbo ? 0.72 : 1);
+          BASE_CAR_SPEED * (isTurbo ? 1.58 : 1) * (onOffRoad && !isTurbo ? offRoadMult : 1);
 
         if (joy.mag > 0.01) {
-          // 360-degree Brawl-Stars-style direct arcade steering with instant crisp rotation
+          // 360-degree arcade steering (snappy on Classic/Desert, smooth drift on Ice)
           const targetAngle = Math.atan2(joy.dy, joy.dx);
           const angleDiff = Math.atan2(
             Math.sin(targetAngle - car.angle),
             Math.cos(targetAngle - car.angle)
           );
-          car.angle += angleDiff * (1 - Math.exp(-26 * dt));
+          car.angle += angleDiff * (1 - Math.exp(-turnRate * dt));
 
           const throttle = Math.min(1, 0.32 + joy.mag * 0.68);
           const targetVx = joy.dx * maxSpeed * throttle;
           const targetVy = joy.dy * maxSpeed * throttle;
-          const accelLerp = 1 - Math.exp(-20 * dt);
+          const accelLerp = 1 - Math.exp(-accelRate * dt);
           car.vx += (targetVx - car.vx) * accelLerp;
           car.vy += (targetVy - car.vy) * accelLerp;
         } else {
-          // Clean, immediate braking on joystick release (zero ice drift)
-          const brake = Math.exp(-18 * dt);
+          // Immediate braking on Classic/Desert, natural slide on Ice
+          const brake = Math.exp(-brakeRate * dt);
           car.vx *= brake;
           car.vy *= brake;
           if (Math.hypot(car.vx, car.vy) < 4) {
@@ -958,7 +1030,7 @@ export const RacingGame: React.FC<RacingGameProps> = ({
           if (car.vy > 0) car.vy = 0;
         }
 
-        // Forgiving tangent sliding around tree obstacles
+        // Forgiving tangent sliding around obstacle trees/rocks
         for (const tree of treesRef.current) {
           const dx = car.x - tree.x;
           const dy = car.y - tree.y;
@@ -977,16 +1049,31 @@ export const RacingGame: React.FC<RacingGameProps> = ({
           }
         }
 
-        // Flame exhaust trail when boosting (capped at <= 60)
-        if (isTurbo && Math.hypot(car.vx, car.vy) > 20 && Math.random() < 0.75) {
-          if (exhaustRef.current.length >= 60) {
-            exhaustRef.current.shift();
-          }
+        // Flame exhaust, sand dust, or ice skid trail (capped at <= 60)
+        const carSpd = Math.hypot(car.vx, car.vy);
+        if (isTurbo && carSpd > 20 && Math.random() < 0.75) {
+          if (exhaustRef.current.length >= 60) exhaustRef.current.shift();
           exhaustRef.current.push({
             x: car.x - Math.cos(car.angle) * 16,
             y: car.y - Math.sin(car.angle) * 16,
             color: Math.random() < 0.5 ? '#fb923c' : '#fde047',
             life: 1,
+          });
+        } else if (selectedTrack === 'desert' && onOffRoad && carSpd > 35 && Math.random() < 0.45) {
+          if (exhaustRef.current.length >= 60) exhaustRef.current.shift();
+          exhaustRef.current.push({
+            x: car.x - Math.cos(car.angle) * 14 + (Math.random() - 0.5) * 6,
+            y: car.y - Math.sin(car.angle) * 14 + (Math.random() - 0.5) * 6,
+            color: '#d4a359',
+            life: 0.75,
+          });
+        } else if (selectedTrack === 'ice' && carSpd > 55 && Math.random() < 0.35) {
+          if (exhaustRef.current.length >= 60) exhaustRef.current.shift();
+          exhaustRef.current.push({
+            x: car.x - Math.cos(car.angle) * 14,
+            y: car.y - Math.sin(car.angle) * 14,
+            color: '#e0f2fe',
+            life: 0.65,
           });
         }
 
@@ -1131,7 +1218,7 @@ export const RacingGame: React.FC<RacingGameProps> = ({
       window.cancelAnimationFrame(rafId);
       if (shakeTimerId !== null) window.clearTimeout(shakeTimerId);
     };
-  }, [phase, targetLaps, drawScene, finishRound]);
+  }, [phase, targetLaps, selectedTrack, drawScene, finishRound]);
 
   // Zero-Deadzone 360-Degree Corner Arcade Joystick Multi-Touch Handlers
   const updateJoystick360 = (playerIdx: number, clientX: number, clientY: number, cx: number, cy: number) => {
@@ -1225,6 +1312,40 @@ export const RacingGame: React.FC<RacingGameProps> = ({
               { value: 5, label: '5 لفات' },
             ]}
             defaultDuration={3}
+            customConfigSlot={
+              <div className="pt-3 border-t border-[#F1E8DA] dark:border-[#334155]">
+                <div className="text-xs sm:text-sm font-extrabold text-[#1E293B] dark:text-[#F8FAFC] flex items-center justify-between gap-2 mb-2.5">
+                  <span>اختر طبيعة المضمار:</span>
+                  <span className="text-[11px] font-bold text-[#64748B] dark:text-[#94A3B8]">
+                    {TRACK_THEMES[selectedTrack].desc}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['classic', 'desert', 'ice'] as TrackThemeId[]).map((tid) => {
+                    const cfg = TRACK_THEMES[tid];
+                    const active = selectedTrack === tid;
+                    return (
+                      <button
+                        key={tid}
+                        type="button"
+                        onClick={() => {
+                          soundManager.play('click');
+                          setSelectedTrack(tid);
+                        }}
+                        className={`min-h-[48px] px-2 rounded-xl text-xs sm:text-sm font-black border-2 transition-all flex items-center justify-center gap-1.5 ${
+                          active
+                            ? cfg.activeClass
+                            : 'bg-[#FFF9F0] dark:bg-[#0F172A] text-[#64748B] dark:text-[#94A3B8] border-[#E7DEC8] dark:border-[#334155]'
+                        }`}
+                      >
+                        <span>{cfg.emoji}</span>
+                        <span>{cfg.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            }
             onStartSeries={(rounds, laps) => {
               setTotalRounds(rounds);
               setTargetLaps(laps);
@@ -1240,7 +1361,7 @@ export const RacingGame: React.FC<RacingGameProps> = ({
       {isRoundActive && (
         <ArcadeFloatingHud
           secondsLeft={secondsLeft}
-          stageLabel={`سباق ${currentRound}/${totalRounds}`}
+          stageLabel={`سباق ${currentRound}/${totalRounds} · ${TRACK_THEMES[selectedTrack].emoji}`}
           muted={muted}
           onRequestExit={() => setShowExitConfirm(true)}
         />
@@ -1255,14 +1376,14 @@ export const RacingGame: React.FC<RacingGameProps> = ({
         >
           <canvas
             ref={canvasRef}
-            style={{ touchAction: 'none' }}
-            className="w-full h-full block bg-[#28b94d]"
+            style={{ touchAction: 'none', backgroundColor: TRACK_THEMES[selectedTrack].bgHex }}
+            className="w-full h-full block"
           />
 
           {phase === 'COUNTDOWN' && (
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/50 px-6 text-center z-20">
               <div className="text-lg font-black text-amber-300 mb-1 tabular-nums">
-                جولة {currentRound} من {totalRounds} · {circuitDef.name}
+                جولة {currentRound} من {totalRounds} · {circuitDef.name} ({TRACK_THEMES[selectedTrack].name})
               </div>
               <div className="text-8xl font-black text-white drop-shadow-[0_6px_0_#111827] tabular-nums">
                 {countdownNum}

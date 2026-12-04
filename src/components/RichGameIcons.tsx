@@ -675,6 +675,10 @@ export const RichPartyOrCategoryIcon: React.FC<{
       return <RichCourtIcon className={className} />;
     case 'headsup':
       return <RichHeadsUpIcon className={className} />;
+    case 'general_three':
+      return <RichFootballGameIcon id="football_three" className={className} />;
+    case 'general_charades':
+      return <RichFootballGameIcon id="football_charades" className={className} />;
     case 'places':
       return (
         <svg viewBox="0 0 48 48" className={`${className} drop-shadow`} aria-hidden="true">

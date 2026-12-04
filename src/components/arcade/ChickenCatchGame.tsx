@@ -57,6 +57,7 @@ interface PlayerEntity {
   pen: PenRect;
   nestShieldUntil: number;
   bumpCooldownUntil: number;
+  stunnedUntil: number;
 }
 
 interface ChickenEntity {
@@ -242,6 +243,42 @@ function drawPlayerCharacter(
     drawChickenSprite(ctx, offsetX, bobY, -Math.PI / 2, 0.85, true, now, cid);
   });
 
+  // Render 2-second stun spinning stars above player's head
+  if (player.stunnedUntil > now) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.75)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(0, -22, 16, 6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    for (let s = 0; s < 3; s++) {
+      const orbitAng = now * 0.01 + (s * Math.PI * 2) / 3;
+      const sx = Math.cos(orbitAng) * 16;
+      const sy = -22 + Math.sin(orbitAng) * 6;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(now * 0.008 + s);
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#b45309';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let p = 0; p < 10; p++) {
+        const r = p % 2 === 0 ? 5.2 : 2.3;
+        const a = (p * Math.PI) / 5 - Math.PI / 2;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (p === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   ctx.restore();
 }
 
@@ -349,6 +386,7 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
         pen,
         nestShieldUntil: 0,
         bumpCooldownUntil: 0,
+        stunnedUntil: 0,
       };
     });
 
@@ -721,8 +759,12 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
       // Move players with responsive 360° analog joystick & smooth acceleration
       for (let i = 0; i < playerEntitiesRef.current.length; i++) {
         const pe = playerEntitiesRef.current[i];
+        const isStunned = now < pe.stunnedUntil;
         const joy = joyVectorsRef.current[i];
-        if (joy && joy.active) {
+        if (isStunned) {
+          pe.vx = 0;
+          pe.vy = 0;
+        } else if (joy && joy.active) {
           const mag = Math.min(1, Math.hypot(joy.dx, joy.dy) / JOYSTICK_MAX_R);
           const dirAngle = Math.atan2(joy.dy, joy.dx);
           pe.angle = dirAngle;
@@ -745,7 +787,7 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
         pe.y = Math.max(margin, Math.min(h - margin, pe.y));
 
         // Deposit carried chickens inside player's own corner pen
-        if (pe.carryingIds.length > 0) {
+        if (!isStunned && pe.carryingIds.length > 0) {
           const { pen } = pe;
           const insideOwnPen =
             pe.x >= pen.x + 6 &&
@@ -782,7 +824,7 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
         }
 
         // Steal a chicken directly from an opponent's unshielded nest/pen!
-        if (pe.carryingIds.length < MAX_CARRY) {
+        if (!isStunned && pe.carryingIds.length < MAX_CARRY) {
           for (let j = 0; j < playerEntitiesRef.current.length; j++) {
             if (j === i) continue;
             const targetPe = playerEntitiesRef.current[j];
@@ -824,7 +866,7 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
         }
       }
 
-      // Soft player-to-player collision + mid-field bump knock-loose stealing
+      // Soft player-to-player collision + direct-to-score stealing with 2s victim stun
       for (let i = 0; i < playerEntitiesRef.current.length; i++) {
         for (let j = i + 1; j < playerEntitiesRef.current.length; j++) {
           const a = playerEntitiesRef.current[i];
@@ -841,47 +883,63 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
             b.x += nx * push;
             b.y += ny * push;
 
-            if (now >= a.bumpCooldownUntil && now >= b.bumpCooldownUntil) {
+            if (
+              now >= a.bumpCooldownUntil &&
+              now >= b.bumpCooldownUntil &&
+              now >= a.stunnedUntil &&
+              now >= b.stunnedUntil
+            ) {
               const aSpeedToward = a.vx * nx + a.vy * ny;
               const bSpeedToward = -(b.vx * nx + b.vy * ny);
+              let attacker: PlayerEntity | null = null;
               let victim: PlayerEntity | null = null;
-              let dirX = nx;
-              let dirY = ny;
 
               if (b.carryingIds.length > 0 && aSpeedToward > bSpeedToward + 15) {
+                attacker = a;
                 victim = b;
               } else if (a.carryingIds.length > 0 && bSpeedToward > aSpeedToward + 15) {
+                attacker = b;
                 victim = a;
-                dirX = -nx;
-                dirY = -ny;
               }
 
-              if (victim) {
-                const droppedId = victim.carryingIds.pop();
-                const dropped = chickensRef.current.find((c) => c.id === droppedId);
-                if (dropped) {
-                  dropped.state = 'loose';
-                  dropped.carrierIdx = null;
-                  dropped.panicking = true;
-                  dropped.x = victim.x + dirX * 18;
-                  dropped.y = victim.y + dirY * 18;
-                  const scatterAng = Math.atan2(dirY, dirX) + (Math.random() - 0.5) * 0.9;
-                  dropped.vx = Math.cos(scatterAng) * 175;
-                  dropped.vy = Math.sin(scatterAng) * 175;
-                  dropped.pickupCooldownUntil = now + 450;
-                  a.bumpCooldownUntil = now + 680;
-                  b.bumpCooldownUntil = now + 680;
-                  uiDirty = true;
-                  soundManager.play('hit');
-                  triggerHaptic(28);
-                  popupsRef.current.push({
-                    x: victim.x,
-                    y: victim.y - 24,
-                    text: 'طارت الفرخة! 💨',
-                    color: '#FB923C',
-                    life: 1.0,
-                  });
+              if (attacker && victim && victim.carryingIds.length > 0) {
+                const stolenIds = [...victim.carryingIds];
+                const stolenCount = stolenIds.length;
+                for (const cid of stolenIds) {
+                  const ch = chickensRef.current.find((c) => c.id === cid);
+                  if (ch) {
+                    ch.state = 'penned';
+                    ch.carrierIdx = null;
+                    ch.penIdx = attacker.playerIdx;
+                    ch.panicking = false;
+                    ch.x = attacker.pen.x + 22 + Math.random() * Math.max(10, attacker.pen.w - 44);
+                    ch.y = attacker.pen.y + 22 + Math.random() * Math.max(10, attacker.pen.h - 44);
+                  }
                 }
+                victim.carryingIds = [];
+                attacker.capturedCount += stolenCount;
+                victim.stunnedUntil = now + 2000;
+                victim.vx = 0;
+                victim.vy = 0;
+                a.bumpCooldownUntil = now + 700;
+                b.bumpCooldownUntil = now + 700;
+                uiDirty = true;
+                soundManager.play('sting');
+                triggerHaptic([35, 30]);
+                popupsRef.current.push({
+                  x: attacker.x,
+                  y: attacker.y - 26,
+                  text: `+${stolenCount} سرقة! 😈`,
+                  color: '#fde047',
+                  life: 1.15,
+                });
+                popupsRef.current.push({
+                  x: victim.x,
+                  y: victim.y - 28,
+                  text: 'دايخ! 💫',
+                  color: '#FB923C',
+                  life: 1.1,
+                });
               }
             }
           }
@@ -919,11 +977,15 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
         // Loose chicken
         looseCount++;
 
-        // Check player pickup first (respecting post-knock cooldown)
+        // Check player pickup first (respecting post-knock cooldown & stun lock)
         let pickedUp = false;
         if (now >= ch.pickupCooldownUntil) {
           for (const pe of playerEntitiesRef.current) {
-            if (pe.carryingIds.length < MAX_CARRY && Math.hypot(pe.x - ch.x, pe.y - ch.y) < 28) {
+            if (
+              now >= pe.stunnedUntil &&
+              pe.carryingIds.length < MAX_CARRY &&
+              Math.hypot(pe.x - ch.x, pe.y - ch.y) < 28
+            ) {
               ch.state = 'carried';
               ch.carrierIdx = pe.playerIdx;
               pe.carryingIds.push(ch.id);
@@ -1171,7 +1233,7 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
                 {countdownNum}
               </div>
               <div className="mt-3 text-sm sm:text-base font-black text-white/95">
-                احمل حتى دجاجتين، ادخل حوشك أو اسرق من عش خصمك (درع 1.5 ثانية بعد كل سرقة)!
+                احمل حتى دجاجتين، ادخل حوشك أو اخبط خصمك واسرقهم لنفسك فوراً!
               </div>
             </div>
           )}

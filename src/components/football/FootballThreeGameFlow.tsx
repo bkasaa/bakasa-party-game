@@ -8,10 +8,12 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  DEFAULT_FOOTBALL_SETTINGS,
   FOOTBALL_THREE_PROMPTS,
   FootballGlobalSettings,
   filterByScope,
 } from '../../data/footballData';
+import { GENERAL_THREE_PROMPTS } from '../../data/generalPartyExtras';
 import { useTapGuard } from '../../hooks/useAntiDoubleTap';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 import { Player, RoundDelta } from '../../types/game';
@@ -26,8 +28,9 @@ import { FootballSettingsBar } from './FootballSettingsBar';
 
 interface FootballThreeGameFlowProps {
   players: Player[];
-  initialSettings: FootballGlobalSettings;
-  onUpdateSettings: (next: FootballGlobalSettings) => void;
+  variant?: 'football' | 'general';
+  initialSettings?: FootballGlobalSettings;
+  onUpdateSettings?: (next: FootballGlobalSettings) => void;
   onApplyDeltas: (deltas: RoundDelta[]) => void;
   onExitToHub: () => void;
   onTournamentFinish?: (deltas: RoundDelta[]) => void;
@@ -37,6 +40,7 @@ type ThreePhase = 'READY' | 'PASS_TURN' | 'ACTIVE_CHALLENGE' | 'SUMMARY' | 'LEAD
 
 export const FootballThreeGameFlow: React.FC<FootballThreeGameFlowProps> = ({
   players,
+  variant = 'football',
   initialSettings,
   onUpdateSettings,
   onApplyDeltas,
@@ -44,13 +48,15 @@ export const FootballThreeGameFlow: React.FC<FootballThreeGameFlowProps> = ({
   onTournamentFinish,
 }) => {
   const guard = useTapGuard(350);
+  const isGeneral = variant === 'general';
+  const baseSettings = initialSettings ?? DEFAULT_FOOTBALL_SETTINGS;
 
   const [phase, setPhase] = useState<ThreePhase>('READY');
   const [settings, setSettings] = useState<FootballGlobalSettings>(() => ({
-    scope: initialSettings.scope,
-    rounds: [1, 2, 3].includes(initialSettings.rounds) ? initialSettings.rounds : 1,
-    turnSeconds: [10, 12, 15, 20].includes(initialSettings.turnSeconds)
-      ? initialSettings.turnSeconds
+    scope: baseSettings.scope,
+    rounds: [1, 2, 3].includes(baseSettings.rounds) ? baseSettings.rounds : 1,
+    turnSeconds: [10, 12, 15, 20].includes(baseSettings.turnSeconds)
+      ? baseSettings.turnSeconds
       : 12,
   }));
 
@@ -68,8 +74,11 @@ export const FootballThreeGameFlow: React.FC<FootballThreeGameFlowProps> = ({
   const lastTickSecRef = useRef<number>(settings.turnSeconds);
 
   const scopedPrompts = useMemo(
-    () => filterByScope(FOOTBALL_THREE_PROMPTS, settings.scope).map((p) => p.text),
-    [settings.scope]
+    () =>
+      isGeneral
+        ? GENERAL_THREE_PROMPTS
+        : filterByScope(FOOTBALL_THREE_PROMPTS, settings.scope).map((p) => p.text),
+    [isGeneral, settings.scope]
   );
 
   const challengeDuration = settings.turnSeconds;
@@ -141,7 +150,10 @@ export const FootballThreeGameFlow: React.FC<FootballThreeGameFlowProps> = ({
 
   const revealAndStartTurn = guard(() => {
     soundManager.play('reveal');
-    const prompt = pickUnseenItem(`fb_three:${settings.scope}`, scopedPrompts);
+    const prompt = pickUnseenItem(
+      isGeneral ? 'gen_three:all' : `fb_three:${settings.scope}`,
+      scopedPrompts
+    );
     setCurrentPrompt(prompt);
     deadlineRef.current = Date.now() + challengeDuration * 1000;
     lastTickSecRef.current = challengeDuration;
@@ -204,7 +216,13 @@ export const FootballThreeGameFlow: React.FC<FootballThreeGameFlowProps> = ({
   return (
     <div className="min-h-screen flex flex-col">
       <TopBar
-        title={phase === 'LEADERBOARD' ? 'النتيجة' : 'تحدي الـ 3 في الكورة 🔥'}
+        title={
+          phase === 'LEADERBOARD'
+            ? 'النتيجة'
+            : isGeneral
+              ? 'قول 3 في العام 🎯'
+              : 'تحدي الـ 3 في الكورة 🔥'
+        }
         exitVariant={isRoundInProgress ? 'exit' : 'back'}
         exitLabel={isRoundInProgress ? 'خروج' : 'رجوع'}
         onExit={handleHeaderExit}
@@ -223,24 +241,82 @@ export const FootballThreeGameFlow: React.FC<FootballThreeGameFlowProps> = ({
                 قول 3 حاجات في {challengeDuration} ثانية!
               </h2>
               <p className="text-sm font-bold text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
-                {scopedPrompts.length} تحدي كروي سريع! في دورك هيطلعلك تحدي ولازم تقول 3 أسماء صح
-                في {challengeDuration} ثانية بس عشان تكسب +50 نقطة!
+                {isGeneral
+                  ? `${scopedPrompts.length} تحدي منوع في الأفلام والأكل والدول والحيوانات والمواقف! في دورك هيطلعلك تحدي ولازم تقول 3 حاجات صح في ${challengeDuration} ثانية بس عشان تكسب +50 نقطة!`
+                  : `${scopedPrompts.length} تحدي كروي سريع! في دورك هيطلعلك تحدي ولازم تقول 3 أسماء صح في ${challengeDuration} ثانية بس عشان تكسب +50 نقطة!`}
               </p>
             </div>
 
             <div className="w-full max-w-md">
-              <FootballSettingsBar
-                settings={settings}
-                onChange={(next) => {
-                  setSettings(next);
-                  onUpdateSettings(next);
-                }}
-                roundsLabel="عدد الأدوار لكل لاعب:"
-                roundOptions={[1, 2, 3]}
-                roundUnit="أدوار"
-                secondsLabel="وقت التحدي:"
-                secondsOptions={[10, 12, 15, 20]}
-              />
+              {isGeneral ? (
+                <div className="w-full rounded-3xl qada-card p-4 flex flex-col gap-3 text-right">
+                  <div>
+                    <div className="text-xs font-black text-[#64748B] dark:text-[#94A3B8] mb-2">
+                      عدد الأدوار لكل لاعب:
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[1, 2, 3].map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() => {
+                            soundManager.play('click');
+                            const next = { ...settings, rounds: r };
+                            setSettings(next);
+                            onUpdateSettings?.(next);
+                          }}
+                          className={`min-h-[40px] rounded-xl text-xs font-black border transition-all ${
+                            settings.rounds === r
+                              ? 'bg-[#F59E0B] text-[#1E293B] border-[#D97706] shadow-[0_2px_0_#B45309]'
+                              : 'bg-[#FFF9F0] dark:bg-[#0F172A] border-[#E7DEC8] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1]'
+                          }`}
+                        >
+                          {r} أدوار
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs font-black text-[#64748B] dark:text-[#94A3B8] mb-2">
+                      وقت التحدي:
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      {[10, 12, 15, 20].map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => {
+                            soundManager.play('click');
+                            const next = { ...settings, turnSeconds: sec };
+                            setSettings(next);
+                            onUpdateSettings?.(next);
+                          }}
+                          className={`min-h-[40px] rounded-xl text-xs font-black border transition-all ${
+                            settings.turnSeconds === sec
+                              ? 'bg-[#14B8A6] text-white border-[#0D9488] shadow-[0_2px_0_#0F766E]'
+                              : 'bg-[#FFF9F0] dark:bg-[#0F172A] border-[#E7DEC8] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1]'
+                          }`}
+                        >
+                          {sec} ث
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <FootballSettingsBar
+                  settings={settings}
+                  onChange={(next) => {
+                    setSettings(next);
+                    onUpdateSettings?.(next);
+                  }}
+                  roundsLabel="عدد الأدوار لكل لاعب:"
+                  roundOptions={[1, 2, 3]}
+                  roundUnit="أدوار"
+                  secondsLabel="وقت التحدي:"
+                  secondsOptions={[10, 12, 15, 20]}
+                />
+              )}
             </div>
 
             <button
@@ -368,7 +444,7 @@ export const FootballThreeGameFlow: React.FC<FootballThreeGameFlowProps> = ({
               </div>
 
               <h2 className="text-2xl font-black text-[#1E293B] dark:text-white mb-4">
-                نتائج تحدي الـ 3 في الكورة
+                {isGeneral ? 'نتائج قول 3 في العام' : 'نتائج تحدي الـ 3 في الكورة'}
               </h2>
 
               <div className="flex flex-col gap-2 text-right">
@@ -411,7 +487,9 @@ export const FootballThreeGameFlow: React.FC<FootballThreeGameFlowProps> = ({
           <LeaderboardScreen
             players={players}
             deltas={roundDeltas}
-            summaryHeadline="أبطال تحدي الـ 3 في الكورة ⚽"
+            summaryHeadline={
+              isGeneral ? 'أبطال قول 3 في العام 🎯' : 'أبطال تحدي الـ 3 في الكورة ⚽'
+            }
             isTournamentMode={Boolean(onTournamentFinish)}
             onNewRound={() => setPhase('READY')}
             onFinishGame={() => {
