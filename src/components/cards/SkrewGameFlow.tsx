@@ -1,12 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeftRight,
   Check,
-  Crown,
   Eye,
   EyeOff,
   Hand,
-  Layers,
   Sparkles,
   Trophy,
   Users,
@@ -21,6 +18,12 @@ import { soundManager, triggerHaptic } from '../../utils/soundManager';
 import { ConfirmModal } from '../ConfirmModal';
 import { LeaderboardScreen } from '../LeaderboardScreen';
 import { TopBar } from '../TopBar';
+import {
+  SkrewBoxHeaderSvg,
+  SkrewCardBackSvg,
+  SkrewCardFaceSvg,
+  SkrewCardKind,
+} from './SkrewCardGraphic';
 
 interface SkrewGameFlowProps {
   players: Player[];
@@ -29,28 +32,12 @@ interface SkrewGameFlowProps {
   onTournamentFinish?: (deltas: RoundDelta[]) => void;
 }
 
-type Suit = 'hearts' | 'diamonds' | 'spades' | 'clubs' | 'skrew';
-type Rank =
-  | 'A'
-  | '2'
-  | '3'
-  | '4'
-  | '5'
-  | '6'
-  | '7'
-  | '8'
-  | '9'
-  | '10'
-  | 'J'
-  | 'Q'
-  | 'K'
-  | 'SKREW';
-
 interface SkrewCard {
   id: string;
-  suit: Suit;
-  rank: Rank;
+  kind: SkrewCardKind;
+  numberValue?: number;
   points: number;
+  matchKey: string;
   label: string;
   powerText?: string;
 }
@@ -67,61 +54,93 @@ type SkrewPhase =
   | 'POWER_BLIND_SWAP'
   | 'POWER_QUEEN_PEEK'
   | 'POWER_QUEEN_SWAP'
+  | 'POWER_KAAB_DAYER'
+  | 'POWER_BASRA_DISCARD'
+  | 'POWER_ALA_KEFAK'
   | 'QUICK_MATCH_SELECT_CARD'
   | 'FINAL_REVEAL'
   | 'LEADERBOARD';
 
 function createSkrewDeck(): SkrewCard[] {
   const deck: SkrewCard[] = [];
-  const suits: Array<'hearts' | 'diamonds' | 'spades' | 'clubs'> = [
-    'hearts',
-    'diamonds',
-    'spades',
-    'clubs',
-  ];
-  const ranks: Rank[] = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  let seq = 0;
+  const uid = (tag: string) => `${tag}_${++seq}_${Math.random().toString(36).slice(2, 6)}`;
 
-  for (const suit of suits) {
-    const isRed = suit === 'hearts' || suit === 'diamonds';
-    for (const rank of ranks) {
-      let points = 0;
-      let powerText: string | undefined;
-      if (rank === 'A') points = 1;
-      else if (rank === 'J') {
-        points = 10;
-        powerText = 'بدّل كارتين عمياني';
-      } else if (rank === 'Q') {
-        points = 10;
-        powerText = 'بص ع كارت وبدّله';
-      } else if (rank === 'K') {
-        points = isRed ? 0 : 13;
-      } else {
-        points = Number(rank);
-        if (rank === '7' || rank === '8') powerText = 'بص على كارتك';
-        if (rank === '9' || rank === '10') powerText = 'بص على كارت خصم';
-      }
-
+  // Number cards 1..10 (4 copies of 1..6, 3 copies of 7..10)
+  for (let n = 1; n <= 10; n++) {
+    const copies = n <= 6 ? 4 : 3;
+    for (let c = 0; c < copies; c++) {
       deck.push({
-        id: `${suit}_${rank}_${Math.random().toString(36).slice(2, 7)}`,
-        suit,
-        rank,
-        points,
-        label: rank === 'K' ? (isRed ? 'ملك 0' : 'ملك 13') : rank,
-        powerText,
+        id: uid(`num_${n}`),
+        kind: 'number',
+        numberValue: n,
+        points: n,
+        matchKey: `num_${n}`,
+        label: `رقم ${formatNumber(n)}`,
       });
     }
   }
 
-  // Add 4 special Skrew (-1) foil cards
-  for (let i = 0; i < 4; i++) {
+  // Green -1 cards (4 copies)
+  for (let c = 0; c < 4; c++) {
     deck.push({
-      id: `skrew_${i}`,
-      suit: 'skrew',
-      rank: 'SKREW',
+      id: uid('minus1'),
+      kind: 'minus1',
       points: -1,
-      label: 'سكرو',
-      powerText: '-1 نقطة!',
+      matchKey: 'minus1',
+      label: '-1 نقطة',
     });
+  }
+
+  // Red Skrew 0 cards (3 copies)
+  for (let c = 0; c < 3; c++) {
+    deck.push({
+      id: uid('skrew0'),
+      kind: 'skrew0',
+      points: 0,
+      matchKey: 'skrew0',
+      label: 'سكرو (0)',
+    });
+  }
+
+  // Red +20 penalty cards (3 copies)
+  for (let c = 0; c < 3; c++) {
+    deck.push({
+      id: uid('plus20'),
+      kind: 'plus20',
+      points: 20,
+      matchKey: 'plus20',
+      label: '+20 عقاب',
+    });
+  }
+
+  // Authentic Egyptian Action cards (value 10)
+  const actionDefs: Array<{
+    kind: SkrewCardKind;
+    count: number;
+    label: string;
+    powerText: string;
+  }> = [
+    { kind: 'peek_own', count: 3, label: 'بص في ورقتك', powerText: 'بص في ورقتك' },
+    { kind: 'peek_opp', count: 3, label: 'بص في ورقة غيرك', powerText: 'بص في ورقة غيرك' },
+    { kind: 'see_and_swap', count: 3, label: 'خد وهات', powerText: 'بص على كارت وبدّله' },
+    { kind: 'kaab_dayer', count: 2, label: 'كعب داير', powerText: 'كارت من كل خصم' },
+    { kind: 'basra_discard', count: 2, label: 'بصرة', powerText: 'تخلّص من كارت ليك' },
+    { kind: 'harami', count: 3, label: 'الحرامي', powerText: 'بدّل كارت عمياني' },
+    { kind: 'ala_kefak', count: 2, label: 'على كيفك', powerText: 'اختار أي ميزة!' },
+  ];
+
+  for (const def of actionDefs) {
+    for (let c = 0; c < def.count; c++) {
+      deck.push({
+        id: uid(def.kind),
+        kind: def.kind,
+        points: 10,
+        matchKey: def.kind,
+        label: def.label,
+        powerText: def.powerText,
+      });
+    }
   }
 
   // Fisher-Yates shuffle
@@ -131,14 +150,6 @@ function createSkrewDeck(): SkrewCard[] {
   }
   return deck;
 }
-
-const SUIT_SYMBOL: Record<Suit, string> = {
-  hearts: '♥',
-  diamonds: '♦',
-  spades: '♠',
-  clubs: '♣',
-  skrew: '★',
-};
 
 interface SkrewCardViewProps {
   card?: SkrewCard | null;
@@ -161,107 +172,57 @@ const SkrewCardView: React.FC<SkrewCardViewProps> = ({
 }) => {
   const dims =
     size === 'sm'
-      ? 'w-14 h-20 rounded-xl text-xs'
+      ? 'w-[54px] h-[78px] rounded-xl'
       : size === 'lg'
-        ? 'w-28 h-40 rounded-2xl text-xl'
-        : 'w-20 h-28 rounded-2xl text-sm';
+        ? 'w-[108px] h-[154px] rounded-2xl'
+        : 'w-[76px] h-[108px] rounded-xl';
 
   if (!card) {
     return (
       <div
-        className={`${dims} border-2 border-dashed border-slate-400/50 bg-slate-200/40 dark:bg-slate-800/40 flex items-center justify-center text-[11px] font-bold text-slate-400`}
+        className={`${dims} border-2 border-dashed border-purple-300/60 bg-slate-200/40 dark:bg-slate-800/40 flex items-center justify-center text-[11px] font-bold text-slate-400`}
       >
         فاضي
       </div>
     );
   }
 
-  const isSkrew = card.suit === 'skrew';
-  const isRedSuit = card.suit === 'hearts' || card.suit === 'diamonds';
-  const isRedKing = card.rank === 'K' && isRedSuit;
-  const isBlackKing = card.rank === 'K' && !isRedSuit;
-
   return (
     <button
       type="button"
       disabled={disabled || !onClick}
       onClick={onClick}
-      className={`relative ${dims} shrink-0 select-none transition-transform ${
-        onClick && !disabled ? 'active:scale-95 cursor-pointer' : 'cursor-default'
-      } ${highlighted ? 'ring-4 ring-[#F59E0B] scale-[1.04]' : ''}`}
+      className={`relative qada-flip-card ${dims} shrink-0 select-none ${
+        onClick && !disabled ? 'cursor-pointer active:scale-95 transition-transform' : 'cursor-default'
+      } ${
+        highlighted
+          ? 'ring-3 ring-[#F59E0B] ring-offset-2 ring-offset-white dark:ring-offset-slate-900 scale-[1.03]'
+          : ''
+      }`}
+      aria-label={faceUp ? card.label : 'كارت مقلوب'}
     >
-      {!faceUp ? (
-        <div className="w-full h-full rounded-[inherit] bg-gradient-to-br from-[#1E3A8A] via-[#1D4ED8] to-[#0F172A] border-2 border-[#93C5FD] shadow-md p-1.5 flex items-center justify-center">
-          <div className="w-full h-full rounded-lg border border-dashed border-amber-300/60 flex flex-col items-center justify-center gap-0.5">
-            <Crown className="w-5 h-5 text-amber-300" />
-            <span className="text-[9px] font-black text-amber-200 tracking-tight">SKREW</span>
-          </div>
+      <div className={`qada-flip-inner ${faceUp ? 'is-face-up' : ''}`}>
+        {/* Card Back (0deg) */}
+        <div className="qada-flip-face rounded-[inherit] overflow-hidden shadow-md">
+          <SkrewCardBackSvg className="w-full h-full block" />
         </div>
-      ) : (
-        <div
-          className={`w-full h-full rounded-[inherit] border-2 shadow-md p-1.5 flex flex-col justify-between text-right ${
-            isSkrew
-              ? 'bg-gradient-to-br from-[#FEF08A] via-[#FDE047] to-[#10B981] border-[#059669] text-[#064E3B]'
-              : isRedKing
-                ? 'bg-gradient-to-br from-[#FFF1F2] to-[#FFE4E6] border-[#FB7185] text-[#BE123C]'
-                : isBlackKing
-                  ? 'bg-gradient-to-br from-[#1E293B] to-[#0F172A] border-[#F43F5E] text-white'
-                  : 'bg-white border-[#CBD5E1] text-[#1E293B]'
-          }`}
-        >
-          <div className="flex items-center justify-between w-full leading-none">
-            <span
-              className={`font-black ${
-                isSkrew || isBlackKing
-                  ? ''
-                  : isRedSuit
-                    ? 'text-[#DC2626]'
-                    : 'text-[#0F172A]'
-              }`}
-            >
-              {card.rank === 'SKREW' ? '-1' : card.rank}
-            </span>
-            <span
-              className={
-                isSkrew ? 'text-[#065F46]' : isRedSuit ? 'text-[#DC2626]' : isBlackKing ? 'text-rose-400' : 'text-[#0F172A]'
-              }
-            >
-              {SUIT_SYMBOL[card.suit]}
-            </span>
-          </div>
 
-          <div className="flex flex-col items-center justify-center leading-tight my-auto">
-            {isSkrew ? (
-              <>
-                <span className="text-lg">👑</span>
-                <span className="text-[10px] font-black">سكرو -1</span>
-              </>
-            ) : (
-              <>
-                <span
-                  className={`text-xl font-black ${
-                    isRedSuit ? 'text-[#DC2626]' : isBlackKing ? 'text-rose-300' : 'text-[#0F172A]'
-                  }`}
-                >
-                  {card.rank === 'K' ? '👑' : SUIT_SYMBOL[card.suit]}
-                </span>
-                <span className="text-[10px] font-extrabold opacity-85 tabular-nums">
-                  {formatNumber(card.points)} ن
-                </span>
-              </>
-            )}
-          </div>
-
-          {card.powerText && size !== 'sm' && (
-            <div className="w-full text-center rounded bg-amber-400/25 px-1 py-0.5 text-[8px] font-black leading-tight truncate">
-              {card.powerText}
-            </div>
-          )}
+        {/* Card Front (180deg) */}
+        <div className="qada-flip-face qada-flip-face--front rounded-[inherit] overflow-hidden shadow-md">
+          <SkrewCardFaceSvg
+            card={{
+              kind: card.kind,
+              numberValue: card.numberValue,
+              points: card.points,
+              title: card.label,
+            }}
+            className="w-full h-full block"
+          />
         </div>
-      )}
+      </div>
 
       {badgeText && (
-        <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-[#F59E0B] text-[#1E293B] border border-white px-2 py-0.5 text-[10px] font-black whitespace-nowrap shadow">
+        <span className="absolute -top-2 left-1/2 -translate-x-1/2 z-10 rounded-full bg-[#F59E0B] text-[#1E293B] border border-white px-2 py-0.5 text-[10px] font-black whitespace-nowrap shadow">
           {badgeText}
         </span>
       )}
@@ -307,6 +268,9 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
     playerId: string;
     cardIdx: number;
   } | null>(null);
+  const [kaabRevealedTargets, setKaabRevealedTargets] = useState<
+    Array<{ playerId: string; cardIdx: number }>
+  >([]);
   const [blindSwapOwnIdx, setBlindSwapOwnIdx] = useState<number | null>(null);
   const [quickMatchPlayerId, setQuickMatchPlayerId] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string>('');
@@ -323,11 +287,13 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
   }, []);
   useEffect(() => () => clearPeekTimer(), [clearPeekTimer]);
 
-  const isRoundInProgress = phase !== 'READY' && phase !== 'LEADERBOARD';
+  const isRoundInProgress =
+    phase !== 'READY' && phase !== 'FINAL_REVEAL' && phase !== 'LEADERBOARD';
   useNavigationGuard(isRoundInProgress, () => setShowExitConfirm(true));
 
   const startNewGame = () => {
     soundManager.unlock();
+    clearPeekTimer();
     const freshDeck = createSkrewDeck();
     const dealt: Record<string, SkrewCard[]> = {};
     let cursor = 0;
@@ -347,6 +313,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
     setTurnsLeftAfterSkrew(0);
     setDrawnCard(null);
     setTempPeekTarget(null);
+    setKaabRevealedTargets([]);
     setBlindSwapOwnIdx(null);
     setActionMessage('');
     GameFX.play('cardFlip');
@@ -390,6 +357,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
 
   const computeAndEnterReveal = useCallback(
     (finalHands: Record<string, SkrewCard[]>, headlinePrefix?: string) => {
+      clearPeekTimer();
       GameFX.play('victoryFanfare');
       const totals = activePlayers.map((p) => {
         const cards = finalHands[p.id] ?? [];
@@ -419,13 +387,15 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
       );
       setPhase('FINAL_REVEAL');
     },
-    [activePlayers, onApplyDeltas, players]
+    [activePlayers, clearPeekTimer, onApplyDeltas, players]
   );
 
   const advanceTurn = useCallback(
     (latestHands: Record<string, SkrewCard[]>) => {
+      clearPeekTimer();
       setDrawnCard(null);
       setTempPeekTarget(null);
+      setKaabRevealedTargets([]);
       setBlindSwapOwnIdx(null);
 
       // If any player emptied all their cards, instant finish!
@@ -447,7 +417,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
       setTurnIdx((idx) => (idx + 1) % activePlayers.length);
       setPhase('PASS_TURN');
     },
-    [activePlayers, computeAndEnterReveal, skrewCallerId, turnsLeftAfterSkrew]
+    [activePlayers, clearPeekTimer, computeAndEnterReveal, skrewCallerId, turnsLeftAfterSkrew]
   );
 
   const currentPlayer = activePlayers[turnIdx % activePlayers.length];
@@ -465,7 +435,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
     setPhase('DRAWN_DECISION');
   };
 
-  // Take Top Discard and swap with own card
+  // Take Top Discard or Drawn card and swap with own card
   const handleSwapDrawnWithOwn = (ownIdx: number, cardToInsert: SkrewCard, fromDiscard: boolean) => {
     const hand = [...(hands[currentPlayer.id] ?? [])];
     const replaced = hand[ownIdx];
@@ -485,30 +455,43 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
     advanceTurn(nextHands);
   };
 
-  // Discard newly drawn deck card directly -> trigger Action Powers if 7/8/9/10/J/Q!
+  const triggerActionPower = (kind: SkrewCardKind) => {
+    if (kind === 'peek_own') {
+      setActionMessage('👀 بص في ورقتك: اختار كارت من كروتك تحت تشوفه!');
+      setPhase('POWER_OWN_PEEK');
+    } else if (kind === 'peek_opp') {
+      setActionMessage('🔍 بص في ورقة غيرك: اختار كارت من عند أي خصم فوق تشوفه!');
+      setPhase('POWER_OPP_PEEK');
+    } else if (kind === 'see_and_swap') {
+      setActionMessage('🔄 خد وهات: اختار كارت خصم تبص عليه وتقرر تبدّله بكارت من عندك!');
+      setPhase('POWER_QUEEN_PEEK');
+    } else if (kind === 'kaab_dayer') {
+      setKaabRevealedTargets([]);
+      setActionMessage('🌀 كعب داير: اختار كارت واحد من كل خصم حوالين الترابيزة تشوفه!');
+      setPhase('POWER_KAAB_DAYER');
+    } else if (kind === 'basra_discard') {
+      setActionMessage('💥 بصرة! اختار كارت من كروتك تحت تتخلّص منه فوراً في الرمي!');
+      setPhase('POWER_BASRA_DISCARD');
+    } else if (kind === 'harami') {
+      setBlindSwapOwnIdx(null);
+      setActionMessage('🥷 الحرامي: اختار كارت من عندك وبعدين كارت من عند خصم للتبديل العمياني!');
+      setPhase('POWER_BLIND_SWAP');
+    } else if (kind === 'ala_kefak') {
+      setActionMessage('✨ على كيفك! اختار الميزة اللي تحب تنفذها دلوقتي:');
+      setPhase('POWER_ALA_KEFAK');
+    } else {
+      advanceTurn(hands);
+    }
+  };
+
+  // Discard newly drawn deck card directly -> trigger Action Powers
   const handleDiscardDrawnDirectly = () => {
     if (!drawnCard) return;
     const card = drawnCard;
     setDiscardPile((prev) => [...prev, card]);
     setDrawnCard(null);
     GameFX.play('cardFlip');
-
-    if (card.rank === '7' || card.rank === '8') {
-      setActionMessage(`كارت ${card.rank}: اختار كارت من كروتك تشوفه!`);
-      setPhase('POWER_OWN_PEEK');
-    } else if (card.rank === '9' || card.rank === '10') {
-      setActionMessage(`كارت ${card.rank}: اختار كارت من عند أي خصم تشوفه!`);
-      setPhase('POWER_OPP_PEEK');
-    } else if (card.rank === 'J') {
-      setActionMessage('ولد (J): اختار كارت من عندك وبعدين كارت من عند خصم للتبديل العمياني!');
-      setBlindSwapOwnIdx(null);
-      setPhase('POWER_BLIND_SWAP');
-    } else if (card.rank === 'Q') {
-      setActionMessage('بنت (Q): اختار كارت من عند خصم تبص عليه وتقرر تبدّله!');
-      setPhase('POWER_QUEEN_PEEK');
-    } else {
-      advanceTurn(hands);
-    }
+    triggerActionPower(card.kind);
   };
 
   // Call Skrew
@@ -516,10 +499,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
     if (skrewCallerId) return;
     GameFX.play('buzzerLock');
     setSkrewCallerId(currentPlayer.id);
-    // Remaining turns = everyone else gets 1 turn
-    setTurnsLeftAfterSkrew(activePlayers.length);
     setActionMessage(`✋ ${currentPlayer.name} نادى "سكرو!" — دور أخير للباقي!`);
-    // Advance directly so caller ends turn and others get 1 final turn each
     setTurnsLeftAfterSkrew(activePlayers.length - 1);
     if (activePlayers.length - 1 <= 0) {
       computeAndEnterReveal(hands);
@@ -530,9 +510,13 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
   };
 
   // Power temporary reveal helper
-  const showTempPeekAndAdvance = (targetPlayerId: string, cardIdx: number, next: 'ADVANCE' | 'QUEEN_SWAP') => {
+  const showTempPeekAndAdvance = (
+    targetPlayerId: string,
+    cardIdx: number,
+    next: 'ADVANCE' | 'QUEEN_SWAP'
+  ) => {
     setTempPeekTarget({ playerId: targetPlayerId, cardIdx });
-    GameFX.play('successChime');
+    GameFX.play('cardFlip');
     clearPeekTimer();
     peekTimeoutRef.current = window.setTimeout(() => {
       if (next === 'QUEEN_SWAP') {
@@ -543,6 +527,23 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
     }, 2400);
   };
 
+  // Kaab Dayer multi-player peek handler
+  const handleKaabTapOpponent = (oppId: string, cardIdx: number) => {
+    if (kaabRevealedTargets.some((t) => t.playerId === oppId)) return;
+    const nextRevealed = [...kaabRevealedTargets, { playerId: oppId, cardIdx }];
+    setKaabRevealedTargets(nextRevealed);
+    GameFX.play('cardFlip');
+    triggerHaptic(15);
+
+    const totalOpponents = activePlayers.filter((p) => p.id !== currentPlayer?.id).length;
+    if (nextRevealed.length >= totalOpponents) {
+      clearPeekTimer();
+      peekTimeoutRef.current = window.setTimeout(() => {
+        advanceTurn(hands);
+      }, 2600);
+    }
+  };
+
   // Quick Match handler
   const handleQuickMatchAttempt = (matcherId: string, cardIdx: number) => {
     if (!topDiscard) return;
@@ -550,8 +551,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
     const picked = hand[cardIdx];
     if (!picked) return;
 
-    if (picked.rank === topDiscard.rank) {
-      // Valid match! Drop card onto discard pile
+    if (picked.matchKey === topDiscard.matchKey) {
       hand.splice(cardIdx, 1);
       const nextHands = { ...hands, [matcherId]: hand };
       setHands(nextHands);
@@ -567,7 +567,6 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
         setPhase('PASS_TURN');
       }
     } else {
-      // Wrong match -> +1 penalty card!
       const { nextDeck, nextDiscard } = ensureDeckHasCard(deck, discardPile);
       const penaltyCard = nextDeck[0];
       setDeck(nextDeck.slice(1));
@@ -584,10 +583,12 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
     }
   };
 
+  const opponents = activePlayers.filter((p) => p.id !== currentPlayer?.id);
+
   return (
     <div className="min-h-[100dvh] w-full flex flex-col">
       <TopBar
-        title="سكرو 👑"
+        title="سكرو — صاحب صاحبه"
         exitLabel="خروج"
         showSettingsButton
         onExit={() => (isRoundInProgress ? setShowExitConfirm(true) : onExitToHub())}
@@ -597,20 +598,19 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
         {/* SETUP */}
         {phase === 'READY' && (
           <div className="w-full flex flex-col items-center text-center">
-            <div className="w-24 h-24 mb-4 rounded-3xl bg-gradient-to-br from-[#1D4ED8] via-[#4F46E5] to-[#F59E0B] border-2 border-white shadow-xl flex items-center justify-center">
-              <Crown className="w-12 h-12 text-amber-200" />
-            </div>
+            <SkrewBoxHeaderSvg className="w-60 h-28 mb-4 drop-shadow-xl" />
+
             <h2 className="text-2xl font-black text-[#1E293B] dark:text-[#F8FAFC] mb-1.5">
-              لعبة الكروت المصرية — سكرو!
+              كروت سكرو المصرية الأصلية
             </h2>
-            <p className="text-sm font-bold text-[#64748B] dark:text-[#94A3B8] mb-5 leading-relaxed">
-              اقلب كروتك في السِر وحاول تجمع أقل مجموع نقاط! كارت <strong className="text-emerald-600">سكرو = -1</strong> والملك الأحمر = <strong className="text-rose-500">0</strong> والملك الأسود = <strong>13</strong>!
+            <p className="text-sm font-bold text-[#64748B] dark:text-[#94A3B8] mb-4 leading-relaxed">
+              اقلب كروتك في السِر وجمّع أقل نقط! كارت <strong className="text-emerald-600">-1</strong> بيقلّلك، وكارت <strong className="text-rose-600">سكرو = 0</strong>، واحذر من <strong className="text-rose-600">+20 عقاب</strong>!
             </p>
 
             {players.length > 6 && (
               <div className="w-full rounded-3xl qada-card p-3.5 mb-4 text-right">
                 <div className="text-xs font-black text-[#1E293B] dark:text-[#F8FAFC] flex items-center gap-1.5 mb-2">
-                  <Users className="w-4 h-4 text-[#4F46E5]" />
+                  <Users className="w-4 h-4 text-[#6D28D9]" />
                   <span>اختر 2–6 لاعبين ({formatNumber(selectedIds.length)}/6):</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -632,7 +632,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                         }}
                         className={`px-2.5 py-1 rounded-xl text-xs font-black border ${
                           picked
-                            ? 'bg-[#4F46E5] text-white border-[#A5B4FC]'
+                            ? 'bg-[#5B21B6] text-white border-[#C4B5FD]'
                             : 'bg-white dark:bg-[#0F172A] text-[#64748B] border-[#E7DEC8] dark:border-[#334155]'
                         }`}
                       >
@@ -644,11 +644,12 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
               </div>
             )}
 
-            <div className="w-full rounded-3xl qada-card p-4 mb-5 text-right text-xs font-bold text-[#475569] dark:text-[#CBD5E1] space-y-1.5">
-              <div>• <strong>7 / 8</strong>: تبص على كارت من كروتك</div>
-              <div>• <strong>9 / 10</strong>: تبص على كارت من عند خصم</div>
-              <div>• <strong>ولد (J)</strong>: تبدّل كارت عمياني مع خصم</div>
-              <div>• <strong>بنت (Q)</strong>: تبص على كارت خصم وتبدّله لو حابب</div>
+            <div className="w-full rounded-3xl qada-card p-3.5 mb-5 text-right text-xs font-bold text-[#475569] dark:text-[#CBD5E1] grid grid-cols-1 gap-1.5">
+              <div>• <strong>بص في ورقتك / ورقة غيرك</strong>: اكشف كارت ليك أو لخصم</div>
+              <div>• <strong>خد وهات</strong>: بص على كارت خصم وبدّله لو حابب</div>
+              <div>• <strong>كعب داير</strong>: اكشف كارت من كل لاعب حوالين الترابيزة</div>
+              <div>• <strong>بصرة</strong>: تخلّص من أي كارت من إيدك فوراً</div>
+              <div>• <strong>الحرامي / على كيفك</strong>: سرقة عمياني أو اختار أي ميزة!</div>
             </div>
 
             <button
@@ -665,7 +666,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
         {/* PASS INITIAL PEEK */}
         {phase === 'PASS_INITIAL_PEEK' && (
           <div className="w-full rounded-3xl qada-card p-6 text-center">
-            <EyeOff className="w-12 h-12 mx-auto text-[#4F46E5] mb-3" />
+            <EyeOff className="w-12 h-12 mx-auto text-[#6D28D9] mb-3" />
             <div className="text-xs font-extrabold text-[#64748B] mb-1">حفظ الكروت السري</div>
             <h2 className="text-2xl font-black text-[#1E293B] dark:text-[#F8FAFC] mb-2">
               سلّم الموبايل لـ {activePlayers[initialPeekIdx]?.name}
@@ -756,7 +757,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                 <div className="w-full pt-3 border-t border-[#E7DEC8] dark:border-[#334155]">
                   <div className="text-xs font-black text-[#D94E30] mb-2 flex items-center justify-center gap-1">
                     <Zap className="w-3.5 h-3.5" />
-                    <span>حد معاه كارت مطابق ({topDiscard.rank === 'SKREW' ? 'سكرو' : topDiscard.rank})؟</span>
+                    <span>حد معاه كارت مطابق ({topDiscard.label})؟</span>
                   </div>
                   <div className="flex flex-wrap justify-center gap-1.5">
                     {activePlayers.map((p) => (
@@ -787,7 +788,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
               رمي سريع لـ {activePlayers.find((p) => p.id === quickMatchPlayerId)?.name}
             </h3>
             <p className="text-xs font-bold text-[#64748B] mb-4">
-              اختار الكارت اللي نفس رقم ({topDiscard?.rank === 'SKREW' ? 'سكرو' : topDiscard?.rank}) — لو غلط هتاخد +1 كارت عقاب!
+              اختار الكارت المطابق لـ ({topDiscard?.label}) — لو غلط هتاخد +1 كارت عقاب!
             </p>
             <div className="grid grid-cols-2 gap-3 justify-items-center max-w-[200px] mx-auto mb-4">
               {(hands[quickMatchPlayerId] ?? []).map((card, idx) => (
@@ -820,14 +821,19 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
           phase === 'POWER_OPP_PEEK' ||
           phase === 'POWER_BLIND_SWAP' ||
           phase === 'POWER_QUEEN_PEEK' ||
-          phase === 'POWER_QUEEN_SWAP') &&
+          phase === 'POWER_QUEEN_SWAP' ||
+          phase === 'POWER_KAAB_DAYER' ||
+          phase === 'POWER_BASRA_DISCARD' ||
+          phase === 'POWER_ALA_KEFAK') &&
           currentPlayer && (
             <div className="w-full flex flex-col gap-3">
               {/* Opponents compact strip */}
               <div className="flex flex-wrap justify-center gap-2">
-                {activePlayers
-                  .filter((p) => p.id !== currentPlayer.id)
-                  .map((opp) => (
+                {opponents.map((opp) => {
+                  const alreadyPickedKaab = kaabRevealedTargets.some(
+                    (t) => t.playerId === opp.id
+                  );
+                  return (
                     <div
                       key={opp.id}
                       className="rounded-2xl qada-card p-2 flex flex-col items-center gap-1"
@@ -838,10 +844,15 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                       <div className="flex gap-1">
                         {(hands[opp.id] ?? []).map((c, idx) => {
                           const isTempVisible =
-                            tempPeekTarget?.playerId === opp.id && tempPeekTarget?.cardIdx === idx;
+                            (tempPeekTarget?.playerId === opp.id &&
+                              tempPeekTarget?.cardIdx === idx) ||
+                            kaabRevealedTargets.some(
+                              (t) => t.playerId === opp.id && t.cardIdx === idx
+                            );
                           const canTapOpp =
                             (phase === 'POWER_OPP_PEEK' && !tempPeekTarget) ||
                             (phase === 'POWER_QUEEN_PEEK' && !tempPeekTarget) ||
+                            (phase === 'POWER_KAAB_DAYER' && !alreadyPickedKaab) ||
                             (phase === 'POWER_BLIND_SWAP' && blindSwapOwnIdx !== null);
 
                           return (
@@ -858,6 +869,8 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                                         showTempPeekAndAdvance(opp.id, idx, 'ADVANCE');
                                       } else if (phase === 'POWER_QUEEN_PEEK') {
                                         showTempPeekAndAdvance(opp.id, idx, 'QUEEN_SWAP');
+                                      } else if (phase === 'POWER_KAAB_DAYER') {
+                                        handleKaabTapOpponent(opp.id, idx);
                                       } else if (
                                         phase === 'POWER_BLIND_SWAP' &&
                                         blindSwapOwnIdx !== null
@@ -872,7 +885,9 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                                         nextHands[opp.id] = oppHand;
                                         setHands(nextHands);
                                         GameFX.play('cardFlip');
-                                        setActionMessage(`🔄 ${currentPlayer.name} بدّل كارت مع ${opp.name}!`);
+                                        setActionMessage(
+                                          `🥷 الحرامي: ${currentPlayer.name} بدّل كارت مع ${opp.name}!`
+                                        );
                                         advanceTurn(nextHands);
                                       }
                                     }
@@ -883,10 +898,11 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                         })}
                       </div>
                     </div>
-                  ))}
+                  );
+                })}
               </div>
 
-              {/* Center Table: Deck & Discard OR Drawn Card */}
+              {/* Center Table: Deck & Discard OR Drawn Card OR Power UI */}
               <div className="w-full rounded-3xl qada-card p-4 text-center">
                 {actionMessage && (
                   <p className="text-xs font-black text-[#D94E30] dark:text-[#FF8C73] mb-2">
@@ -899,7 +915,13 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                     <div className="flex items-center justify-center gap-5">
                       <div className="flex flex-col items-center gap-1">
                         <SkrewCardView
-                          card={{ id: 'deck_top', suit: 'skrew', rank: 'SKREW', points: 0, label: '' }}
+                          card={{
+                            id: 'deck_top',
+                            kind: 'skrew0',
+                            points: 0,
+                            matchKey: 'deck',
+                            label: 'سحب',
+                          }}
                           faceUp={false}
                           highlighted
                           onClick={handleDrawFromDeck}
@@ -909,7 +931,11 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                         </span>
                       </div>
                       <div className="flex flex-col items-center gap-1">
-                        <SkrewCardView card={topDiscard} faceUp highlighted={Boolean(topDiscard)} />
+                        <SkrewCardView
+                          card={topDiscard}
+                          faceUp
+                          highlighted={Boolean(topDiscard)}
+                        />
                         <span className="text-xs font-black text-[#1E293B] dark:text-[#F8FAFC]">
                           الرمي المكشوف
                         </span>
@@ -955,7 +981,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
 
                 {phase === 'POWER_QUEEN_SWAP' && tempPeekTarget && (
                   <div className="flex flex-col items-center gap-2">
-                    <div className="text-xs font-black text-[#4F46E5]">
+                    <div className="text-xs font-black text-[#5B21B6]">
                       اختار كارت من كروتك تحت تبدّله بالكارت اللي شفته، أو تخطي:
                     </div>
                     <button
@@ -967,9 +993,69 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                     </button>
                   </div>
                 )}
+
+                {phase === 'POWER_KAAB_DAYER' && (
+                  <div className="flex flex-col items-center gap-2">
+                    <div className="text-xs font-black text-[#5B21B6] tabular-nums">
+                      اتكشف {formatNumber(kaabRevealedTargets.length)} من {formatNumber(opponents.length)} خصوم
+                    </div>
+                    {kaabRevealedTargets.length >= opponents.length && (
+                      <button
+                        type="button"
+                        onClick={() => advanceTurn(hands)}
+                        className="px-4 py-2 rounded-xl bakasa-btn-green text-white text-xs font-black flex items-center gap-1"
+                      >
+                        <Check className="w-4 h-4" />
+                        <span>حفظت الكل — كمل الدور</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {phase === 'POWER_BASRA_DISCARD' && (
+                  <div className="flex flex-col items-center gap-2">
+                    <div className="text-xs font-bold text-[#64748B]">
+                      اضغط على أي كارت من كروتك تحت تتخلص منه فوراً!
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => advanceTurn(hands)}
+                      className="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-black"
+                    >
+                      تخطي بدون رمي
+                    </button>
+                  </div>
+                )}
+
+                {phase === 'POWER_ALA_KEFAK' && (
+                  <div className="grid grid-cols-2 gap-2 mt-1">
+                    {(
+                      [
+                        { kind: 'peek_own', label: '👀 بص في ورقتك' },
+                        { kind: 'peek_opp', label: '🔍 بص في ورقة غيرك' },
+                        { kind: 'see_and_swap', label: '🔄 خد وهات' },
+                        { kind: 'kaab_dayer', label: '🌀 كعب داير' },
+                        { kind: 'basra_discard', label: '💥 بصرة (تخلّص من كارت)' },
+                        { kind: 'harami', label: '🥷 الحرامي (بدّل عمياني)' },
+                      ] as Array<{ kind: SkrewCardKind; label: string }>
+                    ).map((opt) => (
+                      <button
+                        key={opt.kind}
+                        type="button"
+                        onClick={() => {
+                          soundManager.play('click');
+                          triggerActionPower(opt.kind);
+                        }}
+                        className="min-h-[44px] rounded-xl bg-[#F3E8FF] dark:bg-purple-950/60 border border-[#C4B5FD] dark:border-purple-700 text-[#4C1D95] dark:text-purple-100 text-xs font-black px-2"
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              {/* Current Player's 2x2 Hand */}
+              {/* Current Player's Hand */}
               <div className="w-full rounded-3xl qada-card p-3.5 text-center">
                 <div className="text-xs font-black text-[#1E293B] dark:text-[#F8FAFC] mb-2">
                   كروتك يا {currentPlayer.name}:
@@ -977,13 +1063,15 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                 <div className="grid grid-cols-2 gap-3 justify-items-center max-w-[200px] mx-auto">
                   {(hands[currentPlayer.id] ?? []).map((card, idx) => {
                     const isTempOwn =
-                      tempPeekTarget?.playerId === currentPlayer.id && tempPeekTarget?.cardIdx === idx;
+                      tempPeekTarget?.playerId === currentPlayer.id &&
+                      tempPeekTarget?.cardIdx === idx;
                     const canTapOwn =
                       (phase === 'PLAYER_TURN' && Boolean(topDiscard)) ||
                       phase === 'DRAWN_DECISION' ||
                       (phase === 'POWER_OWN_PEEK' && !tempPeekTarget) ||
                       (phase === 'POWER_BLIND_SWAP' && blindSwapOwnIdx === null) ||
-                      phase === 'POWER_QUEEN_SWAP';
+                      phase === 'POWER_QUEEN_SWAP' ||
+                      phase === 'POWER_BASRA_DISCARD';
 
                     return (
                       <SkrewCardView
@@ -994,7 +1082,8 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                           blindSwapOwnIdx === idx ||
                           phase === 'DRAWN_DECISION' ||
                           phase === 'POWER_OWN_PEEK' ||
-                          phase === 'POWER_QUEEN_SWAP'
+                          phase === 'POWER_QUEEN_SWAP' ||
+                          phase === 'POWER_BASRA_DISCARD'
                         }
                         badgeText={`#${formatNumber(idx + 1)}`}
                         onClick={
@@ -1010,6 +1099,17 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                                   soundManager.play('click');
                                   setBlindSwapOwnIdx(idx);
                                   setActionMessage('دلوقتي اضغط على كارت أي خصم فوق عشان تبدّل!');
+                                } else if (phase === 'POWER_BASRA_DISCARD') {
+                                  const myH = [...(hands[currentPlayer.id] ?? [])];
+                                  const [dropped] = myH.splice(idx, 1);
+                                  const nextHands = { ...hands, [currentPlayer.id]: myH };
+                                  setHands(nextHands);
+                                  setDiscardPile((prev) => [...prev, dropped]);
+                                  GameFX.play('successChime');
+                                  setActionMessage(
+                                    `💥 بصرة! ${currentPlayer.name} تخلّص من كارت ${dropped.label}!`
+                                  );
+                                  advanceTurn(nextHands);
                                 } else if (phase === 'POWER_QUEEN_SWAP' && tempPeekTarget) {
                                   const nextHands = { ...hands };
                                   const myH = [...(nextHands[currentPlayer.id] ?? [])];

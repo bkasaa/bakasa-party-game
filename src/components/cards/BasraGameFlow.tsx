@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Award, Check, Flame, Layers, Sparkles, Trophy, Users } from 'lucide-react';
+import { Award, Check, Flame, Sparkles, Trophy, Users } from 'lucide-react';
 import { useTapGuard } from '../../hooks/useAntiDoubleTap';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 import { Player, RoundDelta } from '../../types/game';
@@ -10,6 +10,7 @@ import { ConfirmModal } from '../ConfirmModal';
 import { LeaderboardScreen } from '../LeaderboardScreen';
 import { SubtleConfettiBurst } from '../SubtleConfettiBurst';
 import { TopBar } from '../TopBar';
+import { TraditionalPlayingCardSvg } from './TraditionalPlayingCard';
 
 interface BasraGameFlowProps {
   players: Player[];
@@ -172,7 +173,6 @@ const PlayingCardView: React.FC<{
   compact?: boolean;
   onClick?: () => void;
 }> = ({ card, selected = false, compact = false, onClick }) => {
-  const isRed = card.suit === 'hearts' || card.suit === 'diamonds';
   const komi = isKomiSeven(card);
 
   return (
@@ -180,42 +180,27 @@ const PlayingCardView: React.FC<{
       type="button"
       onClick={onClick}
       disabled={!onClick}
-      className={`relative shrink-0 ${
-        compact ? 'w-14 h-20 rounded-xl p-1' : 'w-16 h-24 rounded-2xl p-1.5'
-      } border-2 shadow-md flex flex-col justify-between transition-all select-none ${
+      className={`relative shrink-0 overflow-hidden transition-all select-none ${
+        compact ? 'w-[60px] h-[86px] rounded-xl' : 'w-[74px] h-[106px] rounded-xl'
+      } ${
         komi
-          ? 'bg-gradient-to-br from-[#FEF08A] to-[#F59E0B] border-[#B45309] text-[#78350F]'
-          : 'bg-white border-[#CBD5E1] text-[#0F172A]'
+          ? 'shadow-[0_0_16px_rgba(245,158,11,0.75)] ring-2 ring-[#F59E0B]'
+          : 'shadow-md'
       } ${
         selected
-          ? 'ring-4 ring-[#10B981] -translate-y-1.5 scale-105'
+          ? 'ring-4 ring-[#10B981] ring-offset-2 ring-offset-[#065F46] -translate-y-2 scale-105'
           : onClick
-            ? 'active:scale-95 hover:-translate-y-0.5'
-            : ''
+            ? 'active:scale-95 hover:-translate-y-0.5 cursor-pointer'
+            : 'cursor-default'
       }`}
+      aria-label={`${card.rank} ${card.suit}${komi ? ' السبعة الكومي' : ''}`}
     >
-      <div
-        className={`flex items-center justify-between w-full leading-none font-black ${
-          compact ? 'text-xs' : 'text-sm'
-        } ${!komi && isRed ? 'text-[#DC2626]' : ''}`}
-      >
-        <span>{card.rank}</span>
-        <span>{SUIT_CHAR[card.suit]}</span>
-      </div>
-
-      <div
-        className={`my-auto text-center leading-none ${
-          compact ? 'text-xl' : 'text-2xl'
-        } ${!komi && isRed ? 'text-[#DC2626]' : ''}`}
-      >
-        {komi ? '🔥' : SUIT_CHAR[card.suit]}
-      </div>
-
-      {komi && (
-        <span className="text-[8px] font-black text-center leading-none bg-black/15 rounded py-0.5">
-          الكومي
-        </span>
-      )}
+      <TraditionalPlayingCardSvg
+        suit={card.suit}
+        rank={card.rank}
+        isKomi={komi}
+        className="w-full h-full block"
+      />
     </button>
   );
 };
@@ -254,7 +239,7 @@ export const BasraGameFlow: React.FC<BasraGameFlowProps> = ({
   const [roundDeltas, setRoundDeltas] = useState<RoundDelta[]>([]);
   const [roundHeadline, setRoundHeadline] = useState<string>('');
 
-  const isRoundInProgress = phase !== 'READY' && phase !== 'LEADERBOARD';
+  const isRoundInProgress = phase === 'PASS_TURN' || phase === 'PLAYER_TURN';
   useNavigationGuard(isRoundInProgress, () => setShowExitConfirm(true));
 
   const startBasraMatch = () => {
@@ -472,8 +457,13 @@ export const BasraGameFlow: React.FC<BasraGameFlowProps> = ({
       <main className="flex-1 w-full max-w-md mx-auto px-4 pb-8 pt-2 flex flex-col items-center justify-center">
         {phase === 'READY' && (
           <div className="w-full flex flex-col items-center text-center">
-            <div className="w-24 h-24 mb-4 rounded-3xl bg-gradient-to-br from-[#059669] via-[#10B981] to-[#F59E0B] border-2 border-white shadow-xl flex items-center justify-center">
-              <Layers className="w-12 h-12 text-white" />
+            <div className="relative w-36 h-28 mb-4 flex items-center justify-center">
+              <div className="w-16 h-24 -rotate-12 -mr-4 shadow-xl rounded-xl overflow-hidden">
+                <TraditionalPlayingCardSvg suit="spades" rank="K" className="w-full h-full block" />
+              </div>
+              <div className="w-16 h-24 rotate-12 shadow-[0_0_18px_rgba(245,158,11,0.7)] rounded-xl overflow-hidden z-10">
+                <TraditionalPlayingCardSvg suit="diamonds" rank="7" isKomi className="w-full h-full block" />
+              </div>
             </div>
             <h2 className="text-2xl font-black text-[#1E293B] dark:text-[#F8FAFC] mb-1.5">
               البصرة المصرية الأصلية!

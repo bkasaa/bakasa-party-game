@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, EyeOff, Swords, Users } from 'lucide-react';
+import { ArrowRight, EyeOff, Users } from 'lucide-react';
 import { useGoHome } from '../../contexts/NavigationContext';
 import { useArcadeTouchLock } from '../../hooks/useArcadeTouchLock';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
@@ -44,6 +44,7 @@ const PLAYER_RADIUS = 17;
 const LIGHTS_ON_MS = 2000;
 const PITCH_DARK_MS = 5000;
 const CYCLE_MS = LIGHTS_ON_MS + PITCH_DARK_MS;
+const DASH_COOLDOWN_MS = 950;
 
 interface StealthFighter {
   playerId: string;
@@ -158,7 +159,9 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
   useArcadeTouchLock(phase === 'PLAYING', wrapperRef);
   useNavigationGuard(isPlaying, () => setShowExitConfirm(true));
 
-  const joyVecRef = useRef<Record<string, { dx: number; dy: number }>>({});
+  const joyVecRef = useRef<
+    Record<string, { dx: number; dy: number; active: boolean; pull: number }>
+  >({});
   const strikeQueueRef = useRef<Record<string, boolean>>({});
   const fightersRef = useRef<StealthFighter[]>([]);
   const ripplesRef = useRef<FootstepRipple[]>([]);
@@ -318,7 +321,7 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
           if (strikeQueueRef.current[f.playerId] && now >= f.dashCooldownUntil) {
             strikeQueueRef.current[f.playerId] = false;
             f.dashUntil = now + 220;
-            f.dashCooldownUntil = now + 950;
+            f.dashCooldownUntil = now + DASH_COOLDOWN_MS;
             f.spotlightUntil = now + 450;
             soundManager.play('whoosh');
             triggerHaptic(22);
@@ -463,10 +466,52 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
             const ap = arcadePlayers.find((p) => p.id === f.playerId);
             if (!ap) continue;
             const theme = ARCADE_COLORS[ap.colorId];
+            const joy = joyVecRef.current[f.playerId];
 
             ctx.save();
             ctx.translate(f.x, f.y);
+
+            // Visual Dash-Strike Cooldown Ring around fighter after releasing
+            if (f.dashCooldownUntil > now) {
+              const frac = Math.max(0, Math.min(1, (f.dashCooldownUntil - now) / DASH_COOLDOWN_MS));
+              ctx.strokeStyle = 'rgba(250, 204, 21, 0.22)';
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.arc(0, 0, PLAYER_RADIUS + 7, 0, Math.PI * 2);
+              ctx.stroke();
+
+              ctx.strokeStyle = '#FACC15';
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.arc(0, 0, PLAYER_RADIUS + 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+              ctx.stroke();
+            }
+
             ctx.rotate(f.angle);
+
+            // Subtle directional aim arrow/sight while dragging
+            if (joy && joy.active && joy.pull >= 0.18) {
+              const sightStart = PLAYER_RADIUS + 10;
+              const sightEnd = sightStart + 18 + joy.pull * 20;
+              ctx.save();
+              ctx.strokeStyle = 'rgba(254, 240, 138, 0.8)';
+              ctx.lineWidth = 2.4;
+              ctx.setLineDash([4, 4]);
+              ctx.beginPath();
+              ctx.moveTo(sightStart, 0);
+              ctx.lineTo(sightEnd, 0);
+              ctx.stroke();
+              ctx.setLineDash([]);
+
+              ctx.fillStyle = '#FEF08A';
+              ctx.beginPath();
+              ctx.moveTo(sightEnd + 6, 0);
+              ctx.lineTo(sightEnd - 2, -4.5);
+              ctx.lineTo(sightEnd - 2, 4.5);
+              ctx.closePath();
+              ctx.fill();
+              ctx.restore();
+            }
 
             // Dash energy cone
             if (now < f.dashUntil) {
@@ -567,7 +612,7 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
     return (
       <ArcadePreGameSetup
         title="الضرب العمياني 🌑"
-        subtitle="ثانيتين نور و5 ثواني ضلمة كحل! اسمع خطوات صحابك واضرب ضربة قاضية في الظلام!"
+        subtitle="ثانيتين نور و5 ثواني ضلمة كحل! اسحب الجويستيك للتصويب وسيب صباعك للضربة القاضية!"
         players={arcadePlayers}
         accentBgClass="bg-gradient-to-br from-[#0F172A] via-[#312E81] to-[#BE123C]"
         icon={<EyeOff className="w-14 h-14 text-amber-300" />}
@@ -700,8 +745,8 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
             <StealthController
               player={p}
               inverted={arcadePlayers.length === 2}
-              onMove={(dx, dy) => {
-                joyVecRef.current[p.id] = { dx, dy };
+              onMove={(dx, dy, active, pull) => {
+                joyVecRef.current[p.id] = { dx, dy, active, pull };
               }}
               onStrike={() => {
                 strikeQueueRef.current[p.id] = true;
@@ -732,8 +777,8 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
           <div key={p.id} className="pointer-events-auto">
             <StealthController
               player={p}
-              onMove={(dx, dy) => {
-                joyVecRef.current[p.id] = { dx, dy };
+              onMove={(dx, dy, active, pull) => {
+                joyVecRef.current[p.id] = { dx, dy, active, pull };
               }}
               onStrike={() => {
                 strikeQueueRef.current[p.id] = true;
@@ -775,7 +820,7 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
 interface StealthControllerProps {
   player: ArcadePlayer;
   inverted?: boolean;
-  onMove: (dx: number, dy: number) => void;
+  onMove: (dx: number, dy: number, active: boolean, pull: number) => void;
   onStrike: () => void;
 }
 
@@ -788,7 +833,12 @@ const StealthController: React.FC<StealthControllerProps> = ({
   const theme = ARCADE_COLORS[player.colorId];
   const stickRef = useRef<HTMLDivElement>(null);
   const pointerIdRef = useRef<number | null>(null);
-  const [knob, setKnob] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const maxPullRef = useRef<number>(0);
+  const [knob, setKnob] = useState<{ x: number; y: number; active: boolean }>({
+    x: 0,
+    y: 0,
+    active: false,
+  });
 
   const updateStick = (clientX: number, clientY: number) => {
     const el = stickRef.current;
@@ -796,32 +846,34 @@ const StealthController: React.FC<StealthControllerProps> = ({
     const rect = el.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
-    const maxR = rect.width * 0.36;
+    const maxR = rect.width * 0.38;
     let dx = clientX - cx;
     let dy = clientY - cy;
     const d = Math.hypot(dx, dy);
+    const pull = Math.min(1, d / maxR);
+    maxPullRef.current = Math.max(maxPullRef.current, pull);
     if (d > maxR) {
       dx = (dx / d) * maxR;
       dy = (dy / d) * maxR;
     }
-    setKnob({ x: dx, y: dy });
-    onMove(dx / maxR, dy / maxR);
+    setKnob({ x: dx, y: dy, active: true });
+    onMove(dx / maxR, dy / maxR, true, pull);
   };
 
-  const resetStick = () => {
+  const releaseStick = (shouldStrike: boolean) => {
+    if (shouldStrike && maxPullRef.current >= 0.24) {
+      onStrike();
+    }
     pointerIdRef.current = null;
-    setKnob({ x: 0, y: 0 });
-    onMove(0, 0);
+    maxPullRef.current = 0;
+    setKnob({ x: 0, y: 0, active: false });
+    onMove(0, 0, false, 0);
   };
 
   return (
     <div
-      style={{
-        transform: inverted ? 'rotate(180deg)' : undefined,
-        touchAction: 'none',
-        userSelect: 'none',
-      }}
-      className="flex items-center gap-1.5 bg-slate-900/90 border border-white/15 rounded-2xl p-1.5 shadow-md"
+      style={{ touchAction: 'none', userSelect: 'none' }}
+      className="relative flex flex-col items-center p-1"
     >
       <div
         ref={stickRef}
@@ -829,6 +881,7 @@ const StealthController: React.FC<StealthControllerProps> = ({
           e.preventDefault();
           if (pointerIdRef.current !== null) return;
           pointerIdRef.current = e.pointerId;
+          maxPullRef.current = 0;
           try {
             e.currentTarget.setPointerCapture(e.pointerId);
           } catch {
@@ -844,38 +897,37 @@ const StealthController: React.FC<StealthControllerProps> = ({
         onPointerUp={(e) => {
           if (pointerIdRef.current !== e.pointerId) return;
           e.preventDefault();
-          resetStick();
+          releaseStick(true);
         }}
         onPointerCancel={(e) => {
-          if (pointerIdRef.current === e.pointerId) resetStick();
+          if (pointerIdRef.current === e.pointerId) releaseStick(false);
         }}
-        onLostPointerCapture={() => resetStick()}
+        onLostPointerCapture={() => {
+          if (pointerIdRef.current !== null) releaseStick(false);
+        }}
         style={{ borderColor: theme.hex, touchAction: 'none' }}
-        className="relative w-14 h-14 rounded-full bg-slate-950 border-2 flex items-center justify-center shrink-0"
+        className={`relative w-[78px] h-[78px] rounded-full border-[3px] shadow-[0_4px_0_rgba(0,0,0,0.4)] flex items-center justify-center shrink-0 transition-colors ${
+          knob.active ? 'bg-slate-900/90' : 'bg-slate-950/75'
+        }`}
       >
+        <span
+          style={{ backgroundColor: theme.hex, color: theme.textOnColor }}
+          className={`pointer-events-none absolute px-2 py-0.5 rounded-full border border-white/50 text-[10px] font-black whitespace-nowrap max-w-[78px] truncate shadow ${
+            inverted ? '-bottom-3.5 rotate-180' : '-top-3.5'
+          }`}
+        >
+          {player.name}
+        </span>
+
         <div
           style={{
             backgroundColor: theme.hex,
-            transform: `translate(${knob.x}px, ${knob.y}px)`,
+            transform: `translate3d(${knob.x}px, ${knob.y}px, 0) scale(${knob.active ? 1.08 : 1})`,
           }}
-          className="w-6 h-6 rounded-full border-2 border-white pointer-events-none"
+          className={`w-8 h-8 rounded-full border-[2.5px] border-white shadow-md pointer-events-none ${
+            knob.active ? '' : 'transition-transform duration-150'
+          }`}
         />
-      </div>
-
-      <div className="flex flex-col items-center gap-1">
-        <span className="text-[10px] font-black truncate max-w-[54px]">{player.name}</span>
-        <button
-          type="button"
-          onPointerDown={(e) => {
-            e.preventDefault();
-            onStrike();
-          }}
-          style={{ backgroundColor: theme.hex, color: theme.textOnColor, touchAction: 'none' }}
-          className="min-h-[42px] px-2 rounded-xl border border-white/80 text-[11px] font-black flex items-center gap-0.5 active:scale-95 transition-transform"
-        >
-          <Swords className="w-3.5 h-3.5" />
-          <span>ضرب</span>
-        </button>
       </div>
     </div>
   );

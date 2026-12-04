@@ -5,6 +5,7 @@ import {
   Eye,
   EyeOff,
   LogOut,
+  RefreshCw,
   Sparkles,
   Users,
   XCircle,
@@ -204,6 +205,24 @@ export const BuzzerQuizGameFlow: React.FC<BuzzerQuizGameFlowProps> = ({
 
     setQuestionStatusNote('غلط (-1)! السؤال مفتوح للباقي لمدة 5 ثواني ⚡');
     setTimeLeft(REOPEN_QUESTION_SEC);
+  });
+
+  const handleSkipQuestion = guard(() => {
+    if (phase !== 'ACTIVE_QUESTION') return;
+    soundManager.play('whoosh');
+    triggerHaptic(15);
+    buzzerLockRef.current = null;
+    wrongIdsRef.current = [];
+    setLockedPlayerId(null);
+    setWrongPlayerIds([]);
+    setShowAnswerPeek(false);
+    setQuestionStatusNote(null);
+    let nextQ = drawNextQuestion();
+    if (nextQ.id === currentQuestion.id && BUZZER_QUESTIONS.length > 1) {
+      nextQ = drawNextQuestion();
+    }
+    setCurrentQuestion(nextQ);
+    setTimeLeft(INITIAL_QUESTION_SEC);
   });
 
   const handleNextQuestionOrFinish = guard(() => {
@@ -439,10 +458,20 @@ export const BuzzerQuizGameFlow: React.FC<BuzzerQuizGameFlowProps> = ({
               </div>
             )}
 
-            {/* Open Waiting Indicator */}
+            {/* Open Waiting Indicator + Instant Question Skip */}
             {phase === 'ACTIVE_QUESTION' && !lockedPlayer && (
-              <div className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8]">
-                أسرع واحد يدوس على لونه يجاوب فوراً!
+              <div className="flex flex-col items-center gap-2.5">
+                <div className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8]">
+                  أسرع واحد يدوس على لونه يجاوب فوراً!
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSkipQuestion}
+                  className="min-h-[44px] px-4 rounded-xl qada-glass-pill text-xs sm:text-sm font-black text-[#475569] dark:text-[#E2E8F0] hover:brightness-105 active:scale-95 flex items-center justify-center gap-1.5 transition-all"
+                >
+                  <RefreshCw className="w-4 h-4 text-[#0D9488] dark:text-[#2DD4BF]" />
+                  <span>تغيير السؤال 🔄</span>
+                </button>
               </div>
             )}
 

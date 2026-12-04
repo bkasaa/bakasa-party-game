@@ -302,15 +302,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               aria-hidden="true"
               className="pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/45 to-transparent animate-shimmer-sweep"
             />
-            <div className="relative flex items-center gap-3 min-w-0 text-right">
+            <div className="relative flex items-center gap-3 min-w-0 flex-1 text-right">
               <RichIconBadge tone="amber" size="sm" floatDelay={0.1}>
                 <RichTrophyIcon className="w-6 h-6" />
               </RichIconBadge>
-              <div className="min-w-0">
-                <div className="text-base sm:text-lg font-black leading-tight">
+              <div className="min-w-0 flex-1">
+                <div className="text-base sm:text-lg font-black leading-snug line-clamp-2">
                   ابدأ سهرة كاملة 🏆
                 </div>
-                <div className="text-[11px] sm:text-xs font-extrabold text-[#78350F] truncate">
+                <div className="text-[11px] sm:text-xs font-extrabold text-[#78350F] leading-snug line-clamp-2 mt-0.5 break-words">
                   بطولة متواصلة من 3 أو 5 أو 7 ألعاب وتتويج البطل!
                 </div>
               </div>
@@ -327,7 +327,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 soundManager.play('next');
                 onStartPlay();
               })}
-              className="group relative overflow-hidden w-full min-h-[92px] rounded-3xl qada-btn-coral qada-spring-card text-white px-5 py-4 flex items-center justify-between gap-3 hover:brightness-[1.04]"
+              className="group relative overflow-hidden w-full min-h-[92px] rounded-3xl qada-btn-coral qada-spring-card text-white px-4 sm:px-5 py-4 flex items-center justify-between gap-3 hover:brightness-[1.04]"
             >
               <svg
                 aria-hidden="true"
@@ -346,15 +346,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </svg>
               <div className="pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent animate-shimmer-sweep" />
 
-              <div className="relative flex items-center gap-3.5 text-right min-w-0">
+              <div className="relative flex items-center gap-3.5 text-right min-w-0 flex-1">
                 <RichIconBadge tone="coral" size="md" floatDelay={0}>
                   <RichPartyIcon className="w-8 h-8" />
                 </RichIconBadge>
-                <div className="min-w-0">
-                  <div className="text-xl font-black leading-tight tabular-nums">
+                <div className="min-w-0 flex-1">
+                  <div className="text-lg sm:text-xl font-black leading-snug tabular-nums line-clamp-2">
                     ألعاب القعدة (2–20 لاعب)
                   </div>
-                  <div className="text-xs sm:text-sm font-bold text-white/95 mt-0.5 tabular-nums truncate">
+                  <div className="text-xs sm:text-sm font-bold text-white/95 mt-0.5 tabular-nums line-clamp-2 leading-snug break-words">
                     {formatNumber(partyGamesCount)} ألعاب: الجاسوس · بدون كلام · القنبلة ({formatNumber(playerCount)} مجهزين)
                   </div>
                 </div>
@@ -394,9 +394,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </RichIconBadge>
                 <ChevronLeft className="w-5 h-5 text-white/90 transition-transform group-hover:-translate-x-1" />
               </div>
-              <div className="relative mt-3">
-                <div className="text-lg font-black leading-tight">تحدي الشاشة 2D</div>
-                <div className="text-[11px] font-bold text-white/90 mt-1 tabular-nums leading-snug">
+              <div className="relative mt-3 w-full min-w-0">
+                <div className="text-base sm:text-lg font-black leading-snug line-clamp-2 break-words">
+                  تحدي الشاشة 2D
+                </div>
+                <div className="text-[11px] font-bold text-white/90 mt-1 tabular-nums leading-snug line-clamp-2 break-words">
                   {formatNumber(arcadeGamesCount)} ألعاب حماسية · {formatNumber(arcadePlayerCount)}–4 و20 بالدور
                 </div>
               </div>
@@ -431,9 +433,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </RichIconBadge>
                 <ChevronLeft className="w-5 h-5 text-white/90 transition-transform group-hover:-translate-x-1" />
               </div>
-              <div className="relative mt-3">
-                <div className="text-lg font-black leading-tight">قعدة اللاعيبة ⚽</div>
-                <div className="text-[11px] font-bold text-white/90 mt-1 tabular-nums leading-snug">
+              <div className="relative mt-3 w-full min-w-0">
+                <div className="text-base sm:text-lg font-black leading-snug line-clamp-2 break-words">
+                  قعدة اللاعيبة ⚽
+                </div>
+                <div className="text-[11px] font-bold text-white/90 mt-1 tabular-nums leading-snug line-clamp-2 break-words">
                   {formatNumber(footballGamesCount)} تحديات كروية · {formatNumber(playerCount)} لاعبين
                 </div>
               </div>
@@ -448,10 +452,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               soundManager.play('whoosh');
               onOpenCustomContent();
             })}
-            className={`${onOpenSettings ? '' : 'col-span-2'} min-h-[54px] px-3.5 rounded-2xl qada-glass-pill hover:brightness-105 active:scale-95 text-xs sm:text-sm font-black text-[#1E293B] dark:text-[#F8FAFC] flex items-center justify-center gap-2 transition-all`}
+            className={`${onOpenSettings ? '' : 'col-span-2'} min-h-[54px] px-3 rounded-2xl qada-glass-pill hover:brightness-105 active:scale-95 text-xs sm:text-sm font-black text-[#1E293B] dark:text-[#F8FAFC] flex items-center justify-center gap-1.5 transition-all`}
           >
             <RichPenIcon className="w-5 h-5 shrink-0 animate-float-icon" />
-            <span className="truncate">كلماتك الخاصة ✍️</span>
+            <span className="leading-snug line-clamp-2">كلماتك الخاصة ✍️</span>
             {customTotalCount > 0 && (
               <span className="rounded-lg bg-[#14B8A6] text-white px-1.5 py-0.5 text-[11px] tabular-nums shrink-0">
                 {formatNumber(customTotalCount)}
@@ -468,10 +472,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 soundManager.play('whoosh');
                 onOpenSettings();
               })}
-              className="min-h-[54px] px-3.5 rounded-2xl qada-glass-pill hover:brightness-105 active:scale-95 text-xs sm:text-sm font-black text-[#1E293B] dark:text-[#F8FAFC] flex items-center justify-center gap-2 transition-all"
+              className="min-h-[54px] px-3 rounded-2xl qada-glass-pill hover:brightness-105 active:scale-95 text-xs sm:text-sm font-black text-[#1E293B] dark:text-[#F8FAFC] flex items-center justify-center gap-1.5 transition-all"
             >
               <Settings className="w-4 h-4 text-[#FF6B4A] shrink-0 animate-float-icon" />
-              <span className="truncate">الإعدادات والشاشة ⛶</span>
+              <span className="leading-snug line-clamp-2">الإعدادات والشاشة ⛶</span>
             </button>
           )}
         </div>

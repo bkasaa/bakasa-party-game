@@ -42,8 +42,14 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
     };
   }, []);
 
+  const BOARD_CARD_IDS: GameId[] = ['skrew', 'basra', 'bank_el_hazz'];
+  const [activeCategory, setActiveCategory] = useState<'party' | 'board'>('party');
+
   const sortedPlayers = [...players].sort((a, b) => b.score - a.score);
-  const activeGames = HUB_GAMES.filter((g) => g.active);
+  const fastPartyGames = HUB_GAMES.filter((g) => !BOARD_CARD_IDS.includes(g.id));
+  const boardCardGames = HUB_GAMES.filter((g) => BOARD_CARD_IDS.includes(g.id));
+  const displayedGames = activeCategory === 'party' ? fastPartyGames : boardCardGames;
+  const activeGames = displayedGames.filter((g) => g.active);
 
   const handleCardTap = guard((gameId: GameId, active: boolean, title: string) => {
     if (isSpinning) return;
@@ -155,18 +161,83 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
           type="button"
           disabled={isSpinning}
           onClick={handleRandomPick}
-          className="mb-5 w-full min-h-[54px] rounded-2xl qada-btn-amber px-4 py-2.5 flex items-center justify-center gap-2.5 text-[#1E293B] font-black text-base sm:text-lg transition-transform active:scale-95 disabled:opacity-85"
+          className="mb-4 w-full min-h-[54px] rounded-2xl qada-btn-amber px-4 py-2.5 flex items-center justify-center gap-2.5 text-[#1E293B] font-black text-base sm:text-lg transition-transform active:scale-95 disabled:opacity-85"
         >
           <RichDiceIcon className={`w-6 h-6 shrink-0 ${isSpinning ? 'animate-spin' : ''}`} />
           <span>{isSpinning ? 'بنختار لكم لعبة...' : '🎲 فاجئنا! (اختيار عشوائي)'}</span>
         </button>
 
-        {/* Liquid Glass Asymmetrical Bento Grid for Party Games */}
+        {/* Category Tabs: Fast Party Games vs Card & Board Games */}
+        <div className="mb-4 grid grid-cols-2 gap-2 rounded-2xl qada-card p-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              if (isSpinning) return;
+              soundManager.play('click');
+              setActiveCategory('party');
+            }}
+            className={`min-h-[44px] rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-1.5 ${
+              activeCategory === 'party'
+                ? 'qada-btn-teal text-white'
+                : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#1E293B] dark:hover:text-white'
+            }`}
+          >
+            <span className="leading-snug">ألعاب القعدة السريعة</span>
+            <span className="text-[11px] opacity-85 tabular-nums">
+              ({formatNumber(fastPartyGames.length)})
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (isSpinning) return;
+              soundManager.play('click');
+              setActiveCategory('board');
+            }}
+            className={`min-h-[44px] rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-1.5 flex-wrap ${
+              activeCategory === 'board'
+                ? 'bg-[#4F46E5] text-white shadow-[0_2px_0_#312E81]'
+                : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#1E293B] dark:hover:text-white'
+            }`}
+          >
+            <span className="leading-snug">ألعاب الورق واللوحة 🃏</span>
+            <span
+              className={`rounded-md px-1.5 py-0.5 text-[10px] font-black leading-none ${
+                activeCategory === 'board'
+                  ? 'bg-amber-300 text-slate-950'
+                  : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+              }`}
+            >
+              تجريبي / قريباً
+            </span>
+          </button>
+        </div>
+
+        {activeCategory === 'board' && (
+          <div className="mb-3.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-3.5 py-2.5 flex items-center justify-between gap-2 text-right">
+            <span className="text-xs font-extrabold text-amber-900 dark:text-amber-200 leading-snug">
+              نسخ أولية لألعاب الكوتشينة واللوحة الكلاسيكية — جربوها وشاركونا رأيكم!
+            </span>
+            <span className="shrink-0 rounded-lg bg-amber-400 text-slate-950 px-2 py-1 text-[10px] font-black">
+              تجريبي / قريباً
+            </span>
+          </div>
+        )}
+
+        {/* Liquid Glass Asymmetrical Bento Grid for Selected Category */}
         <div className="grid grid-cols-2 gap-3.5">
-          {HUB_GAMES.map((game, idx) => {
+          {displayedGames.map((game, idx) => {
             const style = BANNER_COLOR_CLASSES[game.color];
             const isHighlighted = rouletteId === game.id;
-            const isFeatured = idx === 0;
+            const isBoardSection = activeCategory === 'board';
+            const isFeatured =
+              isBoardSection ||
+              idx === 0 ||
+              (displayedGames.length > 2 &&
+                idx === displayedGames.length - 1 &&
+                (displayedGames.length - 1) % 2 === 1);
+
             return (
               <div
                 key={game.id}
@@ -178,8 +249,8 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                   onClick={() => handleCardTap(game.id, game.active, game.title)}
                   className={`group relative overflow-hidden w-full h-full ${
                     isFeatured
-                      ? 'min-h-[88px] px-4 py-3.5 flex items-center justify-between gap-3'
-                      : 'min-h-[152px] p-3.5 flex flex-col justify-between gap-2'
+                      ? 'min-h-[90px] px-4 py-3.5 flex items-center justify-between gap-3'
+                      : 'min-h-[156px] p-3.5 sm:p-4 flex flex-col justify-between gap-2.5'
                   } rounded-3xl ${style.bg} ${style.shadow} border ${style.border} qada-spring-card text-right ${
                     !game.active ? 'opacity-80' : 'hover:brightness-105'
                   } ${
@@ -201,13 +272,18 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
 
                   {isFeatured ? (
                     <>
-                      <div className="relative flex items-center gap-3.5 min-w-0">
+                      <div className="relative flex items-center gap-3.5 min-w-0 flex-1">
                         <BannerThumb type={game.id} locked={!game.active} floatDelay={idx * 0.35} />
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-lg sm:text-xl font-black text-white truncate">
+                            <span className="text-base sm:text-xl font-black text-white leading-snug line-clamp-2">
                               {game.title}
                             </span>
+                            {isBoardSection && (
+                              <span className="inline-flex items-center rounded-lg bg-amber-300 text-slate-950 px-2 py-0.5 text-[10px] font-black shrink-0">
+                                تجريبي / قريباً
+                              </span>
+                            )}
                             {!game.active && (
                               <span className="inline-flex items-center gap-1 rounded-lg bg-black/25 border border-white/25 px-2 py-0.5 text-[11px] font-black text-amber-100 shrink-0">
                                 <Lock className="w-3 h-3" />
@@ -215,7 +291,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                               </span>
                             )}
                           </div>
-                          <p className="text-xs sm:text-sm font-bold text-white/90 truncate mt-0.5">
+                          <p className="text-xs sm:text-sm font-bold text-white/95 line-clamp-2 leading-snug mt-0.5 break-words">
                             {game.subtitle}
                           </p>
                         </div>
@@ -240,11 +316,11 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                           )}
                         </span>
                       </div>
-                      <div className="relative min-w-0">
-                        <div className="text-base sm:text-lg font-black text-white leading-tight truncate">
+                      <div className="relative w-full min-w-0">
+                        <div className="text-[15px] sm:text-lg font-black text-white leading-snug line-clamp-2 break-words">
                           {game.title}
                         </div>
-                        <p className="text-[11px] sm:text-xs font-bold text-white/90 line-clamp-2 mt-1 leading-snug">
+                        <p className="text-[11px] sm:text-xs font-bold text-white/90 line-clamp-2 mt-1 leading-snug break-words">
                           {game.subtitle}
                         </p>
                       </div>

@@ -246,7 +246,7 @@ export const HUB_GAMES: HubGameCard[] = [
   {
     id: 'one_in_million',
     title: '١ في المليون ✨',
-    subtitle: 'اكتب إجابة مميزة محدش غيرك كتبها وخد +3 نقط!',
+    subtitle: 'خمن أندر إجابة صح في الموضوع واكسب لحد 10 نقط!',
     color: 'violet',
     active: true,
     playersRange: '2 - 20 لاعب',

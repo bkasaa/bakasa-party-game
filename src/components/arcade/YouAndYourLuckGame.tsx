@@ -322,7 +322,7 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
   }, []);
 
   const isPlaying = phase === 'PLAYING' || phase === 'INTER_ROUND';
-  useArcadeTouchLock(phase === 'PLAYING', arenaContainerRef);
+  useArcadeTouchLock(isPlaying, arenaContainerRef);
   useNavigationGuard(isPlaying, () => setShowExitConfirm(true));
 
   // ---- Shared Round Ending Helper ----
@@ -410,12 +410,18 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
   const glassCanvasRef = useRef<HTMLCanvasElement>(null);
   const [glassRows, setGlassRows] = useState<GlassRow[]>([]);
   const [glassQueue, setGlassQueue] = useState<string[]>([]);
+  const [glassFallenIds, setGlassFallenIds] = useState<string[]>([]);
   const [glassRowIdx, setGlassRowIdx] = useState<number>(-1);
   const [glassBusy, setGlassBusy] = useState<boolean>(false);
   const [glassBanner, setGlassBanner] = useState<string>('اختار يمين ولا شمال!');
   const [glassVisualX, setGlassVisualX] = useState<number>(0); // -1 left, 0 center, 1 right
   const [glassFallPct, setGlassFallPct] = useState<number>(0);
   const glassShardsRef = useRef<ShardParticle[]>([]);
+  const glassTokenPosRef = useRef<{ x: number; y: number; initialized: boolean }>({
+    x: 0,
+    y: 0,
+    initialized: false,
+  });
 
   // =========================================================================
   // SUB-MODE 2: MEMORY PATH (طريق الذاكرة)
@@ -441,6 +447,7 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
   const initRound = useCallback(() => {
     roundEndedRef.current = false;
     glassShardsRef.current = [];
+    glassTokenPosRef.current = { x: 0, y: 0, initialized: false };
 
     if (subMode === 'glass_bridge') {
       const rows: GlassRow[] = Array.from({ length: GLASS_ROW_COUNT }, () => ({
@@ -453,6 +460,7 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
         .map((p) => p.id);
       setGlassRows(rows);
       setGlassQueue(shuffledOrder);
+      setGlassFallenIds([]);
       setGlassRowIdx(-1);
       setGlassVisualX(0);
       setGlassFallPct(0);
@@ -552,9 +560,13 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
         const canvas = glassCanvasRef.current;
         const w = canvas ? canvas.clientWidth : 340;
         const h = canvas ? canvas.clientHeight : 360;
-        const progress = (nextRow + 0.5) / GLASS_ROW_COUNT;
-        const py = h * (0.86 - progress * 0.7);
-        const px = side === 'left' ? w * 0.36 : w * 0.64;
+        const t = nextRow / (GLASS_ROW_COUNT - 1);
+        const scale = 1 - t * 0.28;
+        const py = h * (0.76 - t * 0.59);
+        const paneW = w * 0.27 * scale;
+        const gap = w * 0.08 * scale;
+        const px =
+          side === 'left' ? w / 2 - gap / 2 - paneW / 2 : w / 2 + gap / 2 + paneW / 2;
 
         const shards: ShardParticle[] = [];
         for (let s = 0; s < 26; s++) {
@@ -590,8 +602,8 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
 
         window.setTimeout(() => {
           const remaining = glassQueue.slice(1);
+          setGlassFallenIds((prev) => (prev.includes(activeId) ? prev : [...prev, activeId]));
           if (remaining.length === 0) {
-            // Everyone fell! Award current player +1 consolation or draw
             finishRound(
               [activeId],
               `💥 الكل وقع! ${activePlayer?.name ?? ''} وصل لأبعد صف (${formatNumber(nextRow + 1)})!`,
@@ -599,6 +611,7 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
             );
           } else {
             const nextPlayer = arcadePlayers.find((p) => p.id === remaining[0]);
+            glassTokenPosRef.current.initialized = false;
             setGlassQueue(remaining);
             setGlassRowIdx(-1);
             setGlassVisualX(0);
@@ -606,7 +619,7 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
             setGlassBusy(false);
             setGlassBanner(`دور ${nextPlayer?.name ?? ''} — الصفوف المنورة أمان!`);
           }
-        }, 1050);
+        }, 1000);
       }
     },
     [arcadePlayers, finishRound, glassBusy, glassQueue, glassRowIdx, glassRows, phase, subMode]
@@ -650,44 +663,66 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, cw, ch);
 
-      // Subtle glowing depth lines
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+      // Subtle glowing depth side rails
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(cw * 0.24, ch * 0.1);
-      ctx.lineTo(cw * 0.12, ch * 0.92);
-      ctx.moveTo(cw * 0.76, ch * 0.1);
-      ctx.lineTo(cw * 0.88, ch * 0.92);
+      ctx.moveTo(cw * 0.22, ch * 0.08);
+      ctx.lineTo(cw * 0.11, ch * 0.86);
+      ctx.moveTo(cw * 0.78, ch * 0.08);
+      ctx.lineTo(cw * 0.89, ch * 0.86);
       ctx.stroke();
 
       // Finish gold platform at top
-      const finW = cw * 0.44;
+      const finW = cw * 0.5;
+      const finH = 24;
+      const finY = 8;
       ctx.fillStyle = '#F59E0B';
       ctx.strokeStyle = '#FEF08A';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.roundRect(cw / 2 - finW / 2, ch * 0.04, finW, 24, 10);
+      ctx.roundRect(cw / 2 - finW / 2, finY, finW, finH, 10);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#1E293B';
       ctx.font = 'bold 12px Cairo, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('👑 خط النهاية', cw / 2, ch * 0.04 + 16);
+      ctx.textBaseline = 'middle';
+      ctx.fillText('👑 خط النهاية', cw / 2, finY + finH / 2 + 1);
 
-      // 8 rows rendered from far (index 7) near top to close (index 0) near bottom
+      // Starting dock platform at bottom
+      const startDockY = ch * 0.855;
+      const startDockH = Math.max(38, ch - startDockY - 6);
+      const startDockW = cw * 0.84;
+      ctx.fillStyle = '#1E293B';
+      ctx.strokeStyle = '#38BDF8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(cw / 2 - startDockW / 2, startDockY, startDockW, startDockH, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.75)';
+      ctx.font = 'bold 10px Cairo, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText('منصة البداية', cw / 2, startDockY + 3);
+
+      // 8 rows rendered from far (index 7) near top to close (index 0) near start dock
+      const nextStepRow = glassRowIdx + 1;
       for (let i = GLASS_ROW_COUNT - 1; i >= 0; i--) {
         const t = i / (GLASS_ROW_COUNT - 1); // 0 = bottom closest, 1 = top farthest
-        const y = ch * (0.8 - t * 0.65);
-        const scale = 1 - t * 0.34;
-        const paneW = cw * 0.25 * scale;
-        const paneH = 34 * scale;
+        const y = ch * (0.76 - t * 0.59);
+        const scale = 1 - t * 0.28;
+        const paneW = cw * 0.27 * scale;
+        const paneH = Math.min(30, ch * 0.068) * scale;
         const gap = cw * 0.08 * scale;
         const row = glassRows[i];
+        const isCurrentTargetRow = i === nextStepRow && !glassBusy;
 
         const drawPane = (side: 'left' | 'right', px: number) => {
           const st = row ? (side === 'left' ? row.leftState : row.rightState) : 'intact';
           if (st === 'broken') {
-            ctx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
+            ctx.strokeStyle = 'rgba(244, 63, 94, 0.45)';
             ctx.setLineDash([4, 4]);
             ctx.strokeRect(px - paneW / 2, y - paneH / 2, paneW, paneH);
             ctx.setLineDash([]);
@@ -695,15 +730,20 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
           }
           ctx.save();
           if (st === 'safe_lit') {
-            ctx.fillStyle = 'rgba(16, 185, 129, 0.48)';
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.52)';
             ctx.strokeStyle = '#6EE7B7';
             ctx.shadowColor = '#10B981';
             ctx.shadowBlur = 12;
+          } else if (isCurrentTargetRow) {
+            ctx.fillStyle = 'rgba(186, 230, 253, 0.36)';
+            ctx.strokeStyle = '#38BDF8';
+            ctx.shadowColor = '#38BDF8';
+            ctx.shadowBlur = 8;
           } else {
-            ctx.fillStyle = 'rgba(186, 230, 253, 0.28)';
-            ctx.strokeStyle = 'rgba(224, 242, 254, 0.78)';
+            ctx.fillStyle = 'rgba(186, 230, 253, 0.22)';
+            ctx.strokeStyle = 'rgba(224, 242, 254, 0.72)';
           }
-          ctx.lineWidth = 2;
+          ctx.lineWidth = isCurrentTargetRow ? 2.4 : 1.8;
           ctx.beginPath();
           ctx.roundRect(px - paneW / 2, y - paneH / 2, paneW, paneH, 8 * scale);
           ctx.fill();
@@ -725,40 +765,99 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
         drawPane('right', cw / 2 + gap / 2 + paneW / 2);
       }
 
-      // Draw active player token
+      // Draw all players standing on the Start Dock (waiting & fallen players)
       const activeId = glassQueue[0];
+      const dockPlayers = arcadePlayers.filter(
+        (p) => p.id !== activeId || glassRowIdx < 0
+      );
+      const dockCount = Math.max(1, arcadePlayers.length);
+      const getDockSpot = (playerId: string) => {
+        const idx = arcadePlayers.findIndex((p) => p.id === playerId);
+        const usableW = startDockW * 0.84;
+        const stepX = dockCount > 1 ? usableW / (dockCount - 1) : 0;
+        const dx =
+          dockCount > 1 ? cw / 2 - usableW / 2 + idx * stepX : cw / 2;
+        const dy = startDockY + startDockH * 0.63;
+        return { x: dx, y: dy };
+      };
+
+      dockPlayers.forEach((p) => {
+        if (p.id === activeId) return; // Active player drawn with smooth tween below
+        const spot = getDockSpot(p.id);
+        const theme = ARCADE_COLORS[p.colorId];
+        const hasFallen = glassFallenIds.includes(p.id);
+
+        ctx.save();
+        ctx.globalAlpha = hasFallen ? 0.38 : 0.92;
+        ctx.fillStyle = theme.hex;
+        ctx.strokeStyle = hasFallen ? '#F43F5E' : '#FFFFFF';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(spot.x, spot.y, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = theme.textOnColor;
+        ctx.font = 'bold 9px Cairo, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(hasFallen ? '✕' : p.name.slice(0, 3), spot.x, spot.y);
+        ctx.restore();
+      });
+
+      // Draw active player token with smooth 60fps interpolation onto left/right glass tile
       const activeP = arcadePlayers.find((p) => p.id === activeId);
       if (activeP) {
         const theme = ARCADE_COLORS[activeP.colorId];
-        const t = glassRowIdx < 0 ? -0.15 : glassRowIdx / (GLASS_ROW_COUNT - 1);
-        const py = ch * (0.8 - t * 0.65) + glassFallPct * 75;
-        const scale = Math.max(0.55, (1 - Math.max(0, t) * 0.34) * (1 - glassFallPct * 0.5));
-        const gap = cw * 0.08 * (1 - Math.max(0, t) * 0.34);
-        const paneW = cw * 0.25 * (1 - Math.max(0, t) * 0.34);
-        const px =
-          glassVisualX === 0
-            ? cw / 2
-            : glassVisualX < 0
+        let targetX = getDockSpot(activeP.id).x;
+        let targetY = getDockSpot(activeP.id).y;
+        let scale = 1;
+
+        if (glassRowIdx >= 0) {
+          const t = glassRowIdx / (GLASS_ROW_COUNT - 1);
+          scale = Math.max(0.65, 1 - t * 0.28);
+          const gap = cw * 0.08 * scale;
+          const paneW = cw * 0.27 * scale;
+          targetY = ch * (0.76 - t * 0.59) + glassFallPct * 72;
+          targetX =
+            glassVisualX < 0
               ? cw / 2 - gap / 2 - paneW / 2
-              : cw / 2 + gap / 2 + paneW / 2;
+              : glassVisualX > 0
+                ? cw / 2 + gap / 2 + paneW / 2
+                : cw / 2;
+          if (glassFallPct > 0) {
+            scale *= Math.max(0.45, 1 - glassFallPct * 0.45);
+          }
+        }
+
+        const tokenPos = glassTokenPosRef.current;
+        if (!tokenPos.initialized) {
+          tokenPos.x = targetX;
+          tokenPos.y = targetY;
+          tokenPos.initialized = true;
+        } else {
+          const smooth = 1 - Math.exp(-16 * dt);
+          tokenPos.x += (targetX - tokenPos.x) * smooth;
+          tokenPos.y += (targetY - tokenPos.y) * smooth;
+        }
 
         ctx.save();
-        ctx.globalAlpha = Math.max(0, 1 - glassFallPct * 0.9);
+        ctx.globalAlpha = Math.max(0, 1 - glassFallPct * 0.85);
         ctx.fillStyle = theme.hex;
         ctx.strokeStyle = '#FFFFFF';
         ctx.lineWidth = 3;
         ctx.shadowColor = theme.hex;
         ctx.shadowBlur = 14;
         ctx.beginPath();
-        ctx.arc(px, py, 16 * scale, 0, Math.PI * 2);
+        ctx.arc(tokenPos.x, tokenPos.y, 15 * scale, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = theme.textOnColor;
-        ctx.font = `bold ${Math.round(11 * scale)}px Cairo, sans-serif`;
+        ctx.font = `bold ${Math.round(10.5 * scale)}px Cairo, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(activeP.name.slice(0, 4), px, py);
+        ctx.fillText(activeP.name.slice(0, 4), tokenPos.x, tokenPos.y);
         ctx.restore();
       }
 
@@ -793,7 +892,18 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
 
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [arcadePlayers, glassFallPct, glassQueue, glassRowIdx, glassRows, glassVisualX, phase, subMode]);
+  }, [
+    arcadePlayers,
+    glassBusy,
+    glassFallPct,
+    glassFallenIds,
+    glassQueue,
+    glassRowIdx,
+    glassRows,
+    glassVisualX,
+    phase,
+    subMode,
+  ]);
 
   // =========================================================================
   // SIMULTANEOUS GRID MOVEMENT FOR MEMORY PATH & MAZE OF LUCK
@@ -1352,7 +1462,7 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
     <div
       ref={arenaContainerRef}
       dir="rtl"
-      className="fixed inset-0 z-20 flex flex-col bg-[#090F1E] text-white overflow-hidden select-none"
+      className="fixed inset-0 w-screen h-[100dvh] z-20 flex flex-col bg-[#090F1E] text-white overflow-hidden select-none"
       style={{ touchAction: 'none', userSelect: 'none' }}
     >
       <ArcadeFloatingHud
@@ -1363,8 +1473,8 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
 
       {/* GLASS BRIDGE UI */}
       {subMode === 'glass_bridge' && (
-        <div className="flex-1 flex flex-col pt-12 pb-4 px-3 max-w-md mx-auto w-full gap-2.5">
-          <div className="rounded-2xl bg-slate-900/90 border border-white/15 px-3 py-2 flex items-center justify-between gap-2">
+        <div className="flex-1 min-h-0 flex flex-col pt-12 pb-3 px-3 max-w-md mx-auto w-full gap-2 overflow-hidden">
+          <div className="shrink-0 rounded-2xl bg-slate-900/90 border border-white/15 px-3 py-2 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               {activeGlassPlayer && (
                 <span
@@ -1379,11 +1489,22 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
             </span>
           </div>
 
-          <div className="relative flex-1 rounded-3xl overflow-hidden border-2 border-white/15 shadow-2xl">
-            <canvas ref={glassCanvasRef} className="w-full h-full block" />
+          <div className="relative flex-1 min-h-0 rounded-3xl overflow-hidden border-2 border-white/15 shadow-2xl">
+            <canvas
+              ref={glassCanvasRef}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                if (glassBusy) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                const localX = e.clientX - rect.left;
+                handleGlassStep(localX < rect.width / 2 ? 'left' : 'right');
+              }}
+              style={{ touchAction: 'none', userSelect: 'none' }}
+              className="w-full h-full block cursor-pointer"
+            />
           </div>
 
-          <div className="grid grid-cols-2 gap-3 pt-1">
+          <div className="shrink-0 grid grid-cols-2 gap-3 pt-0.5">
             <button
               type="button"
               disabled={glassBusy}
@@ -1392,7 +1513,7 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
                 handleGlassStep('right');
               }}
               style={{ touchAction: 'none', userSelect: 'none' }}
-              className="min-h-[68px] rounded-2xl bg-gradient-to-b from-[#0EA5E9] to-[#0284C7] border-b-[5px] border-[#0369A1] text-white text-lg font-black flex items-center justify-center gap-2 active:translate-y-1 transition-transform disabled:opacity-50"
+              className="min-h-[60px] rounded-2xl bg-gradient-to-b from-[#0EA5E9] to-[#0284C7] border-b-[5px] border-[#0369A1] text-white text-lg font-black flex items-center justify-center gap-2 active:translate-y-1 transition-transform disabled:opacity-50"
             >
               <ArrowRight className="w-6 h-6" />
               <span>يمين</span>
@@ -1405,7 +1526,7 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
                 handleGlassStep('left');
               }}
               style={{ touchAction: 'none', userSelect: 'none' }}
-              className="min-h-[68px] rounded-2xl bg-gradient-to-b from-[#8B5CF6] to-[#6D28D9] border-b-[5px] border-[#5B21B6] text-white text-lg font-black flex items-center justify-center gap-2 active:translate-y-1 transition-transform disabled:opacity-50"
+              className="min-h-[60px] rounded-2xl bg-gradient-to-b from-[#8B5CF6] to-[#6D28D9] border-b-[5px] border-[#5B21B6] text-white text-lg font-black flex items-center justify-center gap-2 active:translate-y-1 transition-transform disabled:opacity-50"
             >
               <span>شمال</span>
               <ArrowLeft className="w-6 h-6" />
@@ -1416,9 +1537,9 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
 
       {/* SIMULTANEOUS MEMORY PATH OR MAZE OF LUCK UI */}
       {(subMode === 'memory_path' || subMode === 'maze_luck') && (
-        <div className="flex-1 flex flex-col pt-11 pb-2 px-2 max-w-lg mx-auto w-full gap-1.5">
+        <div className="flex-1 min-h-0 flex flex-col pt-11 pb-2 px-2 max-w-lg mx-auto w-full gap-1.5 overflow-hidden">
           {/* Top D-Pads (up to 3 players) */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+          <div className="shrink-0 grid grid-cols-2 sm:grid-cols-3 gap-1.5">
             {arcadePlayers
               .filter((_, i) => i % 2 === 1)
               .map((p) => (
@@ -1431,7 +1552,7 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
               ))}
           </div>
 
-          <div className="text-center text-xs font-black text-amber-300 truncate px-2">
+          <div className="shrink-0 text-center text-xs font-black text-amber-300 truncate px-2">
             {subMode === 'memory_path' ? (
               <span className="inline-flex items-center gap-1">
                 <Footprints className="w-3.5 h-3.5" />
@@ -1447,14 +1568,22 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
 
           <div className="relative flex-1 min-h-0 rounded-2xl overflow-hidden border-2 border-white/15">
             {subMode === 'memory_path' ? (
-              <canvas ref={memCanvasRef} className="w-full h-full block" />
+              <canvas
+                ref={memCanvasRef}
+                style={{ touchAction: 'none', userSelect: 'none' }}
+                className="w-full h-full block"
+              />
             ) : (
-              <canvas ref={mazeCanvasRef} className="w-full h-full block" />
+              <canvas
+                ref={mazeCanvasRef}
+                style={{ touchAction: 'none', userSelect: 'none' }}
+                className="w-full h-full block"
+              />
             )}
           </div>
 
           {/* Bottom D-Pads (up to 3 players) */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+          <div className="shrink-0 grid grid-cols-2 sm:grid-cols-3 gap-1.5">
             {arcadePlayers
               .filter((_, i) => i % 2 === 0)
               .map((p) => (

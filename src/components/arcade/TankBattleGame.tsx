@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Flame, Shield, Sparkles } from 'lucide-react';
+import { Shield, Sparkles } from 'lucide-react';
 import { useArcadeTouchLock } from '../../hooks/useArcadeTouchLock';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 import {
@@ -77,6 +77,7 @@ interface TankEntity {
   maxHp: number;
   alive: boolean;
   fireCooldownUntil: number;
+  fireCooldownTotal: number;
   shieldUntil: number;
   tripleUntil: number;
   rapidUntil: number;
@@ -215,7 +216,9 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
   useNavigationGuard(isPlaying, () => setShowExitConfirm(true));
 
   // Input vectors keyed by playerId
-  const joyVecRef = useRef<Record<string, { dx: number; dy: number }>>({});
+  const joyVecRef = useRef<
+    Record<string, { dx: number; dy: number; active: boolean; pull: number }>
+  >({});
   const fireQueueRef = useRef<Record<string, boolean>>({});
 
   // Game world refs
@@ -296,6 +299,7 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
           maxHp,
           alive: true,
           fireCooldownUntil: 0,
+          fireCooldownTotal: 550,
           shieldUntil: 0,
           tripleUntil: 0,
           rapidUntil: 0,
@@ -490,7 +494,9 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
           // Firing
           if (fireQueueRef.current[t.playerId] && now >= t.fireCooldownUntil) {
             fireQueueRef.current[t.playerId] = false;
-            t.fireCooldownUntil = now + (rapid ? 230 : 480);
+            const cd = rapid ? 260 : 550;
+            t.fireCooldownTotal = cd;
+            t.fireCooldownUntil = now + cd;
             t.muzzleFlashUntil = now + 90;
             const ap = players.find((p) => p.id === t.playerId);
             const col = ap ? ARCADE_COLORS[ap.colorId].lightHex : '#FDE047';
@@ -795,9 +801,26 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
             const ap = players.find((p) => p.id === t.playerId);
             if (!ap) continue;
             const theme = ARCADE_COLORS[ap.colorId];
+            const joy = joyVecRef.current[t.playerId];
 
             ctx.save();
             ctx.translate(t.x, t.y);
+
+            // Subtle reload cooldown ring around tank after firing
+            if (t.fireCooldownUntil > now && t.fireCooldownTotal > 0) {
+              const frac = Math.max(0, Math.min(1, (t.fireCooldownUntil - now) / t.fireCooldownTotal));
+              ctx.strokeStyle = 'rgba(253, 224, 71, 0.25)';
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.arc(0, 0, TANK_RADIUS + 9, 0, Math.PI * 2);
+              ctx.stroke();
+
+              ctx.strokeStyle = '#FACC15';
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.arc(0, 0, TANK_RADIUS + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+              ctx.stroke();
+            }
 
             // Shield aura
             if (now < t.shieldUntil) {
@@ -811,6 +834,31 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
             }
 
             ctx.rotate(t.angle);
+
+            // Subtle directional aim arrow/sight while dragging joystick
+            if (joy && joy.active && joy.pull >= 0.18 && phase === 'PLAYING') {
+              const sightStart = 27;
+              const sightEnd = sightStart + 24 + joy.pull * 24;
+              ctx.save();
+              ctx.strokeStyle = 'rgba(253, 224, 71, 0.78)';
+              ctx.lineWidth = 2.4;
+              ctx.setLineDash([5, 4]);
+              ctx.beginPath();
+              ctx.moveTo(sightStart, 0);
+              ctx.lineTo(sightEnd, 0);
+              ctx.stroke();
+              ctx.setLineDash([]);
+
+              ctx.fillStyle = '#FDE047';
+              ctx.beginPath();
+              ctx.moveTo(sightEnd + 6, 0);
+              ctx.lineTo(sightEnd - 2, -4.5);
+              ctx.lineTo(sightEnd - 2, 4.5);
+              ctx.closePath();
+              ctx.fill();
+              ctx.restore();
+            }
+
             // Caterpillar tracks
             ctx.fillStyle = '#0F172A';
             ctx.fillRect(-16, -18, 32, 7);
@@ -891,7 +939,7 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
     return (
       <ArcadePreGameSetup
         title="حرب الدبابات 🛡️"
-        subtitle="صوّب، اخترق الصناديق الخشبية واجمع القوى الخاصة، وارتد بطلقاتك من الحديد!"
+        subtitle="اسحب الجويستيك للتحرك والتصويب، وسيب صباعك لإطلاق القذيفة!"
         players={players}
         accentBgClass="bg-gradient-to-br from-[#0F766E] via-[#059669] to-[#F59E0B]"
         icon={<Shield className="w-14 h-14 text-white" />}
@@ -1004,8 +1052,8 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
               <TankCornerController
                 player={p}
                 slot={place.slot}
-                onMove={(dx, dy) => {
-                  joyVecRef.current[p.id] = { dx, dy };
+                onMove={(dx, dy, active, pull) => {
+                  joyVecRef.current[p.id] = { dx, dy, active, pull };
                 }}
                 onFire={() => {
                   fireQueueRef.current[p.id] = true;
@@ -1026,11 +1074,13 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
             className="w-full h-full block"
           />
           {phase === 'COUNTDOWN' && (
-            <div className="absolute inset-0 bg-black/45 flex flex-col items-center justify-center pointer-events-none">
+            <div className="absolute inset-0 bg-black/45 flex flex-col items-center justify-center pointer-events-none px-4 text-center">
               <div className="text-6xl font-black text-amber-300 tabular-nums drop-shadow-lg">
                 {formatNumber(countdownNum)}
               </div>
-              <div className="text-sm font-black text-white mt-1">استعد للمعركة!</div>
+              <div className="text-sm font-black text-white mt-1">
+                اسحب للتصويب وسيب للإطلاق!
+              </div>
             </div>
           )}
         </div>
@@ -1046,8 +1096,8 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
               <TankCornerController
                 player={p}
                 slot={place.slot}
-                onMove={(dx, dy) => {
-                  joyVecRef.current[p.id] = { dx, dy };
+                onMove={(dx, dy, active, pull) => {
+                  joyVecRef.current[p.id] = { dx, dy, active, pull };
                 }}
                 onFire={() => {
                   fireQueueRef.current[p.id] = true;
@@ -1090,7 +1140,7 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
 interface TankCornerControllerProps {
   player: ArcadePlayer;
   slot: CornerSlot;
-  onMove: (dx: number, dy: number) => void;
+  onMove: (dx: number, dy: number, active: boolean, pull: number) => void;
   onFire: () => void;
 }
 
@@ -1103,7 +1153,12 @@ const TankCornerController: React.FC<TankCornerControllerProps> = ({
   const theme = ARCADE_COLORS[player.colorId];
   const baseRef = useRef<HTMLDivElement>(null);
   const pointerIdRef = useRef<number | null>(null);
-  const [knob, setKnob] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const maxPullRef = useRef<number>(0);
+  const [knob, setKnob] = useState<{ x: number; y: number; active: boolean }>({
+    x: 0,
+    y: 0,
+    active: false,
+  });
   const isTop = slot === 'top-left' || slot === 'top-right';
 
   const updateFromPointer = (clientX: number, clientY: number) => {
@@ -1116,36 +1171,39 @@ const TankCornerController: React.FC<TankCornerControllerProps> = ({
     let dx = clientX - cx;
     let dy = clientY - cy;
     const d = Math.hypot(dx, dy);
+    const pull = Math.min(1, d / maxR);
+    maxPullRef.current = Math.max(maxPullRef.current, pull);
     if (d > maxR) {
       dx = (dx / d) * maxR;
       dy = (dy / d) * maxR;
     }
-    setKnob({ x: dx, y: dy });
-    onMove(dx / maxR, dy / maxR);
+    setKnob({ x: dx, y: dy, active: true });
+    onMove(dx / maxR, dy / maxR, true, pull);
   };
 
-  const resetStick = () => {
+  const releaseStick = (shouldFire: boolean) => {
+    if (shouldFire && maxPullRef.current >= 0.24) {
+      onFire();
+    }
     pointerIdRef.current = null;
-    setKnob({ x: 0, y: 0 });
-    onMove(0, 0);
+    maxPullRef.current = 0;
+    setKnob({ x: 0, y: 0, active: false });
+    onMove(0, 0, false, 0);
   };
 
   return (
     <div
-      style={{
-        transform: isTop ? 'rotate(180deg)' : undefined,
-        touchAction: 'none',
-        userSelect: 'none',
-      }}
-      className="flex items-center gap-2 bg-slate-900/85 border border-white/15 rounded-2xl p-1.5 shadow-lg"
+      style={{ touchAction: 'none', userSelect: 'none' }}
+      className="relative flex flex-col items-center p-1"
     >
-      {/* 360 Pointer Joystick */}
+      {/* 360 Drag-and-Release Pointer Joystick */}
       <div
         ref={baseRef}
         onPointerDown={(e) => {
           e.preventDefault();
           if (pointerIdRef.current !== null) return;
           pointerIdRef.current = e.pointerId;
+          maxPullRef.current = 0;
           try {
             e.currentTarget.setPointerCapture(e.pointerId);
           } catch {
@@ -1161,41 +1219,37 @@ const TankCornerController: React.FC<TankCornerControllerProps> = ({
         onPointerUp={(e) => {
           if (pointerIdRef.current !== e.pointerId) return;
           e.preventDefault();
-          resetStick();
+          releaseStick(true);
         }}
         onPointerCancel={(e) => {
-          if (pointerIdRef.current === e.pointerId) resetStick();
+          if (pointerIdRef.current === e.pointerId) releaseStick(false);
         }}
-        onLostPointerCapture={() => resetStick()}
+        onLostPointerCapture={() => {
+          if (pointerIdRef.current !== null) releaseStick(false);
+        }}
         style={{ borderColor: theme.hex, touchAction: 'none' }}
-        className="relative w-16 h-16 rounded-full bg-slate-950/90 border-2 flex items-center justify-center shrink-0"
+        className={`relative w-[84px] h-[84px] rounded-full border-[3px] shadow-[0_4px_0_rgba(0,0,0,0.4)] flex items-center justify-center shrink-0 transition-colors ${
+          knob.active ? 'bg-slate-900/90' : 'bg-slate-950/75'
+        }`}
       >
+        <span
+          style={{ backgroundColor: theme.hex, color: theme.textOnColor }}
+          className={`pointer-events-none absolute px-2 py-0.5 rounded-full border border-white/50 text-[10px] font-black whitespace-nowrap max-w-[82px] truncate shadow ${
+            isTop ? '-bottom-3.5 rotate-180' : '-top-3.5'
+          }`}
+        >
+          {player.name}
+        </span>
+
         <div
           style={{
             backgroundColor: theme.hex,
-            transform: `translate(${knob.x}px, ${knob.y}px)`,
+            transform: `translate3d(${knob.x}px, ${knob.y}px, 0) scale(${knob.active ? 1.08 : 1})`,
           }}
-          className="w-7 h-7 rounded-full border-2 border-white shadow-md pointer-events-none"
+          className={`w-9 h-9 rounded-full border-[2.5px] border-white shadow-md pointer-events-none ${
+            knob.active ? '' : 'transition-transform duration-150'
+          }`}
         />
-      </div>
-
-      {/* Name + Fire Button */}
-      <div className="flex flex-col items-center gap-1">
-        <span className="text-[10px] font-black text-white/90 truncate max-w-[68px]">
-          {player.name}
-        </span>
-        <button
-          type="button"
-          onPointerDown={(e) => {
-            e.preventDefault();
-            onFire();
-          }}
-          style={{ backgroundColor: theme.hex, color: theme.textOnColor, touchAction: 'none' }}
-          className="min-h-[44px] px-2.5 rounded-xl border-2 border-white/70 text-xs font-black flex items-center gap-1 active:scale-95 transition-transform"
-        >
-          <Flame className="w-3.5 h-3.5" />
-          <span>إطلاق</span>
-        </button>
       </div>
     </div>
   );
