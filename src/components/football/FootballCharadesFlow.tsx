@@ -16,10 +16,15 @@ import {
   FootballGlobalSettings,
   filterByScope,
 } from '../../data/footballData';
-import { GENERAL_CHARADES_CARDS } from '../../data/generalPartyExtras';
+import {
+  GENERAL_CHARADES_CARDS,
+  GENERAL_PARTY_CATEGORIES,
+  type GeneralPartyCategory,
+} from '../../data/generalPartyExtras';
 import { useTapGuard } from '../../hooks/useAntiDoubleTap';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 import { Player, RoundDelta } from '../../types/game';
+import { GameFX } from '../../utils/gameFX';
 import { soundManager, triggerHaptic } from '../../utils/soundManager';
 import { getCustomContent } from '../../utils/customContentStorage';
 import { pickUnseenItem } from '../../utils/usedItemsMemory';
@@ -68,11 +73,14 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
   const baseSettings = initialSettings ?? DEFAULT_FOOTBALL_SETTINGS;
 
   const [phase, setPhase] = useState<CharadesPhase>('READY');
+  const [selectedCategory, setSelectedCategory] = useState<GeneralPartyCategory>('الكل');
   const [settings, setSettings] = useState<FootballGlobalSettings>(() => ({
     ...baseSettings,
-    turnSeconds: [30, 45, 60, 90].includes(baseSettings.turnSeconds)
-      ? baseSettings.turnSeconds
-      : 45,
+    turnSeconds: isGeneral
+      ? 30
+      : [30, 45, 60, 90].includes(baseSettings.turnSeconds)
+        ? baseSettings.turnSeconds
+        : 45,
   }));
 
   // Manual or random team split (red vs blue)
@@ -116,14 +124,19 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
   const scopedCards = useMemo<CharadesDisplayCard[]>(() => {
     const custom = getCustomContent();
     if (isGeneral) {
-      if (custom.words.length === 0) return GENERAL_CHARADES_CARDS;
+      const catCards =
+        selectedCategory === 'الكل'
+          ? GENERAL_CHARADES_CARDS
+          : GENERAL_CHARADES_CARDS.filter((c) => c.category === selectedCategory);
+      const baseGeneral = catCards.length > 0 ? catCards : GENERAL_CHARADES_CARDS;
+      if (custom.words.length === 0) return baseGeneral;
       const customCards: CharadesDisplayCard[] = custom.words.map((word) => ({
         word,
         kind: 'كلماتك ✍️',
         forbidden: [],
       }));
       if (custom.mode === 'custom_only') return customCards;
-      return [...customCards, ...GENERAL_CHARADES_CARDS];
+      return [...customCards, ...baseGeneral];
     }
 
     const base = filterByScope(FOOTBALL_CHARADES_CARDS, settings.scope);
@@ -135,7 +148,7 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
     }));
     if (custom.mode === 'custom_only') return customCards;
     return [...customCards, ...base];
-  }, [isGeneral, settings.scope]);
+  }, [isGeneral, selectedCategory, settings.scope]);
 
   const redPlayers = useMemo(
     () => players.filter((p) => (teamMap[p.id] ?? 'red') === 'red'),
@@ -155,7 +168,7 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
   const drawNextCard = (): CharadesDisplayCard => {
     const words = scopedCards.map((c) => c.word);
     const chosenWord = pickUnseenItem(
-      isGeneral ? 'gen_charades:all' : `fb_charades:${settings.scope}`,
+      isGeneral ? `gen_charades:${selectedCategory}` : `fb_charades:${settings.scope}`,
       words
     );
     return scopedCards.find((c) => c.word === chosenWord) ?? scopedCards[0];
@@ -206,18 +219,14 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
       if (sec !== lastTickSecRef.current && sec > 0) {
         lastTickSecRef.current = sec;
         if (sec <= 5) {
-          soundManager.play('tickUrgent');
-          triggerHaptic(20);
-        } else if (sec <= 10) {
-          soundManager.play('tick');
+          GameFX.playUrgentTick(sec, 5);
         }
       }
 
       if (remaining <= 0) {
         stopped = true;
         window.clearInterval(timer);
-        soundManager.play('victory');
-        triggerHaptic([45, 35, 65]);
+        GameFX.play('victoryFanfare');
         setPhase('TURN_RESULT');
       }
     }, 80);
@@ -404,30 +413,59 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
 
             <div className="w-full max-w-md">
               {isGeneral ? (
-                <div className="w-full rounded-3xl qada-card p-4 text-right">
-                  <div className="text-xs font-black text-[#64748B] dark:text-[#94A3B8] mb-2">
-                    مدة كل جولة:
+                <div className="w-full rounded-3xl qada-card p-4 text-right flex flex-col gap-3">
+                  <div>
+                    <div className="text-xs font-black text-[#64748B] dark:text-[#94A3B8] mb-2">
+                      التصنيف ({scopedCards.length} كارت):
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {GENERAL_PARTY_CATEGORIES.map((cat) => {
+                        const active = selectedCategory === cat;
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => {
+                              soundManager.play('click');
+                              setSelectedCategory(cat);
+                            }}
+                            className={`min-h-[34px] px-2.5 rounded-xl text-xs font-black border transition-all ${
+                              active
+                                ? 'bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] border-[#0F172A] dark:border-white'
+                                : 'bg-[#FFF9F0] dark:bg-[#0F172A] border-[#E7DEC8] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1]'
+                            }`}
+                          >
+                            {cat}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-4 gap-2">
-                    {[30, 45, 60, 90].map((sec) => (
-                      <button
-                        key={sec}
-                        type="button"
-                        onClick={() => {
-                          soundManager.play('click');
-                          const next = { ...settings, turnSeconds: sec };
-                          setSettings(next);
-                          onUpdateSettings?.(next);
-                        }}
-                        className={`min-h-[40px] rounded-xl text-xs font-black border transition-all ${
-                          settings.turnSeconds === sec
-                            ? 'bg-[#6366F1] text-white border-[#4F46E5] shadow-[0_2px_0_#3730A3]'
-                            : 'bg-[#FFF9F0] dark:bg-[#0F172A] border-[#E7DEC8] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1]'
-                        }`}
-                      >
-                        {sec} ث
-                      </button>
-                    ))}
+                  <div>
+                    <div className="text-xs font-black text-[#64748B] dark:text-[#94A3B8] mb-2">
+                      مدة كل جولة:
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      {[30, 45, 60, 90].map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => {
+                            soundManager.play('click');
+                            const next = { ...settings, turnSeconds: sec };
+                            setSettings(next);
+                            onUpdateSettings?.(next);
+                          }}
+                          className={`min-h-[40px] rounded-xl text-xs font-black border transition-all tabular-nums ${
+                            settings.turnSeconds === sec
+                              ? 'bg-[#6366F1] text-white border-[#4F46E5] shadow-[0_2px_0_#3730A3]'
+                              : 'bg-[#FFF9F0] dark:bg-[#0F172A] border-[#E7DEC8] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1]'
+                          }`}
+                        >
+                          {sec} ث
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               ) : (
@@ -607,23 +645,57 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
             />
 
             <div className="w-full max-w-md rounded-3xl qada-card p-5 mb-4 text-center">
-              <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex items-center justify-between gap-2 mb-2.5">
                 <span className="text-xs font-black text-[#0D9488] dark:text-[#2DD4BF]">
                   النوع: {currentCard.kind}
                 </span>
-                <span
-                  className={`text-2xl font-black tabular-nums flex items-center gap-1.5 ${
-                    isUrgent
-                      ? 'text-[#E11D48] dark:text-rose-400 animate-pulse'
-                      : 'text-[#059669] dark:text-emerald-400'
-                  }`}
-                >
-                  <Clock className="w-5 h-5" />
-                  <span>{secondsLeft} ث</span>
-                </span>
+                <div className="flex items-center gap-2">
+                  <div className="relative w-11 h-11 flex items-center justify-center shrink-0">
+                    <svg viewBox="0 0 44 44" className="w-11 h-11 -rotate-90" aria-hidden="true">
+                      <circle
+                        cx="22"
+                        cy="22"
+                        r="18"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="4"
+                        className="text-[#EAE0D0] dark:text-[#0F172A]"
+                      />
+                      <circle
+                        cx="22"
+                        cy="22"
+                        r="18"
+                        fill="none"
+                        stroke={isUrgent ? '#E11D48' : secondsLeft <= 12 ? '#F59E0B' : '#14B8A6'}
+                        strokeWidth="4"
+                        strokeLinecap="round"
+                        strokeDasharray={2 * Math.PI * 18}
+                        strokeDashoffset={2 * Math.PI * 18 * (1 - progressPct / 100)}
+                        className="transition-all duration-75"
+                      />
+                    </svg>
+                    <span
+                      className={`absolute text-[11px] font-black tabular-nums ${
+                        isUrgent ? 'text-[#E11D48] dark:text-rose-400' : 'text-[#1E293B] dark:text-white'
+                      }`}
+                    >
+                      {secondsLeft}
+                    </span>
+                  </div>
+                  <span
+                    className={`text-lg font-black tabular-nums flex items-center gap-1 ${
+                      isUrgent
+                        ? 'text-[#E11D48] dark:text-rose-400 animate-pulse'
+                        : 'text-[#059669] dark:text-emerald-400'
+                    }`}
+                  >
+                    <Clock className="w-4 h-4" />
+                    <span>{secondsLeft} ث</span>
+                  </span>
+                </div>
               </div>
 
-              <div className="w-full h-3 rounded-full bg-[#EAE0D0] dark:bg-[#0F172A] overflow-hidden mb-4">
+              <div className="w-full h-2.5 rounded-full bg-[#EAE0D0] dark:bg-[#0F172A] overflow-hidden mb-4">
                 <div
                   className={`h-full rounded-full transition-all duration-75 ${
                     isUrgent

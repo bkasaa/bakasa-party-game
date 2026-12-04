@@ -127,6 +127,36 @@ export const ARCADE_GAMES: ArcadeGameCard[] = [
     shadowClass: 'shadow-[0_6px_0_#4338CA,0_10px_20px_rgba(67,56,202,0.22)]',
     thumbGradient: 'from-[#0284c7] via-[#4f46e5] to-[#f97316]',
   },
+  {
+    id: 'luck',
+    title: 'إنت ورزقك 🎲',
+    subtitle: '3 تحديات حظ وتركيز: جسر الأزاز، طريق الذاكرة، ومتاهة الضباب!',
+    badgeText: '2 - 6 لاعبين · 3 أوضاع بالدور',
+    bgClass: 'bg-[#D97706]',
+    borderClass: 'border-[#FDE68A]/55',
+    shadowClass: 'shadow-[0_6px_0_#92400E,0_10px_20px_rgba(146,64,14,0.22)]',
+    thumbGradient: 'from-[#b45309] via-[#f59e0b] to-[#ec4899]',
+  },
+  {
+    id: 'blind',
+    title: 'الضرب العمياني 🌑',
+    subtitle: 'نور ثانيتين وضلمة 5 ثواني! تتبع الخطوات واضرب في الضلمة!',
+    badgeText: '2 - 6 لاعبين · ليزر متقلص',
+    bgClass: 'bg-[#4F46E5]',
+    borderClass: 'border-[#A5B4FC]/50',
+    shadowClass: 'shadow-[0_6px_0_#312E81,0_10px_20px_rgba(49,46,129,0.24)]',
+    thumbGradient: 'from-[#1e1b4b] via-[#4f46e5] to-[#e11d48]',
+  },
+  {
+    id: 'tank',
+    title: 'حرب الدبابات 🛡️',
+    subtitle: 'ارمي قذائف بترتد مرتين من الحيطان الفولاذ واجمع الدرع والتريبل!',
+    badgeText: '2 - 4 لاعبين · 3 أرواح أو ضربة واحدة',
+    bgClass: 'bg-[#059669]',
+    borderClass: 'border-[#6EE7B7]/50',
+    shadowClass: 'shadow-[0_6px_0_#065F46,0_10px_20px_rgba(6,95,70,0.22)]',
+    thumbGradient: 'from-[#065f46] via-[#10b981] to-[#3b82f6]',
+  },
 ];
 
 function renderArcadeThumb(game: ArcadeGameCard, idx: number) {
@@ -281,7 +311,7 @@ export const ArcadeHubScreen: React.FC<ArcadeHubScreenProps> = ({
         <div className="grid grid-cols-2 gap-3.5">
           {ARCADE_GAMES.map((game, idx) => {
             const isHighlighted = rouletteId === game.id;
-            const isFeatured = game.id === 'khlawis' || game.id === 'stickman';
+            const isFeatured = game.id === 'khlawis' || game.id === 'stickman' || game.id === 'tank';
             return (
               <div
                 key={game.id}

@@ -26,7 +26,12 @@ import { PlayerAvatar } from '../PlayerAvatar';
 import { SubtleConfettiBurst } from '../SubtleConfettiBurst';
 import { TopBar } from '../TopBar';
 import { BalanceTowerGame } from '../arcade/BalanceTowerGame';
+import { BlindHitGame } from '../arcade/BlindHitGame';
+import { YouAndYourLuckGame } from '../arcade/YouAndYourLuckGame';
+import { BankElHazzGameFlow } from '../board/BankElHazzGameFlow';
 import { BombGameFlow } from '../bomb/BombGameFlow';
+import { BasraGameFlow } from '../cards/BasraGameFlow';
+import { SkrewGameFlow } from '../cards/SkrewGameFlow';
 import { DrawGameFlow } from '../draw/DrawGameFlow';
 import { ClubChainGameFlow } from '../football/ClubChainGameFlow';
 import { FootballAuctionFlow } from '../football/FootballAuctionFlow';
@@ -35,9 +40,12 @@ import { FootballPasswordFlow } from '../football/FootballPasswordFlow';
 import { FootballThreeGameFlow } from '../football/FootballThreeGameFlow';
 import { FootballTicTacToeFlow } from '../football/FootballTicTacToeFlow';
 import { PenaltyShootoutFlow } from '../football/PenaltyShootoutFlow';
+import { BuzzerQuizGameFlow } from '../buzzer/BuzzerQuizGameFlow';
 import { ForgerGameFlow } from '../forger/ForgerGameFlow';
 import { HeadsUpGameFlow } from '../headsup/HeadsUpGameFlow';
+import { OneInMillionGameFlow } from '../million/OneInMillionGameFlow';
 import { SpyGameFlow } from '../spy/SpyGameFlow';
+import { ZoomGameFlow } from '../zoom/ZoomGameFlow';
 
 interface TournamentModeFlowProps {
   players: Player[];
@@ -56,6 +64,12 @@ type TournamentGameId =
   | 'forger'
   | 'general_three'
   | 'general_charades'
+  | 'zoom'
+  | 'one_in_million'
+  | 'buzzer_quiz'
+  | 'skrew'
+  | 'basra'
+  | 'bank_el_hazz'
   | 'football_spy'
   | 'football_password'
   | 'football_chain'
@@ -64,7 +78,9 @@ type TournamentGameId =
   | 'football_penalty'
   | 'football_auction'
   | 'football_tictactoe'
-  | 'balance';
+  | 'balance'
+  | 'luck'
+  | 'blind';
 
 interface TournamentGameMeta {
   id: TournamentGameId;
@@ -82,6 +98,12 @@ const TOURNAMENT_CATALOG: TournamentGameMeta[] = [
   { id: 'forger', title: 'المزور (3+)', section: 'ألعاب القعدة', minPlayers: 3 },
   { id: 'general_three', title: 'قول 3 في العام 🎯', section: 'ألعاب القعدة' },
   { id: 'general_charades', title: 'خمن في العام 🎙️', section: 'ألعاب القعدة' },
+  { id: 'zoom', title: 'زووم 🔍', section: 'ألعاب القعدة' },
+  { id: 'one_in_million', title: '١ في المليون ✨', section: 'ألعاب القعدة' },
+  { id: 'buzzer_quiz', title: 'تحدي الأسئلة ⚡', section: 'ألعاب القعدة' },
+  { id: 'skrew', title: 'سكرو 👑', section: 'ألعاب القعدة' },
+  { id: 'basra', title: 'كوتشينة - بصرة 🃏', section: 'ألعاب القعدة' },
+  { id: 'bank_el_hazz', title: 'بنك الحظ 🏛️', section: 'ألعاب القعدة' },
   { id: 'football_spy', title: 'جاسوس الكورة', section: 'قعدة اللاعيبة ⚽' },
   { id: 'football_password', title: 'كلمة السر', section: 'قعدة اللاعيبة ⚽' },
   { id: 'football_chain', title: 'قول اسم لاعب', section: 'قعدة اللاعيبة ⚽' },
@@ -91,6 +113,8 @@ const TOURNAMENT_CATALOG: TournamentGameMeta[] = [
   { id: 'football_auction', title: 'تحدي المزاد', section: 'قعدة اللاعيبة ⚽' },
   { id: 'football_tictactoe', title: 'إكس أو الكورة', section: 'قعدة اللاعيبة ⚽' },
   { id: 'balance', title: 'برج التوازن 🐘', section: 'تحدي 2D' },
+  { id: 'luck', title: 'إنت ورزقك 🎲', section: 'تحدي 2D' },
+  { id: 'blind', title: 'الضرب العمياني 🌑', section: 'تحدي 2D' },
 ];
 
 type TournamentPhase = 'SETUP' | 'TRANSITION' | 'PLAYING' | 'FINAL_PODIUM';
@@ -286,6 +310,54 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
             onTournamentFinish={handleAdvanceNextGame}
           />
         )}
+        {currentGameId === 'zoom' && (
+          <ZoomGameFlow
+            players={tournamentPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
+        {currentGameId === 'one_in_million' && (
+          <OneInMillionGameFlow
+            players={tournamentPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
+        {currentGameId === 'buzzer_quiz' && (
+          <BuzzerQuizGameFlow
+            players={tournamentPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
+        {currentGameId === 'skrew' && (
+          <SkrewGameFlow
+            players={tournamentPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
+        {currentGameId === 'basra' && (
+          <BasraGameFlow
+            players={tournamentPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
+        {currentGameId === 'bank_el_hazz' && (
+          <BankElHazzGameFlow
+            players={tournamentPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
         {currentGameId === 'football_spy' && (
           <SpyGameFlow
             variant="football"
@@ -367,6 +439,22 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
         )}
         {currentGameId === 'balance' && (
           <BalanceTowerGame
+            players={tournamentPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToArcadeHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
+        {currentGameId === 'luck' && (
+          <YouAndYourLuckGame
+            players={tournamentPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToArcadeHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
+        {currentGameId === 'blind' && (
+          <BlindHitGame
             players={tournamentPlayers}
             onApplyDeltas={handleApplyGameDeltas}
             onExitToArcadeHub={exitCurrentToConfirm}

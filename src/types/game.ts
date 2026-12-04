@@ -11,6 +11,12 @@ export type AppScreen =
   | 'HEADSUP_GAME'
   | 'GENERAL_THREE_GAME'
   | 'GENERAL_CHARADES_GAME'
+  | 'ZOOM_GAME'
+  | 'ONE_IN_MILLION_GAME'
+  | 'BUZZER_QUIZ_GAME'
+  | 'SKREW_GAME'
+  | 'BASRA_GAME'
+  | 'BANK_EL_HAZZ_GAME'
   | 'ARCADE_SETUP'
   | 'ARCADE_HUB'
   | 'ARCADE_PAINT'
@@ -23,6 +29,9 @@ export type AppScreen =
   | 'ARCADE_STICKMAN'
   | 'ARCADE_BALANCE'
   | 'ARCADE_KHLAWIS'
+  | 'ARCADE_LUCK'
+  | 'ARCADE_TANK'
+  | 'ARCADE_BLIND'
   | 'FOOTBALL_HUB'
   | 'FOOTBALL_SPY'
   | 'FOOTBALL_CHAIN'
@@ -43,7 +52,13 @@ export type GameId =
   | 'court'
   | 'headsup'
   | 'general_three'
-  | 'general_charades';
+  | 'general_charades'
+  | 'zoom'
+  | 'one_in_million'
+  | 'buzzer_quiz'
+  | 'skrew'
+  | 'basra'
+  | 'bank_el_hazz';
 
 export type FootballGameId =
   | 'football_spy'
@@ -65,7 +80,10 @@ export type ArcadeGameId =
   | 'soccer'
   | 'stickman'
   | 'balance'
-  | 'khlawis';
+  | 'khlawis'
+  | 'luck'
+  | 'tank'
+  | 'blind';
 
 export type BannerColor =
   | 'pink'

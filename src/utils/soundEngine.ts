@@ -27,7 +27,10 @@ export type SoundKey =
   | 'heartbeat'
   | 'laser'
   | 'clash'
-  | 'splash';
+  | 'splash'
+  | 'cardFlip'
+  | 'diceRoll'
+  | 'buzzerLock';
 
 export type MusicTheme = 'spy' | 'arcade';
 
@@ -684,6 +687,27 @@ class SoundEngine {
       case 'splash': {
         this.playFilteredNoise(ctx, now, 0.26, 950, 'bandpass', 0.24);
         this.tone(ctx, 'sine', 340, 95, now, 0.22, 0.18);
+        break;
+      }
+      case 'cardFlip': {
+        this.playFilteredNoise(ctx, now, 0.048, 2800, 'bandpass', 0.16);
+        this.tone(ctx, 'triangle', 320, 640, now, 0.045, 0.09);
+        this.tone(ctx, 'sine', 960, 1340, now + 0.02, 0.04, 0.06);
+        break;
+      }
+      case 'diceRoll': {
+        const taps = [0, 0.055, 0.115, 0.175, 0.245, 0.32];
+        taps.forEach((offset, idx) => {
+          const base = 360 + (idx % 3) * 140;
+          this.playFilteredNoise(ctx, now + offset, 0.03, 1800 + idx * 260, 'bandpass', 0.15 - idx * 0.015);
+          this.tone(ctx, 'triangle', base, base * 0.65, now + offset, 0.036, 0.13 - idx * 0.012);
+        });
+        break;
+      }
+      case 'buzzerLock': {
+        this.tone(ctx, 'sawtooth', 880, 1120, now, 0.09, 0.18, 3200);
+        this.tone(ctx, 'square', 1320, 1760, now + 0.025, 0.11, 0.14, 3400);
+        this.tone(ctx, 'sine', 220, 120, now, 0.12, 0.18);
         break;
       }
     }

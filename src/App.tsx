@@ -12,6 +12,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { SplashIntro } from './components/SplashIntro';
 import { ArcadeHubScreen } from './components/arcade/ArcadeHubScreen';
 import { ArcadeSetupScreen } from './components/arcade/ArcadeSetupScreen';
+import { BlindHitGame } from './components/arcade/BlindHitGame';
 import { ChickenCatchGame } from './components/arcade/ChickenCatchGame';
 import { BalanceTowerGame } from './components/arcade/BalanceTowerGame';
 import { FrogFlyCatchGame } from './components/arcade/FrogFlyCatchGame';
@@ -22,7 +23,12 @@ import { PaintFightGame } from './components/arcade/PaintFightGame';
 import { RacingGame } from './components/arcade/RacingGame';
 import { SoccerGame } from './components/arcade/SoccerGame';
 import { StickmanBattleGame } from './components/arcade/StickmanBattleGame';
+import { TankBattleGame } from './components/arcade/TankBattleGame';
+import { YouAndYourLuckGame } from './components/arcade/YouAndYourLuckGame';
+import { BankElHazzGameFlow } from './components/board/BankElHazzGameFlow';
 import { BombGameFlow } from './components/bomb/BombGameFlow';
+import { BasraGameFlow } from './components/cards/BasraGameFlow';
+import { SkrewGameFlow } from './components/cards/SkrewGameFlow';
 import { CourtGameFlow } from './components/court/CourtGameFlow';
 import { DrawGameFlow } from './components/draw/DrawGameFlow';
 import { ClubChainGameFlow } from './components/football/ClubChainGameFlow';
@@ -33,10 +39,13 @@ import { FootballPasswordFlow } from './components/football/FootballPasswordFlow
 import { FootballThreeGameFlow } from './components/football/FootballThreeGameFlow';
 import { FootballTicTacToeFlow } from './components/football/FootballTicTacToeFlow';
 import { PenaltyShootoutFlow } from './components/football/PenaltyShootoutFlow';
+import { BuzzerQuizGameFlow } from './components/buzzer/BuzzerQuizGameFlow';
 import { ForgerGameFlow } from './components/forger/ForgerGameFlow';
 import { HeadsUpGameFlow } from './components/headsup/HeadsUpGameFlow';
+import { OneInMillionGameFlow } from './components/million/OneInMillionGameFlow';
 import { SpyGameFlow } from './components/spy/SpyGameFlow';
 import { TournamentModeFlow } from './components/tournament/TournamentModeFlow';
+import { ZoomGameFlow } from './components/zoom/ZoomGameFlow';
 import { HomeNavigationProvider } from './contexts/NavigationContext';
 import { DEFAULT_FOOTBALL_SETTINGS, FootballGlobalSettings } from './data/footballData';
 import { DEFAULT_PLAYER_NAMES, PLAYER_COLOR_CYCLE } from './data/gameData';
@@ -163,7 +172,13 @@ export default function App() {
   );
   const [screen, setScreen] = useState<AppScreen>('HOME');
   const [setupReturnTarget, setSetupReturnTarget] = useState<
-    'HUB' | 'FOOTBALL_HUB' | 'TOURNAMENT_MODE' | 'ARCADE_BALANCE' | 'ARCADE_KHLAWIS'
+    | 'HUB'
+    | 'FOOTBALL_HUB'
+    | 'TOURNAMENT_MODE'
+    | 'ARCADE_BALANCE'
+    | 'ARCADE_KHLAWIS'
+    | 'ARCADE_LUCK'
+    | 'ARCADE_BLIND'
   >('HUB');
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -203,7 +218,9 @@ export default function App() {
           setupReturnTarget === 'FOOTBALL_HUB' ||
           setupReturnTarget === 'TOURNAMENT_MODE' ||
           setupReturnTarget === 'ARCADE_BALANCE' ||
-          setupReturnTarget === 'ARCADE_KHLAWIS'
+          setupReturnTarget === 'ARCADE_KHLAWIS' ||
+          setupReturnTarget === 'ARCADE_LUCK' ||
+          setupReturnTarget === 'ARCADE_BLIND'
         ) {
           return setupReturnTarget;
         }
@@ -219,6 +236,12 @@ export default function App() {
       case 'HEADSUP_GAME':
       case 'GENERAL_THREE_GAME':
       case 'GENERAL_CHARADES_GAME':
+      case 'ZOOM_GAME':
+      case 'ONE_IN_MILLION_GAME':
+      case 'BUZZER_QUIZ_GAME':
+      case 'SKREW_GAME':
+      case 'BASRA_GAME':
+      case 'BANK_EL_HAZZ_GAME':
         return 'HUB';
       case 'ARCADE_SETUP':
         return 'HOME';
@@ -234,6 +257,9 @@ export default function App() {
       case 'ARCADE_STICKMAN':
       case 'ARCADE_BALANCE':
       case 'ARCADE_KHLAWIS':
+      case 'ARCADE_LUCK':
+      case 'ARCADE_TANK':
+      case 'ARCADE_BLIND':
         return 'ARCADE_HUB';
       case 'FOOTBALL_HUB':
         return 'HOME';
@@ -399,6 +425,18 @@ export default function App() {
       setScreen('GENERAL_THREE_GAME');
     } else if (gameId === 'general_charades') {
       setScreen('GENERAL_CHARADES_GAME');
+    } else if (gameId === 'zoom') {
+      setScreen('ZOOM_GAME');
+    } else if (gameId === 'one_in_million') {
+      setScreen('ONE_IN_MILLION_GAME');
+    } else if (gameId === 'buzzer_quiz') {
+      setScreen('BUZZER_QUIZ_GAME');
+    } else if (gameId === 'skrew') {
+      setScreen('SKREW_GAME');
+    } else if (gameId === 'basra') {
+      setScreen('BASRA_GAME');
+    } else if (gameId === 'bank_el_hazz') {
+      setScreen('BANK_EL_HAZZ_GAME');
     }
   };
 
@@ -446,6 +484,9 @@ export default function App() {
     else if (gameId === 'stickman') setScreen('ARCADE_STICKMAN');
     else if (gameId === 'balance') setScreen('ARCADE_BALANCE');
     else if (gameId === 'khlawis') setScreen('ARCADE_KHLAWIS');
+    else if (gameId === 'luck') setScreen('ARCADE_LUCK');
+    else if (gameId === 'tank') setScreen('ARCADE_TANK');
+    else if (gameId === 'blind') setScreen('ARCADE_BLIND');
   };
 
   const handleSelectFootballGame = (gameId: FootballGameId) => {
@@ -506,7 +547,11 @@ export default function App() {
                     ? 'ARCADE_BALANCE'
                     : setupReturnTarget === 'ARCADE_KHLAWIS'
                       ? 'ARCADE_KHLAWIS'
-                      : 'HOME'
+                      : setupReturnTarget === 'ARCADE_LUCK'
+                        ? 'ARCADE_LUCK'
+                        : setupReturnTarget === 'ARCADE_BLIND'
+                          ? 'ARCADE_BLIND'
+                          : 'HOME'
             )
           }
         />
@@ -592,6 +637,54 @@ export default function App() {
       {screen === 'GENERAL_CHARADES_GAME' && (
         <FootballCharadesFlow
           variant="general"
+          players={players}
+          onApplyDeltas={handleApplyDeltas}
+          onExitToHub={() => setScreen('HUB')}
+        />
+      )}
+
+      {screen === 'ZOOM_GAME' && (
+        <ZoomGameFlow
+          players={players}
+          onApplyDeltas={handleApplyDeltas}
+          onExitToHub={() => setScreen('HUB')}
+        />
+      )}
+
+      {screen === 'ONE_IN_MILLION_GAME' && (
+        <OneInMillionGameFlow
+          players={players}
+          onApplyDeltas={handleApplyDeltas}
+          onExitToHub={() => setScreen('HUB')}
+        />
+      )}
+
+      {screen === 'BUZZER_QUIZ_GAME' && (
+        <BuzzerQuizGameFlow
+          players={players}
+          onApplyDeltas={handleApplyDeltas}
+          onExitToHub={() => setScreen('HUB')}
+        />
+      )}
+
+      {screen === 'SKREW_GAME' && (
+        <SkrewGameFlow
+          players={players}
+          onApplyDeltas={handleApplyDeltas}
+          onExitToHub={() => setScreen('HUB')}
+        />
+      )}
+
+      {screen === 'BASRA_GAME' && (
+        <BasraGameFlow
+          players={players}
+          onApplyDeltas={handleApplyDeltas}
+          onExitToHub={() => setScreen('HUB')}
+        />
+      )}
+
+      {screen === 'BANK_EL_HAZZ_GAME' && (
+        <BankElHazzGameFlow
           players={players}
           onApplyDeltas={handleApplyDeltas}
           onExitToHub={() => setScreen('HUB')}
@@ -703,6 +796,38 @@ export default function App() {
           onExitToArcadeHub={() => setScreen('ARCADE_HUB')}
           onEditPlayers={() => {
             setSetupReturnTarget('ARCADE_KHLAWIS');
+            setScreen('SETUP');
+          }}
+        />
+      )}
+
+      {screen === 'ARCADE_LUCK' && (
+        <YouAndYourLuckGame
+          players={players}
+          onApplyDeltas={handleApplyDeltas}
+          onExitToArcadeHub={() => setScreen('ARCADE_HUB')}
+          onEditPlayers={() => {
+            setSetupReturnTarget('ARCADE_LUCK');
+            setScreen('SETUP');
+          }}
+        />
+      )}
+
+      {screen === 'ARCADE_TANK' && (
+        <TankBattleGame
+          players={activeArcadePlayers}
+          onApplyDeltas={handleApplyArcadeDeltas}
+          onExitToArcadeHub={() => setScreen('ARCADE_HUB')}
+        />
+      )}
+
+      {screen === 'ARCADE_BLIND' && (
+        <BlindHitGame
+          players={players}
+          onApplyDeltas={handleApplyDeltas}
+          onExitToArcadeHub={() => setScreen('ARCADE_HUB')}
+          onEditPlayers={() => {
+            setSetupReturnTarget('ARCADE_BLIND');
             setScreen('SETUP');
           }}
         />

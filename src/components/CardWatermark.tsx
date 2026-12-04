@@ -361,6 +361,33 @@ export const CardWatermark: React.FC<CardWatermarkProps> = ({ kind, className = 
         </>
       )}
 
+      {kind === 'zoom' && (
+        <>
+          <circle cx="56" cy="42" r="22" fill="none" stroke="white" strokeWidth="2.2" />
+          <circle cx="56" cy="42" r="11" fill="none" stroke="white" strokeWidth="1.6" strokeDasharray="3 3" />
+          <line x1="72" y1="58" x2="90" y2="76" stroke="white" strokeWidth="3.2" strokeLinecap="round" />
+          <rect x="148" y="24" width="52" height="42" rx="6" fill="none" stroke="white" strokeWidth="2" />
+          <circle cx="174" cy="45" r="10" fill="none" stroke="white" strokeWidth="1.8" />
+        </>
+      )}
+
+      {kind === 'one_in_million' && (
+        <>
+          <path d="M46 20 L51 34 L66 36 L55 46 L58 61 L46 53 L34 61 L37 46 L26 36 L41 34 Z" fill="none" stroke="white" strokeWidth="2" />
+          <circle cx="122" cy="45" r="22" fill="none" stroke="white" strokeWidth="2" strokeDasharray="5 4" />
+          <path d="M192 24 L196 34 L206 38 L196 42 L192 52 L188 42 L178 38 L188 34 Z" fill="none" stroke="white" strokeWidth="2" />
+        </>
+      )}
+
+      {kind === 'buzzer_quiz' && (
+        <>
+          <path d="M36 62 C36 38 78 38 78 62 Z" fill="none" stroke="white" strokeWidth="2.2" />
+          <rect x="30" y="62" width="54" height="10" rx="3" fill="none" stroke="white" strokeWidth="2" />
+          <polygon points="146,18 134,42 146,42 140,68 164,38 150,38" fill="none" stroke="white" strokeWidth="2" strokeLinejoin="round" />
+          <circle cx="204" cy="44" r="18" fill="none" stroke="white" strokeWidth="2" />
+        </>
+      )}
+
       {kind === 'football_charades' && (
         <>
           <rect x="34" y="20" width="18" height="30" rx="9" fill="none" stroke="white" strokeWidth="2" />
@@ -536,6 +563,69 @@ export const CardWatermark: React.FC<CardWatermarkProps> = ({ kind, className = 
           {/* Hidden player circles */}
           <circle cx="34" cy="56" r="8" fill="none" stroke="white" strokeWidth="2" />
           <circle cx="196" cy="48" r="8" fill="none" stroke="white" strokeWidth="2" />
+        </>
+      )}
+
+      {kind === 'skrew' && (
+        <>
+          <rect x="20" y="18" width="34" height="50" rx="6" fill="none" stroke="white" strokeWidth="2" transform="rotate(-8 37 43)" />
+          <rect x="44" y="18" width="34" height="50" rx="6" fill="none" stroke="white" strokeWidth="2" transform="rotate(8 61 43)" />
+          <path d="M116 54 L122 26 L136 40 L150 26 L156 54 Z" fill="none" stroke="white" strokeWidth="2" strokeLinejoin="round" />
+          <circle cx="204" cy="45" r="18" fill="none" stroke="white" strokeWidth="2" strokeDasharray="4 4" />
+        </>
+      )}
+
+      {kind === 'basra' && (
+        <>
+          <rect x="24" y="20" width="32" height="48" rx="6" fill="none" stroke="white" strokeWidth="2" />
+          <polygon points="40,32 48,44 40,56 32,44" fill="none" stroke="white" strokeWidth="2" />
+          <path d="M114 54 C114 40 130 28 130 28 C130 28 146 40 146 54 C146 61 138 64 130 58 C122 64 114 61 114 54 Z" fill="none" stroke="white" strokeWidth="2" />
+          <rect x="184" y="20" width="32" height="48" rx="6" fill="none" stroke="white" strokeWidth="2" />
+          <circle cx="200" cy="44" r="8" fill="none" stroke="white" strokeWidth="2" />
+        </>
+      )}
+
+      {kind === 'bank_el_hazz' && (
+        <>
+          <polygon points="22,36 52,18 82,36" fill="none" stroke="white" strokeWidth="2" strokeLinejoin="round" />
+          <rect x="28" y="36" width="48" height="32" fill="none" stroke="white" strokeWidth="2" />
+          <line x1="40" y1="36" x2="40" y2="68" stroke="white" strokeWidth="2" />
+          <line x1="52" y1="36" x2="52" y2="68" stroke="white" strokeWidth="2" />
+          <line x1="64" y1="36" x2="64" y2="68" stroke="white" strokeWidth="2" />
+          <rect x="116" y="26" width="34" height="34" rx="7" fill="none" stroke="white" strokeWidth="2" transform="rotate(-12 133 43)" />
+          <circle cx="133" cy="43" r="3" fill="white" />
+          <circle cx="196" cy="46" r="18" fill="none" stroke="white" strokeWidth="2" />
+          <circle cx="196" cy="46" r="10" fill="none" stroke="white" strokeWidth="1.6" strokeDasharray="3 3" />
+        </>
+      )}
+
+      {kind === 'luck' && (
+        <>
+          <rect x="22" y="26" width="38" height="38" rx="6" fill="none" stroke="white" strokeWidth="2" />
+          <line x1="22" y1="26" x2="60" y2="64" stroke="white" strokeWidth="1.8" />
+          <rect x="92" y="20" width="22" height="22" rx="4" fill="none" stroke="white" strokeWidth="2" />
+          <rect x="118" y="46" width="22" height="22" rx="4" fill="none" stroke="white" strokeWidth="2" />
+          <path d="M180 68 V24 H216 V50 H194" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      )}
+
+      {kind === 'tank' && (
+        <>
+          <rect x="24" y="34" width="44" height="24" rx="5" fill="none" stroke="white" strokeWidth="2" />
+          <circle cx="44" cy="46" r="7" fill="none" stroke="white" strokeWidth="2" />
+          <line x1="51" y1="46" x2="82" y2="46" stroke="white" strokeWidth="2.8" strokeLinecap="round" />
+          <path d="M110 46 L146 26 L168 62" fill="none" stroke="white" strokeWidth="2" strokeDasharray="4 4" />
+          <polygon points="200,22 218,32 218,52 200,66 182,52 182,32" fill="none" stroke="white" strokeWidth="2" />
+        </>
+      )}
+
+      {kind === 'blind' && (
+        <>
+          <circle cx="48" cy="45" r="22" fill="none" stroke="white" strokeWidth="2" strokeDasharray="5 4" />
+          <circle cx="48" cy="45" r="9" fill="none" stroke="white" strokeWidth="2" />
+          <path d="M104 45 Q128 24 152 45 Q128 66 104 45 Z" fill="none" stroke="white" strokeWidth="2" />
+          <line x1="106" y1="24" x2="150" y2="66" stroke="white" strokeWidth="2.2" strokeLinecap="round" />
+          <circle cx="198" cy="45" r="18" fill="none" stroke="white" strokeWidth="1.8" />
         </>
       )}
     </svg>

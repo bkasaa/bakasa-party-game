@@ -13,10 +13,16 @@ import {
   FootballGlobalSettings,
   filterByScope,
 } from '../../data/footballData';
-import { GENERAL_THREE_PROMPTS } from '../../data/generalPartyExtras';
+import {
+  GENERAL_PARTY_CATEGORIES,
+  GENERAL_THREE_ITEMS,
+  GENERAL_THREE_PROMPTS,
+  type GeneralPartyCategory,
+} from '../../data/generalPartyExtras';
 import { useTapGuard } from '../../hooks/useAntiDoubleTap';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 import { Player, RoundDelta } from '../../types/game';
+import { GameFX } from '../../utils/gameFX';
 import { soundManager, triggerHaptic } from '../../utils/soundManager';
 import { pickUnseenItem } from '../../utils/usedItemsMemory';
 import { ActiveTurnBanner } from '../ActiveTurnBanner';
@@ -52,10 +58,11 @@ export const FootballThreeGameFlow: React.FC<FootballThreeGameFlowProps> = ({
   const baseSettings = initialSettings ?? DEFAULT_FOOTBALL_SETTINGS;
 
   const [phase, setPhase] = useState<ThreePhase>('READY');
+  const [selectedCategory, setSelectedCategory] = useState<GeneralPartyCategory>('الكل');
   const [settings, setSettings] = useState<FootballGlobalSettings>(() => ({
     scope: baseSettings.scope,
     rounds: [1, 2, 3].includes(baseSettings.rounds) ? baseSettings.rounds : 1,
-    turnSeconds: [10, 12, 15, 20].includes(baseSettings.turnSeconds)
+    turnSeconds: [10, 12, 15, 20, 30].includes(baseSettings.turnSeconds)
       ? baseSettings.turnSeconds
       : 12,
   }));
@@ -73,13 +80,18 @@ export const FootballThreeGameFlow: React.FC<FootballThreeGameFlowProps> = ({
   const deadlineRef = useRef<number>(0);
   const lastTickSecRef = useRef<number>(settings.turnSeconds);
 
-  const scopedPrompts = useMemo(
-    () =>
-      isGeneral
-        ? GENERAL_THREE_PROMPTS
-        : filterByScope(FOOTBALL_THREE_PROMPTS, settings.scope).map((p) => p.text),
-    [isGeneral, settings.scope]
-  );
+  const scopedPrompts = useMemo(() => {
+    if (!isGeneral) {
+      return filterByScope(FOOTBALL_THREE_PROMPTS, settings.scope).map((p) => p.text);
+    }
+    if (selectedCategory === 'الكل') {
+      return GENERAL_THREE_PROMPTS;
+    }
+    const filtered = GENERAL_THREE_ITEMS.filter((it) => it.category === selectedCategory).map(
+      (it) => it.text
+    );
+    return filtered.length > 0 ? filtered : GENERAL_THREE_PROMPTS;
+  }, [isGeneral, selectedCategory, settings.scope]);
 
   const challengeDuration = settings.turnSeconds;
   const cycles = Math.max(1, Math.min(3, settings.rounds));
@@ -103,11 +115,8 @@ export const FootballThreeGameFlow: React.FC<FootballThreeGameFlowProps> = ({
 
       if (sec !== lastTickSecRef.current && sec > 0) {
         lastTickSecRef.current = sec;
-        if (sec <= 3) {
-          soundManager.play('tickUrgent');
-          triggerHaptic(22);
-        } else if (sec <= 6) {
-          soundManager.play('tick');
+        if (sec <= 5) {
+          GameFX.playUrgentTick(sec, 5);
         }
       }
 
@@ -115,8 +124,7 @@ export const FootballThreeGameFlow: React.FC<FootballThreeGameFlowProps> = ({
         stopped = true;
         window.clearInterval(timer);
         setTimedOut(true);
-        soundManager.play('explosion');
-        triggerHaptic([60, 40, 80]);
+        GameFX.play('explosion');
       }
     }, 80);
 
@@ -151,7 +159,7 @@ export const FootballThreeGameFlow: React.FC<FootballThreeGameFlowProps> = ({
   const revealAndStartTurn = guard(() => {
     soundManager.play('reveal');
     const prompt = pickUnseenItem(
-      isGeneral ? 'gen_three:all' : `fb_three:${settings.scope}`,
+      isGeneral ? `gen_three:${selectedCategory}` : `fb_three:${settings.scope}`,
       scopedPrompts
     );
     setCurrentPrompt(prompt);
@@ -278,10 +286,37 @@ export const FootballThreeGameFlow: React.FC<FootballThreeGameFlowProps> = ({
                   </div>
                   <div>
                     <div className="text-xs font-black text-[#64748B] dark:text-[#94A3B8] mb-2">
+                      تصنيف الأسئلة ({scopedPrompts.length} تحدي):
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {GENERAL_PARTY_CATEGORIES.map((cat) => {
+                        const active = selectedCategory === cat;
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => {
+                              soundManager.play('click');
+                              setSelectedCategory(cat);
+                            }}
+                            className={`min-h-[34px] px-2.5 rounded-xl text-xs font-black border transition-all ${
+                              active
+                                ? 'bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] border-[#0F172A] dark:border-white'
+                                : 'bg-[#FFF9F0] dark:bg-[#0F172A] border-[#E7DEC8] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1]'
+                            }`}
+                          >
+                            {cat}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs font-black text-[#64748B] dark:text-[#94A3B8] mb-2">
                       وقت التحدي:
                     </div>
-                    <div className="grid grid-cols-4 gap-2">
-                      {[10, 12, 15, 20].map((sec) => (
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {[10, 12, 15, 20, 30].map((sec) => (
                         <button
                           key={sec}
                           type="button"
@@ -291,13 +326,13 @@ export const FootballThreeGameFlow: React.FC<FootballThreeGameFlowProps> = ({
                             setSettings(next);
                             onUpdateSettings?.(next);
                           }}
-                          className={`min-h-[40px] rounded-xl text-xs font-black border transition-all ${
+                          className={`min-h-[40px] rounded-xl text-xs font-black border transition-all tabular-nums ${
                             settings.turnSeconds === sec
                               ? 'bg-[#14B8A6] text-white border-[#0D9488] shadow-[0_2px_0_#0F766E]'
                               : 'bg-[#FFF9F0] dark:bg-[#0F172A] border-[#E7DEC8] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1]'
                           }`}
                         >
-                          {sec} ث
+                          {sec}ث
                         </button>
                       ))}
                     </div>
@@ -377,21 +412,59 @@ export const FootballThreeGameFlow: React.FC<FootballThreeGameFlowProps> = ({
             <div className="w-full max-w-md rounded-3xl qada-card p-6 mb-5 text-center">
               <div className="flex items-center justify-between gap-2 mb-4">
                 <span className="text-xs font-black text-[#D97706] dark:text-[#FBBF24]">
-                  تحدي الـ 3 أسماء
+                  {isGeneral && selectedCategory !== 'الكل'
+                    ? `تحدي الـ 3 · ${selectedCategory}`
+                    : 'تحدي الـ 3 أسماء'}
                 </span>
-                <span
-                  className={`text-2xl font-black tabular-nums flex items-center gap-1.5 ${
-                    timedOut || isUrgent
-                      ? 'text-[#E11D48] dark:text-rose-400 animate-pulse'
-                      : 'text-[#059669] dark:text-emerald-400'
-                  }`}
-                >
-                  <Clock className="w-5 h-5" />
-                  <span>{timedOut ? 'خلص الوقت!' : `${secondsLeft} ث`}</span>
-                </span>
+                <div className="flex items-center gap-2.5">
+                  <div className="relative w-12 h-12 flex items-center justify-center shrink-0">
+                    <svg viewBox="0 0 48 48" className="w-12 h-12 -rotate-90" aria-hidden="true">
+                      <circle
+                        cx="24"
+                        cy="24"
+                        r="20"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="4.5"
+                        className="text-[#EAE0D0] dark:text-[#0F172A]"
+                      />
+                      <circle
+                        cx="24"
+                        cy="24"
+                        r="20"
+                        fill="none"
+                        stroke={timedOut || isUrgent ? '#E11D48' : secondsLeft <= 6 ? '#F59E0B' : '#10B981'}
+                        strokeWidth="4.5"
+                        strokeLinecap="round"
+                        strokeDasharray={2 * Math.PI * 20}
+                        strokeDashoffset={2 * Math.PI * 20 * (1 - progressPct / 100)}
+                        className="transition-all duration-75"
+                      />
+                    </svg>
+                    <span
+                      className={`absolute text-xs font-black tabular-nums ${
+                        timedOut || isUrgent
+                          ? 'text-[#E11D48] dark:text-rose-400'
+                          : 'text-[#1E293B] dark:text-white'
+                      }`}
+                    >
+                      {timedOut ? '0' : secondsLeft}
+                    </span>
+                  </div>
+                  <span
+                    className={`text-lg font-black tabular-nums flex items-center gap-1 ${
+                      timedOut || isUrgent
+                        ? 'text-[#E11D48] dark:text-rose-400 animate-pulse'
+                        : 'text-[#059669] dark:text-emerald-400'
+                    }`}
+                  >
+                    <Clock className="w-4 h-4" />
+                    <span>{timedOut ? 'خلص الوقت!' : `${secondsLeft} ث`}</span>
+                  </span>
+                </div>
               </div>
 
-              <div className="w-full h-3 rounded-full bg-[#EAE0D0] dark:bg-[#0F172A] overflow-hidden mb-6">
+              <div className="w-full h-2.5 rounded-full bg-[#EAE0D0] dark:bg-[#0F172A] overflow-hidden mb-5">
                 <div
                   className={`h-full rounded-full transition-all duration-75 ${
                     timedOut || isUrgent

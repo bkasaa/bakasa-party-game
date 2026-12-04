@@ -27,9 +27,12 @@ import { PWAInstallButton } from './PWAInstallButton';
 import {
   RichArcadeGameIcon,
   RichArcadeIcon,
+  RichBankElHazzIcon,
+  RichBasraIcon,
   RichBombClassicIcon,
   RichBombQuestionsIcon,
   RichBookRulesIcon,
+  RichBuzzerQuizIcon,
   RichCourtIcon,
   RichDrawIcon,
   RichFootballGameIcon,
@@ -37,10 +40,13 @@ import {
   RichForgerIcon,
   RichHeadsUpIcon,
   RichIconBadge,
+  RichOneInMillionIcon,
   RichPartyIcon,
   RichPenIcon,
+  RichSkrewIcon,
   RichSpyIcon,
   RichTrophyIcon,
+  RichZoomIcon,
 } from './RichGameIcons';
 
 interface HomeScreenProps {
@@ -268,10 +274,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={guard(openChangelogModal)}
-              className="inline-flex items-center gap-1.5 rounded-2xl qada-glass-pill hover:brightness-105 active:scale-95 px-3.5 py-1.5 text-xs sm:text-sm font-black text-[#0F766E] dark:text-[#2DD4BF] transition-all"
+              className="inline-flex items-center gap-1.5 rounded-2xl qada-glass-pill hover:brightness-105 active:scale-95 px-3.5 py-1.5 text-xs sm:text-sm font-black text-[#0F766E] dark:text-[#2DD4BF] transition-all border-[#10B981]/50"
             >
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10B981] opacity-75" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#10B981]" />
+              </span>
               <Sparkles className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
-              <span>v2.0 · التحديثات</span>
+              <span>v3.0 · التحديثات</span>
             </button>
           </div>
         </div>
@@ -672,6 +682,87 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </p>
               </div>
 
+              <div className="rounded-2xl bg-[#ECFEFF]/85 dark:bg-cyan-950/40 border-2 border-[#A5F3FC] dark:border-cyan-800/60 p-4">
+                <div className="flex items-center gap-2.5 text-lg font-black text-[#0E7490] dark:text-cyan-300 mb-1.5">
+                  <RichIconBadge tone="sky" size="sm">
+                    <RichZoomIcon className="w-6 h-6" />
+                  </RichIconBadge>
+                  <h3>10. زووم 🔍</h3>
+                </div>
+                <p className="text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed tabular-nums">
+                  رسمة مخصصة (من 45 رسمة متنوعة!) بتبدأ مقربة 650% وبتتفك تدريجياً في 18 ثانية!
+                  أول ما تعرفها وقف الزووم وخد 3× في أول 6 ثواني أو 2× في النص أو 1× في الآخر.
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-[#F5F3FF]/85 dark:bg-purple-950/40 border-2 border-[#DDD6FE] dark:border-purple-800/60 p-4">
+                <div className="flex items-center gap-2.5 text-lg font-black text-[#6D28D9] dark:text-purple-300 mb-1.5">
+                  <RichIconBadge tone="royal" size="sm">
+                    <RichOneInMillionIcon className="w-6 h-6" />
+                  </RichIconBadge>
+                  <h3>11. ١ في المليون ✨</h3>
+                </div>
+                <p className="text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed tabular-nums">
+                  تقييم ندرة ذكي بنظام Pointless من 4 مستويات: إجابة مشهورة (+1)، متوسطة (+3)، نادرة
+                  (+5)، وجائزة ١ في المليون (+10)!
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-[#FFF1F2]/85 dark:bg-rose-950/40 border-2 border-[#FECDD3] dark:border-rose-800/60 p-4">
+                <div className="flex items-center gap-2.5 text-lg font-black text-[#BE123C] dark:text-rose-300 mb-1.5">
+                  <RichIconBadge tone="crimson" size="sm">
+                    <RichBuzzerQuizIcon className="w-6 h-6" />
+                  </RichIconBadge>
+                  <h3>12. تحدي الأسئلة ⚡</h3>
+                </div>
+                <p className="text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed tabular-nums">
+                  أزرار سرعة حوالين أطراف الشاشة لـ 2–8 لاعبين! أول إيد تدوس تجاوب: الصح +2 نقط،
+                  والغلط -1 والسؤال يتفتح 5 ثواني لباقي الصحاب.
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-[#EEF2FF]/85 dark:bg-indigo-950/40 border-2 border-[#C7D2FE] dark:border-indigo-800/60 p-4">
+                <div className="flex items-center gap-2.5 text-lg font-black text-[#4338CA] dark:text-indigo-300 mb-1.5">
+                  <RichIconBadge tone="royal" size="sm">
+                    <RichSkrewIcon className="w-6 h-6" />
+                  </RichIconBadge>
+                  <h3>13. سكرو 👑</h3>
+                </div>
+                <p className="text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed tabular-nums">
+                  كل لاعب قدامه 4 كروت مقلوبة وبيشوف أول 2 بس في البداية! اسحب من الكومة أو الأرض،
+                  بدّل الكروت الكبيرة، استخدم كروت القوى (7/8 شوف ورقتك، 9/10 شوف غيرك، J بدل، Q
+                  اكشف للكل)، أو طابق بسرعة. أقل مجموع يكسب!
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-[#ECFDF5]/85 dark:bg-emerald-950/40 border-2 border-[#A7F3D0] dark:border-emerald-800/60 p-4">
+                <div className="flex items-center gap-2.5 text-lg font-black text-[#047857] dark:text-emerald-300 mb-1.5">
+                  <RichIconBadge tone="emerald" size="sm">
+                    <RichBasraIcon className="w-6 h-6" />
+                  </RichIconBadge>
+                  <h3>14. كوتشينة - بصرة 🃏</h3>
+                </div>
+                <p className="text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed tabular-nums">
+                  4 كروت لكل لاعب و4 على الترابيزة! المّ الكروت بالرقم أو الجمع، والولد (J) وسبعة
+                  الديناري (الكومي 7♦) يلمّوا الترابيزة كلها. لو شطبت الترابيزة بكارت واحد تحسب
+                  &quot;بصرة&quot; بـ +10 نقط، وأكثر لاعب معاه كروت ياخد +3 نقط!
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-[#FFFBEB]/85 dark:bg-amber-950/40 border-2 border-[#FDE68A] dark:border-amber-800/60 p-4">
+                <div className="flex items-center gap-2.5 text-lg font-black text-[#B45309] dark:text-amber-300 mb-1.5">
+                  <RichIconBadge tone="amber" size="sm">
+                    <RichBankElHazzIcon className="w-6 h-6" />
+                  </RichIconBadge>
+                  <h3>15. بنك الحظ 🏛️</h3>
+                </div>
+                <p className="text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed tabular-nums">
+                  لوحة أحياء مصر (24 خانة من شبرا والزمالك للساحل وشرم) مع كروت حظك اليوم! ارمي
+                  النردين، اشتري الأحياء وابني فنادق واجمع الإيجار في الوضع السريع (15 جولة) أو
+                  الكلاسيكي حتى الإفلاس!
+                </p>
+              </div>
+
               <div className="rounded-2xl bg-[#FFFBEB]/85 dark:bg-amber-950/40 border-2 border-[#FDE68A] dark:border-amber-800/60 p-4">
                 <div className="flex items-center gap-2.5 text-lg font-black text-[#B45309] dark:text-amber-300 mb-1.5">
                   <RichIconBadge tone="amber" size="sm">
@@ -730,6 +821,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <div className="rounded-2xl bg-white/60 dark:bg-slate-900/50 border border-[#E7DEC8] dark:border-white/10 p-3 flex items-center gap-2.5">
                     <RichArcadeGameIcon id="khlawis" className="w-6 h-6 shrink-0" />
                     <span><strong>خلاويص 🕵️‍♂️ (2–20 لاعب):</strong> استخبى في 3 خرائط متاهة عملاقة والباحث بيدور عليك في الوضع العادي أو الضلمة 🔦 أو الزومبي 🧟‍♂️!</span>
+                  </div>
+                  <div className="rounded-2xl bg-white/60 dark:bg-slate-900/50 border border-[#E7DEC8] dark:border-white/10 p-3 flex items-center gap-2.5">
+                    <RichArcadeGameIcon id="luck" className="w-6 h-6 shrink-0" />
+                    <span><strong>إنت ورزقك 🎲 (2–6 لاعبين):</strong> 3 أوضاع بالدور: جسر الأزاز، طريق الذاكرة، ومتاهة الضباب بأقصر خطوات!</span>
+                  </div>
+                  <div className="rounded-2xl bg-white/60 dark:bg-slate-900/50 border border-[#E7DEC8] dark:border-white/10 p-3 flex items-center gap-2.5">
+                    <RichArcadeGameIcon id="tank" className="w-6 h-6 shrink-0" />
+                    <span><strong>حرب الدبابات 🛡️ (2–4 لاعبين):</strong> قذائف بترتد مرتين من الحيطان الفولاذ وتكسر الصناديق مع درع وتريبل شوت!</span>
+                  </div>
+                  <div className="rounded-2xl bg-white/60 dark:bg-slate-900/50 border border-[#E7DEC8] dark:border-white/10 p-3 flex items-center gap-2.5">
+                    <RichArcadeGameIcon id="blind" className="w-6 h-6 shrink-0" />
+                    <span><strong>الضرب العمياني 🌑 (2–6 لاعبين):</strong> نور ثانيتين وضلمة دامسة 5 ثواني — اسمع موجات الخطوات واضرب في الظلام!</span>
                   </div>
                 </div>
               </div>
@@ -800,20 +903,72 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
 
             <div className="p-5 overflow-y-auto flex flex-col gap-3.5 text-right">
-              {/* v2.0 Latest */}
-              <div className="rounded-2xl bg-[#ECFDF5]/90 dark:bg-emerald-950/45 border-2 border-[#6EE7B7] dark:border-emerald-700/80 p-4">
-                <div className="flex items-center justify-between gap-2 mb-2.5">
+              {/* v3.0 Latest */}
+              <div className="rounded-2xl bg-[#ECFDF5]/95 dark:bg-emerald-950/55 border-2 border-[#10B981] dark:border-emerald-600/80 p-4 shadow-sm">
+                <div className="flex items-center justify-between gap-2 mb-2">
                   <div className="flex items-center gap-2">
                     <span dir="ltr" className="text-lg font-black text-[#065F46] dark:text-emerald-300">
-                      v2.0
+                      v3.0
                     </span>
-                    <span className="text-xs font-black text-[#047857] dark:text-emerald-200">
-                      تحديث القعدة الكبيرة ✨
+                    <span className="text-xs sm:text-sm font-black text-[#047857] dark:text-emerald-200">
+                      التحديث الضخم 🚀
                     </span>
                   </div>
                   <span className="rounded-lg bg-[#10B981] text-white px-2.5 py-0.5 text-[11px] font-black shrink-0">
                     الأحدث
                   </span>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 mb-2.5">
+                  <span className="rounded-lg bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-200 px-2 py-0.5 text-[10px] font-black">
+                    ألعاب جديدة 🔥
+                  </span>
+                  <span className="rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 px-2 py-0.5 text-[10px] font-black">
+                    تطوير ذكي ⚡
+                  </span>
+                  <span className="rounded-lg bg-sky-100 dark:bg-sky-900/50 text-sky-800 dark:text-sky-200 px-2 py-0.5 text-[10px] font-black">
+                    صوت ومؤثرات 🔊
+                  </span>
+                </div>
+
+                <ul className="space-y-1.5 text-xs sm:text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed list-disc pr-4">
+                  <li>
+                    <strong>3 ألعاب أركيد 2D جديدة:</strong> <strong>إنت ورزقك 🎲</strong> (جسر
+                    الأزاز، طريق الذاكرة، ومتاهة الضباب)، <strong>حرب الدبابات 🛡️</strong> (ارتداد
+                    قذائف وقوى)، و<strong>الضرب العمياني 🌑</strong> (قتال في الضلمة)!
+                  </li>
+                  <li>
+                    <strong>3 ألعاب كروت ولوحة مصرية:</strong> <strong>سكرو 👑</strong>،{' '}
+                    <strong>كوتشينة - بصرة 🃏</strong>، و<strong>بنك الحظ 🏛️</strong> بأحياء مصر
+                    وكروت حظك اليوم!
+                  </li>
+                  <li>
+                    <strong>تطوير ١ في المليون ✨:</strong> نظام ندرة احترافي (Pointless) من 4
+                    مستويات ومؤشر ندرة حي حتى جائزة +10 نقط!
+                  </li>
+                  <li>
+                    <strong>تطوير زووم 🔍 والمحتوى:</strong> زووم 650% على 18 ثانية و45 رسمة، +
+                    أكثر من 200 كارت وتحدي إضافي في قول 3 وخمن وتحدي الأسئلة.
+                  </li>
+                  <li>
+                    <strong>مؤثرات صوتية شاملة (GameFX) وتحسين الألعاب:</strong> دقات حماسية،
+                    اهتزاز، ومؤشر مصغر في السباق وحلقة دوخة أوضح في الدجاج واستجابة فورية في
+                    خلاويص.
+                  </li>
+                </ul>
+              </div>
+
+              {/* v2.0 */}
+              <div className="rounded-2xl bg-[#F0FDFA]/90 dark:bg-teal-950/40 border border-[#99F6E4] dark:border-teal-800/70 p-4">
+                <div className="flex items-center justify-between gap-2 mb-2.5">
+                  <div className="flex items-center gap-2">
+                    <span dir="ltr" className="text-base font-black text-[#0F766E] dark:text-teal-300">
+                      v2.0
+                    </span>
+                    <span className="text-xs font-black text-[#0D9488] dark:text-teal-200">
+                      تحديث القعدة الكبيرة ✨
+                    </span>
+                  </div>
                 </div>
                 <ul className="space-y-1.5 text-xs sm:text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed list-disc pr-4">
                   <li>

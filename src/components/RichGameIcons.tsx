@@ -653,6 +653,37 @@ export const RichArcadeGameIcon: React.FC<{ id: ArcadeGameId; className?: string
           <circle cx="35.5" cy="32" r="1" fill="#0F172A" />
         </svg>
       );
+    case 'luck':
+      return (
+        <svg viewBox="0 0 48 48" className={`${className} drop-shadow-[0_3px_4px_rgba(0,0,0,0.3)]`} aria-hidden="true">
+          <rect x="7" y="13" width="17" height="17" rx="4" fill="#FDE047" stroke="#0F172A" strokeWidth="2.2" transform="rotate(-10 15 21)" />
+          <circle cx="15.5" cy="21.5" r="2.2" fill="#0F172A" />
+          <rect x="22" y="18" width="18" height="18" rx="4" fill="#FB7185" stroke="#0F172A" strokeWidth="2.2" transform="rotate(8 31 27)" />
+          <circle cx="27" cy="23" r="1.9" fill="#FFFFFF" />
+          <circle cx="35" cy="31" r="1.9" fill="#FFFFFF" />
+          <circle cx="31" cy="27" r="1.9" fill="#FFFFFF" />
+        </svg>
+      );
+    case 'tank':
+      return (
+        <svg viewBox="0 0 48 48" className={`${className} drop-shadow-[0_3px_4px_rgba(0,0,0,0.3)]`} aria-hidden="true">
+          <rect x="8" y="20" width="24" height="16" rx="5" fill="#4ADE80" stroke="#0F172A" strokeWidth="2.2" />
+          <rect x="10" y="15" width="20" height="5" rx="2.5" fill="#1E293B" />
+          <rect x="10" y="36" width="20" height="5" rx="2.5" fill="#1E293B" />
+          <circle cx="20" cy="28" r="5.5" fill="#FEF08A" stroke="#0F172A" strokeWidth="2" />
+          <line x1="25" y1="28" x2="41" y2="28" stroke="#F8FAFC" strokeWidth="4.2" strokeLinecap="round" />
+          <line x1="25" y1="28" x2="41" y2="28" stroke="#0F172A" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
+      );
+    case 'blind':
+      return (
+        <svg viewBox="0 0 48 48" className={`${className} drop-shadow-[0_3px_4px_rgba(0,0,0,0.3)]`} aria-hidden="true">
+          <circle cx="24" cy="24" r="16" fill="#0F172A" stroke="#A5B4FC" strokeWidth="2.2" />
+          <path d="M12 24 Q24 14 36 24 Q24 34 12 24 Z" fill="#6366F1" stroke="#FFFFFF" strokeWidth="1.8" />
+          <circle cx="24" cy="24" r="3.5" fill="#FDE047" />
+          <line x1="13" y1="13" x2="35" y2="35" stroke="#FB7185" strokeWidth="3.2" strokeLinecap="round" />
+        </svg>
+      );
   }
 };
 
@@ -679,6 +710,18 @@ export const RichPartyOrCategoryIcon: React.FC<{
       return <RichFootballGameIcon id="football_three" className={className} />;
     case 'general_charades':
       return <RichFootballGameIcon id="football_charades" className={className} />;
+    case 'zoom':
+      return <RichZoomIcon className={className} />;
+    case 'one_in_million':
+      return <RichOneInMillionIcon className={className} />;
+    case 'buzzer_quiz':
+      return <RichBuzzerQuizIcon className={className} />;
+    case 'skrew':
+      return <RichSkrewIcon className={className} />;
+    case 'basra':
+      return <RichBasraIcon className={className} />;
+    case 'bank_el_hazz':
+      return <RichBankElHazzIcon className={className} />;
     case 'places':
       return (
         <svg viewBox="0 0 48 48" className={`${className} drop-shadow`} aria-hidden="true">
@@ -772,3 +815,58 @@ export const RichPartyOrCategoryIcon: React.FC<{
       );
   }
 };
+
+export const RichZoomIcon: React.FC<RichIconProps> = ({ className = 'w-9 h-9' }) => (
+  <svg viewBox="0 0 48 48" className={`${className} drop-shadow-[0_3px_4px_rgba(0,0,0,0.3)]`} aria-hidden="true">
+    <circle cx="21" cy="21" r="12" fill="#BAE6FD" stroke="#0F172A" strokeWidth="2.4" />
+    <circle cx="21" cy="21" r="7" fill="#FFFFFF" opacity="0.65" />
+    <line x1="17" y1="21" x2="25" y2="21" stroke="#0284C7" strokeWidth="2.4" strokeLinecap="round" />
+    <line x1="21" y1="17" x2="21" y2="25" stroke="#0284C7" strokeWidth="2.4" strokeLinecap="round" />
+    <line x1="30" y1="30" x2="41" y2="41" stroke="#F59E0B" strokeWidth="5" strokeLinecap="round" />
+    <line x1="30" y1="30" x2="41" y2="41" stroke="#0F172A" strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+);
+
+export const RichOneInMillionIcon: React.FC<RichIconProps> = ({ className = 'w-9 h-9' }) => (
+  <svg viewBox="0 0 48 48" className={`${className} drop-shadow-[0_3px_4px_rgba(0,0,0,0.3)]`} aria-hidden="true">
+    <polygon points="24,6 29,17 41,19 32,27 34,39 24,33 14,39 16,27 7,19 19,17" fill="#FDE047" stroke="#0F172A" strokeWidth="2.2" strokeLinejoin="round" />
+    <text x="24" y="28" textAnchor="middle" fill="#4C1D95" fontSize="13" fontWeight="900">1</text>
+  </svg>
+);
+
+export const RichBuzzerQuizIcon: React.FC<RichIconProps> = ({ className = 'w-9 h-9' }) => (
+  <svg viewBox="0 0 48 48" className={`${className} drop-shadow-[0_3px_4px_rgba(0,0,0,0.3)]`} aria-hidden="true">
+    <rect x="8" y="29" width="32" height="10" rx="4" fill="#334155" stroke="#0F172A" strokeWidth="2.2" />
+    <path d="M12 29 C12 17 36 17 36 29 Z" fill="#F43F5E" stroke="#0F172A" strokeWidth="2.2" />
+    <polygon points="25,8 19,19 25,19 22,27 31,16 25,16" fill="#FDE047" stroke="#0F172A" strokeWidth="1.4" strokeLinejoin="round" />
+  </svg>
+);
+
+export const RichSkrewIcon: React.FC<RichIconProps> = ({ className = 'w-9 h-9' }) => (
+  <svg viewBox="0 0 48 48" className={`${className} drop-shadow-[0_3px_4px_rgba(0,0,0,0.3)]`} aria-hidden="true">
+    <rect x="8" y="13" width="18" height="26" rx="4" fill="#FDE047" stroke="#0F172A" strokeWidth="2.1" transform="rotate(-10 17 26)" />
+    <rect x="20" y="12" width="19" height="27" rx="4" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2.1" transform="rotate(8 29 25)" />
+    <path d="M22 25 L24.5 18 L29 22 L33.5 18 L36 25 Z" fill="#7C3AED" stroke="#0F172A" strokeWidth="1.4" strokeLinejoin="round" />
+    <text x="29" y="34" textAnchor="middle" fill="#4F46E5" fontSize="9" fontWeight="900">-1</text>
+  </svg>
+);
+
+export const RichBasraIcon: React.FC<RichIconProps> = ({ className = 'w-9 h-9' }) => (
+  <svg viewBox="0 0 48 48" className={`${className} drop-shadow-[0_3px_4px_rgba(0,0,0,0.3)]`} aria-hidden="true">
+    <rect x="8" y="10" width="20" height="28" rx="4" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2.2" transform="rotate(-8 18 24)" />
+    <rect x="19" y="10" width="21" height="29" rx="4" fill="#FFFBEB" stroke="#0F172A" strokeWidth="2.2" transform="rotate(6 29 24)" />
+    <polygon points="30,17 36,24 30,31 24,24" fill="#EF4444" stroke="#0F172A" strokeWidth="1.4" />
+    <text x="23.5" y="20" fill="#EF4444" fontSize="8" fontWeight="900">7</text>
+  </svg>
+);
+
+export const RichBankElHazzIcon: React.FC<RichIconProps> = ({ className = 'w-9 h-9' }) => (
+  <svg viewBox="0 0 48 48" className={`${className} drop-shadow-[0_3px_4px_rgba(0,0,0,0.3)]`} aria-hidden="true">
+    <polygon points="8,19 24,9 40,19" fill="#FDE047" stroke="#0F172A" strokeWidth="2.2" strokeLinejoin="round" />
+    <rect x="11" y="19" width="26" height="17" fill="#FFFBEB" stroke="#0F172A" strokeWidth="2" />
+    <line x1="17" y1="19" x2="17" y2="36" stroke="#0F172A" strokeWidth="2.2" />
+    <line x1="24" y1="19" x2="24" y2="36" stroke="#0F172A" strokeWidth="2.2" />
+    <line x1="31" y1="19" x2="31" y2="36" stroke="#0F172A" strokeWidth="2.2" />
+    <rect x="8" y="36" width="32" height="5" rx="2" fill="#F59E0B" stroke="#0F172A" strokeWidth="2" />
+  </svg>
+);

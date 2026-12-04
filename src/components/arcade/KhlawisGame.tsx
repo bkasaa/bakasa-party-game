@@ -2190,53 +2190,11 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
     );
   };
 
-  // Native multi-touch handlers (isolated by touch.identifier across all 4 quadrants)
-  const handleJoyTouchStart = (slotIdx: number) => (e: React.TouchEvent<HTMLDivElement>) => {
-    const slot = hunterJoysRef.current[slotIdx];
-    if (!slot || slot.touchId !== null) return;
-    const touch = e.changedTouches[0];
-    if (!touch) return;
-    e.stopPropagation();
-    soundManager.unlock();
-    const rect = e.currentTarget.getBoundingClientRect();
-    slot.cx = rect.left + rect.width / 2;
-    slot.cy = rect.top + rect.height / 2;
-    slot.touchId = touch.identifier;
-    slot.pointerId = null;
-    triggerHaptic(12);
-    updateJoyFromClient(slotIdx, touch.clientX, touch.clientY);
-  };
-
-  const handleJoyTouchMove = (slotIdx: number) => (e: React.TouchEvent<HTMLDivElement>) => {
-    const slot = hunterJoysRef.current[slotIdx];
-    if (!slot || slot.touchId === null) return;
-    for (let i = 0; i < e.changedTouches.length; i++) {
-      const t = e.changedTouches[i];
-      if (t.identifier === slot.touchId) {
-        e.stopPropagation();
-        updateJoyFromClient(slotIdx, t.clientX, t.clientY);
-        break;
-      }
-    }
-  };
-
-  const handleJoyTouchEnd = (slotIdx: number) => (e: React.TouchEvent<HTMLDivElement>) => {
-    const slot = hunterJoysRef.current[slotIdx];
-    if (!slot || slot.touchId === null) return;
-    for (let i = 0; i < e.changedTouches.length; i++) {
-      if (e.changedTouches[i].identifier === slot.touchId) {
-        e.stopPropagation();
-        resetJoySlot(slotIdx);
-        break;
-      }
-    }
-  };
-
-  // Mouse / Pen pointer fallback for desktop testing (touch uses native Touch handlers above)
+  // Unified zero-lag multi-touch Pointer Event handlers (touch, pen, and mouse via pointerId)
   const handleJoyDown = (slotIdx: number) => (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'touch') return;
     const slot = hunterJoysRef.current[slotIdx];
-    if (!slot || slot.pointerId !== null) return;
+    if (!slot) return;
+    if (slot.pointerId !== null && slot.pointerId !== e.pointerId) return;
     e.preventDefault();
     e.stopPropagation();
     soundManager.unlock();
@@ -2249,22 +2207,24 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
     slot.cx = rect.left + rect.width / 2;
     slot.cy = rect.top + rect.height / 2;
     slot.pointerId = e.pointerId;
+    slot.touchId = null;
     triggerHaptic(12);
     updateJoyFromClient(slotIdx, e.clientX, e.clientY);
   };
 
   const handleJoyMove = (slotIdx: number) => (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'touch') return;
     const slot = hunterJoysRef.current[slotIdx];
     if (!slot || slot.pointerId !== e.pointerId) return;
     e.preventDefault();
+    e.stopPropagation();
     updateJoyFromClient(slotIdx, e.clientX, e.clientY);
   };
 
   const handleJoyEnd = (slotIdx: number) => (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'touch') return;
     const slot = hunterJoysRef.current[slotIdx];
     if (!slot || slot.pointerId !== e.pointerId) return;
+    e.preventDefault();
+    e.stopPropagation();
     try {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
@@ -2277,7 +2237,7 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
 
   // Zero-latency multi-touch pointerdown/pointerup helper for active arena & HUD buttons
   const getInstantTouchProps = (btnKey: string, action: () => void) => ({
-    style: { touchAction: 'none' as const },
+    style: { touchAction: 'none' as const, userSelect: 'none' as const },
     onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
       e.preventDefault();
       e.stopPropagation();
@@ -2328,7 +2288,7 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
       : playerHexes[seekerPlayerIdx];
 
   return (
-    <div className="fixed inset-0 w-screen h-[100dvh] flex flex-col select-none overflow-hidden bg-[#FFF9F0] dark:bg-[#0F172A]">
+    <div className="fixed inset-0 w-screen h-[100dvh] flex flex-col select-none overflow-hidden">
       {/* SETUP SCREEN */}
       {phase === 'SETUP' && (
         <div className="flex-1 overflow-y-auto px-4 pt-4 pb-10">
@@ -2683,11 +2643,7 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
           {/* Bottom-Left Fixed Joystick for HIDE_ACTIVE or single-hunter SEEK_ACTIVE */}
           {(phase === 'HIDE_ACTIVE' || activeHunterCount === 1) && (
             <div
-              style={{ touchAction: 'none' }}
-              onTouchStart={handleJoyTouchStart(0)}
-              onTouchMove={handleJoyTouchMove(0)}
-              onTouchEnd={handleJoyTouchEnd(0)}
-              onTouchCancel={handleJoyTouchEnd(0)}
+              style={{ touchAction: 'none', userSelect: 'none' }}
               onPointerDown={handleJoyDown(0)}
               onPointerMove={handleJoyMove(0)}
               onPointerUp={handleJoyEnd(0)}
@@ -2775,11 +2731,7 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
               return (
                 <React.Fragment key={`hunter-slot-${slotIdx}`}>
                   <div
-                    style={{ touchAction: 'none' }}
-                    onTouchStart={handleJoyTouchStart(slotIdx)}
-                    onTouchMove={handleJoyTouchMove(slotIdx)}
-                    onTouchEnd={handleJoyTouchEnd(slotIdx)}
-                    onTouchCancel={handleJoyTouchEnd(slotIdx)}
+                    style={{ touchAction: 'none', userSelect: 'none' }}
                     onPointerDown={handleJoyDown(slotIdx)}
                     onPointerMove={handleJoyMove(slotIdx)}
                     onPointerUp={handleJoyEnd(slotIdx)}

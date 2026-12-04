@@ -1,7 +1,32 @@
+export type GeneralPartyCategory =
+  | 'الكل'
+  | 'أفلام ومسلسلات'
+  | 'أكلات ومشروبات'
+  | 'دول وأماكن'
+  | 'حيوانات'
+  | 'مهن ومواقف'
+  | 'معلومات عامة';
+
+export const GENERAL_PARTY_CATEGORIES: GeneralPartyCategory[] = [
+  'الكل',
+  'أفلام ومسلسلات',
+  'أكلات ومشروبات',
+  'دول وأماكن',
+  'حيوانات',
+  'مهن ومواقف',
+  'معلومات عامة',
+];
+
 export interface GeneralCharadesCard {
   word: string;
   kind: string;
   forbidden: string[];
+  category?: Exclude<GeneralPartyCategory, 'الكل'>;
+}
+
+export interface GeneralThreeItem {
+  text: string;
+  category: Exclude<GeneralPartyCategory, 'الكل'>;
 }
 
 export const GENERAL_THREE_PROMPTS: string[] = [
@@ -140,6 +165,22 @@ export const GENERAL_THREE_PROMPTS: string[] = [
   'قول اسم 3 أمثال شعبية مصرية معروفة',
 ];
 
+export const GENERAL_THREE_ITEMS: GeneralThreeItem[] = GENERAL_THREE_PROMPTS.map((text, idx) => {
+  const category: Exclude<GeneralPartyCategory, 'الكل'> =
+    idx < 20
+      ? 'أفلام ومسلسلات'
+      : idx < 40
+        ? 'أكلات ومشروبات'
+        : idx < 60
+          ? 'دول وأماكن'
+          : idx < 75
+            ? 'حيوانات'
+            : idx < 105
+              ? 'مهن ومواقف'
+              : 'معلومات عامة';
+  return { text, category };
+});
+
 export const GENERAL_CHARADES_CARDS: GeneralCharadesCard[] = [
   // أفلام ومسلسلات وشخصيات (25)
   { word: 'الناظر', kind: 'فيلم مصري 🎬', forbidden: ['علاء ولي الدين', 'صلاح الدين', 'مدرسة', 'عاشور'] },
@@ -272,4 +313,39 @@ export const GENERAL_CHARADES_CARDS: GeneralCharadesCard[] = [
   { word: 'طابور العيش', kind: 'موقف مصري 🥖', forbidden: ['فرن', 'بطاقة', 'زحمة', 'صبح'] },
   { word: 'صلاة العيد', kind: 'مناسبة 🕌', forbidden: ['تكبيرات', 'بالونات', 'لبس جديد', 'ساحة'] },
   { word: 'غسيل المواعين', kind: 'موقف منزلي 🍽️', forbidden: ['أطباق', 'صابون', 'حوض', 'إسفنجة'] },
-];
+  { word: 'علاء الدين', kind: 'كرتون ديزني 🪔', forbidden: ['مصباح', 'جني', 'ياسمين', 'بساط'] },
+  { word: 'الأسد الملك', kind: 'فيلم كرتون 🦁', forbidden: ['سيمبا', 'موفاسا', 'سكار', 'هاكونا ماتاتا'] },
+  { word: 'بطاطس محمرة', kind: 'أكلة سريعة 🍟', forbidden: ['زيت', 'كاتشب', 'ملح', 'صوابع'] },
+  { word: 'شاي بالنعناع', kind: 'مشروب مصري 🍵', forbidden: ['كوباية', 'سكر', 'قهوة بلدي', 'أخضر'] },
+  { word: 'الزمالك', kind: 'حي بالقاهرة 🏙️', forbidden: ['النيل', 'برج القاهرة', 'الساقية', 'جزيرة'] },
+  { word: 'برج خليفة', kind: 'معلم عالمي 🏙️', forbidden: ['دبي', 'الإمارات', 'أطول', 'ناطحات'] },
+  { word: 'الكوالا', kind: 'حيوان 🐨', forbidden: ['أستراليا', 'شجر', 'نوم', 'كسلان'] },
+  { word: 'محامي', kind: 'مهنة ⚖️', forbidden: ['محكمة', 'قضية', 'روب أسود', 'موكل'] },
+  { word: 'كارت الفكة', kind: 'موقف مصري 📱', forbidden: ['رصيد', 'دقايق', 'شحن', 'فودافون'] },
+  { word: 'القمر الصناعي', kind: 'معلومات عامة 🛰️', forbidden: ['فضاء', 'تلفزيون', 'نايل سات', 'مدار'] },
+].map((card, idx) => ({
+  ...card,
+  category: (
+    idx < 25
+      ? 'أفلام ومسلسلات'
+      : idx < 45
+        ? 'أكلات ومشروبات'
+        : idx < 65
+          ? 'دول وأماكن'
+          : idx < 80
+            ? 'حيوانات'
+            : idx < 116
+              ? 'مهن ومواقف'
+              : idx < 122
+                ? 'أفلام ومسلسلات'
+                : idx < 124
+                  ? 'أكلات ومشروبات'
+                  : idx < 126
+                    ? 'دول وأماكن'
+                    : idx === 126
+                      ? 'حيوانات'
+                      : idx < 129
+                        ? 'مهن ومواقف'
+                        : 'معلومات عامة'
+  ) as Exclude<GeneralPartyCategory, 'الكل'>,
+}));

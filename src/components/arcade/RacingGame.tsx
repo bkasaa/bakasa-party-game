@@ -11,6 +11,7 @@ import {
   getCornerPlacements,
 } from '../../types/arcade';
 import { recordArcadeWin } from '../../utils/sessionStats';
+import { GameFX } from '../../utils/gameFX';
 import { soundManager, triggerHaptic } from '../../utils/soundManager';
 import { ConfirmModal } from '../ConfirmModal';
 import { HomeLogoBadge } from '../HomeLogoBadge';
@@ -130,6 +131,23 @@ interface ExhaustParticle {
   y: number;
   color: string;
   life: number;
+}
+
+interface SkidMark {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  life: number;
+}
+
+interface SnowflakeParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  alpha: number;
 }
 
 interface FloatingPopup {
@@ -338,6 +356,68 @@ function drawTopDownCar(
   ctx.restore();
 }
 
+const TrackMiniMapPreview: React.FC<{
+  trackTheme: TrackThemeId;
+  circuitIdx: number;
+}> = ({ trackTheme, circuitIdx }) => {
+  const def = CIRCUIT_DEFS[Math.min(CIRCUIT_DEFS.length - 1, Math.max(0, circuitIdx))];
+  const loop = catmullRomLoop(def.anchors, 220, 120, 8);
+  const pointsAttr = loop.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const curbColor =
+    trackTheme === 'desert' ? '#d97706' : trackTheme === 'ice' ? '#0284c7' : '#ef4444';
+  const roadColor =
+    trackTheme === 'desert' ? '#7c6a58' : trackTheme === 'ice' ? '#93c5fd' : '#64748b';
+  const bg = TRACK_THEMES[trackTheme].bgHex;
+  const start = loop[0] ?? { x: 110, y: 25 };
+
+  return (
+    <div
+      style={{ backgroundColor: bg }}
+      className="mt-2.5 rounded-2xl border-2 border-[#E7DEC8] dark:border-[#334155] p-2 overflow-hidden flex items-center justify-between gap-3"
+    >
+      <div className="text-right pr-1 flex-1 min-w-0">
+        <div className="text-[11px] font-black text-slate-900">
+          {TRACK_THEMES[trackTheme].emoji} معاينة المضمار
+        </div>
+        <div className="text-xs font-black text-slate-900 truncate">{def.name}</div>
+        <div className="text-[10px] font-bold text-slate-800/85 leading-snug">
+          {TRACK_THEMES[trackTheme].desc}
+        </div>
+      </div>
+      <svg
+        viewBox="0 0 220 120"
+        className="w-[136px] h-[74px] shrink-0 rounded-xl bg-black/10"
+        aria-hidden="true"
+      >
+        <polygon
+          points={pointsAttr}
+          fill="none"
+          stroke={curbColor}
+          strokeWidth="15"
+          strokeLinejoin="round"
+        />
+        <polygon
+          points={pointsAttr}
+          fill="none"
+          stroke={roadColor}
+          strokeWidth="10"
+          strokeLinejoin="round"
+        />
+        <polygon
+          points={pointsAttr}
+          fill="none"
+          stroke="#ffffff"
+          strokeOpacity="0.45"
+          strokeWidth="1.5"
+          strokeDasharray="4 4"
+          strokeLinejoin="round"
+        />
+        <circle cx={start.x} cy={start.y} r="5" fill="#ffffff" stroke="#0f172a" strokeWidth="2" />
+      </svg>
+    </div>
+  );
+};
+
 export const RacingGame: React.FC<RacingGameProps> = ({
   players,
   onApplyDeltas,
@@ -379,6 +459,8 @@ export const RacingGame: React.FC<RacingGameProps> = ({
   const lastLeaderIdxRef = useRef<number>(-1);
   const pickupsRef = useRef<TrackPickup[]>([]);
   const exhaustRef = useRef<ExhaustParticle[]>([]);
+  const skidMarksRef = useRef<SkidMark[]>([]);
+  const snowflakesRef = useRef<SnowflakeParticle[]>([]);
   const popupsRef = useRef<FloatingPopup[]>([]);
   const joyInputsRef = useRef<JoyInput[]>(players.map(() => ({ dx: 0, dy: 0, mag: 0 })));
   const wheelPointersRef = useRef<Map<number, { playerIdx: number; cx: number; cy: number }>>(
@@ -656,6 +738,18 @@ export const RacingGame: React.FC<RacingGameProps> = ({
     lastLeaderIdxRef.current = -1;
 
     exhaustRef.current = [];
+    skidMarksRef.current = [];
+    snowflakesRef.current =
+      selectedTrack === 'ice'
+        ? Array.from({ length: 28 }, () => ({
+            x: Math.random() * w,
+            y: Math.random() * h,
+            vx: -12 + Math.random() * 24,
+            vy: 28 + Math.random() * 34,
+            r: 1.8 + Math.random() * 2.4,
+            alpha: 0.45 + Math.random() * 0.45,
+          }))
+        : [];
     popupsRef.current = [];
     joyInputsRef.current = players.map(() => ({ dx: 0, dy: 0, mag: 0 }));
     wheelPointersRef.current.clear();
@@ -772,6 +866,19 @@ export const RacingGame: React.FC<RacingGameProps> = ({
       ctx.stroke();
     }
 
+    // Tire skid marks on turns
+    for (const sk of skidMarksRef.current) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, sk.life * 0.36);
+      ctx.strokeStyle = selectedTrack === 'ice' ? '#e0f2fe' : '#0f172a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(sk.x1, sk.y1);
+      ctx.lineTo(sk.x2, sk.y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Exhaust flames / speed particles
     for (const ex of exhaustRef.current) {
       ctx.save();
@@ -818,9 +925,42 @@ export const RacingGame: React.FC<RacingGameProps> = ({
       ctx.restore();
     }
 
-    // Cars
-    for (const car of carsRef.current) {
+    // Rank order calculation for live 1st/2nd badges
+    const rankedIndices = carsRef.current
+      .map((c, idx) => ({
+        idx,
+        score: c.lap * 1000 + c.checkpointIdx * 40 + c.bonusPoints * 0.05,
+      }))
+      .sort((a, b) => b.score - a.score);
+    const rankByIdx = new Map<number, number>();
+    rankedIndices.forEach((entry, rank) => rankByIdx.set(entry.idx, rank + 1));
+
+    // Cars + live position badges
+    for (let i = 0; i < carsRef.current.length; i++) {
+      const car = carsRef.current[i];
       drawTopDownCar(ctx, car, now);
+      const rank = rankByIdx.get(i) ?? 1;
+      const rankLabel = rank === 1 ? '1st' : rank === 2 ? '2nd' : rank === 3 ? '3rd' : `${rank}th`;
+      ctx.save();
+      ctx.font = '900 10px Cairo, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = rank === 1 ? '#FACC15' : 'rgba(15, 23, 42, 0.85)';
+      ctx.beginPath();
+      ctx.roundRect(car.x - 13, car.y - 29, 26, 14, 5);
+      ctx.fill();
+      ctx.fillStyle = rank === 1 ? '#111827' : '#FFFFFF';
+      ctx.fillText(rankLabel, car.x, car.y - 19);
+      ctx.restore();
+    }
+
+    // Snowflakes overlay on ice track
+    if (selectedTrack === 'ice') {
+      for (const fl of snowflakesRef.current) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${fl.alpha})`;
+        ctx.beginPath();
+        ctx.arc(fl.x, fl.y, fl.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // Popups
@@ -838,7 +978,7 @@ export const RacingGame: React.FC<RacingGameProps> = ({
     }
 
     ctx.restore();
-  }, []);
+  }, [selectedTrack]);
 
   useEffect(() => {
     if (!isRoundActive) {
@@ -878,18 +1018,18 @@ export const RacingGame: React.FC<RacingGameProps> = ({
     setCountdownNum(3);
     setSecondsLeft(ROUND_SAFETY_SECONDS);
     lastTickSecRef.current = ROUND_SAFETY_SECONDS;
-    soundManager.play('tick');
+    GameFX.play('countdownTick');
 
     const t1 = window.setTimeout(() => {
       setCountdownNum(2);
-      soundManager.play('tick');
+      GameFX.play('countdownTick');
     }, 600);
     const t2 = window.setTimeout(() => {
       setCountdownNum(1);
-      soundManager.play('tick');
+      GameFX.play('countdownTick');
     }, 1200);
     const t3 = window.setTimeout(() => {
-      soundManager.play('next');
+      GameFX.play('successChime');
       const now = performance.now();
       roundStartRef.current = now;
       lastFrameRef.current = now;
@@ -977,13 +1117,14 @@ export const RacingGame: React.FC<RacingGameProps> = ({
         const onOffRoad = trackInfo.dist > roadW * 0.58;
         const isTurbo = car.turboUntil > now;
         const offRoadMult =
-          selectedTrack === 'desert' ? 0.54 : selectedTrack === 'ice' ? 0.86 : 0.72;
+          selectedTrack === 'desert' ? 0.65 : selectedTrack === 'ice' ? 0.86 : 0.72;
         const turnRate = selectedTrack === 'ice' ? 10 : 26;
         const accelRate = selectedTrack === 'ice' ? 5.2 : 20;
         const brakeRate = selectedTrack === 'ice' ? 3.2 : 18;
         const maxSpeed =
           BASE_CAR_SPEED * (isTurbo ? 1.58 : 1) * (onOffRoad && !isTurbo ? offRoadMult : 1);
 
+        let turnDeltaAbs = 0;
         if (joy.mag > 0.01) {
           // 360-degree arcade steering (snappy on Classic/Desert, smooth drift on Ice)
           const targetAngle = Math.atan2(joy.dy, joy.dx);
@@ -991,6 +1132,7 @@ export const RacingGame: React.FC<RacingGameProps> = ({
             Math.sin(targetAngle - car.angle),
             Math.cos(targetAngle - car.angle)
           );
+          turnDeltaAbs = Math.abs(angleDiff);
           car.angle += angleDiff * (1 - Math.exp(-turnRate * dt));
 
           const throttle = Math.min(1, 0.32 + joy.mag * 0.68);
@@ -1010,8 +1152,23 @@ export const RacingGame: React.FC<RacingGameProps> = ({
           }
         }
 
+        const prevX = car.x;
+        const prevY = car.y;
         car.x += car.vx * dt;
         car.y += car.vy * dt;
+
+        if (turnDeltaAbs > 0.32 && Math.hypot(car.vx, car.vy) > 65) {
+          if (skidMarksRef.current.length >= 70) skidMarksRef.current.shift();
+          const backX = Math.cos(car.angle) * 10;
+          const backY = Math.sin(car.angle) * 10;
+          skidMarksRef.current.push({
+            x1: prevX - backX,
+            y1: prevY - backY,
+            x2: car.x - backX,
+            y2: car.y - backY,
+            life: 1,
+          });
+        }
 
         // Forgiving wall boundaries: slide smoothly along screen edges without sticking
         const margin = 20;
@@ -1194,6 +1351,23 @@ export const RacingGame: React.FC<RacingGameProps> = ({
         .map((e) => ({ ...e, life: e.life - 3.6 * dt }))
         .filter((e) => e.life > 0);
 
+      skidMarksRef.current = skidMarksRef.current
+        .map((s) => ({ ...s, life: s.life - 0.65 * dt }))
+        .filter((s) => s.life > 0);
+
+      if (selectedTrack === 'ice') {
+        for (const fl of snowflakesRef.current) {
+          fl.x += fl.vx * dt;
+          fl.y += fl.vy * dt;
+          if (fl.y > h + 6) {
+            fl.y = -6;
+            fl.x = Math.random() * w;
+          }
+          if (fl.x < -6) fl.x = w + 6;
+          if (fl.x > w + 6) fl.x = -6;
+        }
+      }
+
       popupsRef.current = popupsRef.current
         .map((p) => ({ ...p, y: p.y - 32 * dt, life: p.life - 1.4 * dt }))
         .filter((p) => p.life > 0);
@@ -1344,6 +1518,7 @@ export const RacingGame: React.FC<RacingGameProps> = ({
                     );
                   })}
                 </div>
+                <TrackMiniMapPreview trackTheme={selectedTrack} circuitIdx={circuitIdx} />
               </div>
             }
             onStartSeries={(rounds, laps) => {

@@ -11,6 +11,7 @@ import {
   getCornerPlacements,
 } from '../../types/arcade';
 import { recordArcadeWin } from '../../utils/sessionStats';
+import { GameFX } from '../../utils/gameFX';
 import { soundManager, triggerHaptic } from '../../utils/soundManager';
 import { ConfirmModal } from '../ConfirmModal';
 import { HomeLogoBadge } from '../HomeLogoBadge';
@@ -243,9 +244,24 @@ function drawPlayerCharacter(
     drawChickenSprite(ctx, offsetX, bobY, -Math.PI / 2, 0.85, true, now, cid);
   });
 
-  // Render 2-second stun spinning stars above player's head
+  // Render 2-second stun radial cooldown ring + spinning stars above player's head
   if (player.stunnedUntil > now) {
+    const stunRatio = Math.max(0, Math.min(1, (player.stunnedUntil - now) / 2000));
     ctx.save();
+
+    // Circular stun cooldown ring around player
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 23, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#FB923C';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 23, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * stunRatio);
+    ctx.stroke();
+
     ctx.strokeStyle = 'rgba(250, 204, 21, 0.75)';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -325,6 +341,7 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
   const roundStartRef = useRef<number>(0);
   const lastFrameRef = useRef<number>(0);
   const lastTickSecRef = useRef<number>(DEFAULT_MATCH_SECONDS);
+  const hitFlashUntilRef = useRef<number>(0);
   const finishedRef = useRef<boolean>(false);
 
   const placements = getCornerPlacements(players.length);
@@ -650,6 +667,12 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
       ctx.restore();
     }
 
+    if (now < hitFlashUntilRef.current) {
+      const flashAlpha = Math.max(0, (hitFlashUntilRef.current - now) / 95) * 0.22;
+      ctx.fillStyle = `rgba(255, 255, 255, ${flashAlpha})`;
+      ctx.fillRect(0, 0, w, h);
+    }
+
     ctx.restore();
   }, []);
 
@@ -923,15 +946,16 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
                 victim.vy = 0;
                 a.bumpCooldownUntil = now + 700;
                 b.bumpCooldownUntil = now + 700;
+                hitFlashUntilRef.current = now + 95;
                 uiDirty = true;
-                soundManager.play('sting');
-                triggerHaptic([35, 30]);
+                GameFX.play('successChime');
+                GameFX.shake(arenaRef.current, 240);
                 popupsRef.current.push({
                   x: attacker.x,
                   y: attacker.y - 26,
-                  text: `+${stolenCount} سرقة! 😈`,
+                  text: `+${stolenCount} 🐔`,
                   color: '#fde047',
-                  life: 1.15,
+                  life: 1.25,
                 });
                 popupsRef.current.push({
                   x: victim.x,

@@ -1,0 +1,882 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, EyeOff, Swords, Users } from 'lucide-react';
+import { useGoHome } from '../../contexts/NavigationContext';
+import { useArcadeTouchLock } from '../../hooks/useArcadeTouchLock';
+import { useNavigationGuard } from '../../hooks/useNavigationGuard';
+import {
+  ARCADE_COLORS,
+  ArcadeColorId,
+  ArcadeDelta,
+  ArcadePlayer,
+  TURN_ARCADE_COLOR_ORDER,
+} from '../../types/arcade';
+import { Player, RoundDelta } from '../../types/game';
+import { formatNumber } from '../../utils/formatNumber';
+import { GameFX } from '../../utils/gameFX';
+import { recordArcadeWin } from '../../utils/sessionStats';
+import { soundManager, triggerHaptic } from '../../utils/soundManager';
+import { ConfirmModal } from '../ConfirmModal';
+import { HomeLogoBadge } from '../HomeLogoBadge';
+import { LeaderboardScreen } from '../LeaderboardScreen';
+import { ArcadeFloatingHud } from './ArcadeFloatingHud';
+import { ArcadePreGameSetup } from './ArcadePreGameSetup';
+import { ArcadeSeriesOverlay } from './ArcadeSeriesOverlay';
+import { ArcadeWinnerSpotlight } from './ArcadeWinnerSpotlight';
+
+interface BlindHitGameProps {
+  players: Array<Player | ArcadePlayer>;
+  onApplyDeltas: (deltas: RoundDelta[]) => void;
+  onExitToArcadeHub: () => void;
+  onTournamentFinish?: (deltas: RoundDelta[]) => void;
+  onEditPlayers?: () => void;
+}
+
+type MatchPhase =
+  | 'SETUP'
+  | 'PLAYING'
+  | 'INTER_ROUND'
+  | 'WINNER_SPOTLIGHT'
+  | 'LEADERBOARD';
+
+const ARENA_W = 720;
+const ARENA_H = 540;
+const PLAYER_RADIUS = 17;
+const LIGHTS_ON_MS = 2000;
+const PITCH_DARK_MS = 5000;
+const CYCLE_MS = LIGHTS_ON_MS + PITCH_DARK_MS;
+
+interface StealthFighter {
+  playerId: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  angle: number;
+  alive: boolean;
+  dashUntil: number;
+  dashCooldownUntil: number;
+  spotlightUntil: number;
+  lastRippleAt: number;
+}
+
+interface FootstepRipple {
+  x: number;
+  y: number;
+  radius: number;
+  maxRadius: number;
+  alpha: number;
+  color: string;
+}
+
+interface BurstParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  color: string;
+  life: number;
+}
+
+function normalizeToArcade(players: Array<Player | ArcadePlayer>): ArcadePlayer[] {
+  return players.map((p, idx) => {
+    const colorId: ArcadeColorId =
+      'colorId' in p && p.colorId
+        ? p.colorId
+        : TURN_ARCADE_COLOR_ORDER[idx % TURN_ARCADE_COLOR_ORDER.length];
+    return { id: p.id, name: p.name, colorId, score: p.score };
+  });
+}
+
+function normalizeToParty(players: Array<Player | ArcadePlayer>): Player[] {
+  const map: Record<ArcadeColorId, Player['color']> = {
+    red: 'coral',
+    blue: 'blue',
+    green: 'green',
+    yellow: 'orange',
+    purple: 'plum',
+    orange: 'orange',
+  };
+  return players.map((p, idx) =>
+    'avatarId' in p && 'color' in p
+      ? p
+      : {
+          id: p.id,
+          name: p.name,
+          score: p.score,
+          avatarId: idx % 8,
+          color: map[p.colorId] ?? 'blue',
+        }
+  );
+}
+
+export const BlindHitGame: React.FC<BlindHitGameProps> = ({
+  players,
+  onApplyDeltas,
+  onExitToArcadeHub,
+  onTournamentFinish,
+  onEditPlayers,
+}) => {
+  const goHome = useGoHome();
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
+    players.slice(0, 6).map((p) => p.id)
+  );
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      const valid = prev.filter((id) => players.some((p) => p.id === id));
+      return valid.length >= 2 ? valid.slice(0, 6) : players.slice(0, 6).map((p) => p.id);
+    });
+  }, [players]);
+
+  const activeRaw = useMemo(() => {
+    const picked = players.filter((p) => selectedIds.includes(p.id));
+    return picked.length >= 2 ? picked.slice(0, 6) : players.slice(0, 6);
+  }, [players, selectedIds]);
+
+  const arcadePlayers = useMemo(() => normalizeToArcade(activeRaw), [activeRaw]);
+  const partyPlayers = useMemo(() => normalizeToParty(players), [players]);
+
+  const [phase, setPhase] = useState<MatchPhase>('SETUP');
+  const [totalRounds, setTotalRounds] = useState<number>(3);
+  const [currentRound, setCurrentRound] = useState<number>(1);
+  const [lightStatusLabel, setLightStatusLabel] = useState<string>('💡 إضاءة كاشفة!');
+  const [aliveCountUi, setAliveCountUi] = useState<number>(arcadePlayers.length);
+  const [seriesScores, setSeriesScores] = useState<Record<string, number>>({});
+  const [lastRoundDeltas, setLastRoundDeltas] = useState<ArcadeDelta[]>([]);
+  const [lastRoundHeadline, setLastRoundHeadline] = useState<string>('');
+  const [finalDeltas, setFinalDeltas] = useState<RoundDelta[]>([]);
+  const [finalHeadline, setFinalHeadline] = useState<string>('');
+  const [showExitConfirm, setShowExitConfirm] = useState<boolean>(false);
+  const [muted, setMuted] = useState<boolean>(() => GameFX.isMuted());
+
+  useEffect(() => GameFX.subscribe(setMuted), []);
+
+  const isPlaying = phase === 'PLAYING' || phase === 'INTER_ROUND';
+  useArcadeTouchLock(phase === 'PLAYING', wrapperRef);
+  useNavigationGuard(isPlaying, () => setShowExitConfirm(true));
+
+  const joyVecRef = useRef<Record<string, { dx: number; dy: number }>>({});
+  const strikeQueueRef = useRef<Record<string, boolean>>({});
+  const fightersRef = useRef<StealthFighter[]>([]);
+  const ripplesRef = useRef<FootstepRipple[]>([]);
+  const particlesRef = useRef<BurstParticle[]>([]);
+  const roundStartRef = useRef<number>(0);
+  const roundEndedRef = useRef<boolean>(false);
+  const globalFlashUntilRef = useRef<number>(0);
+  const seriesScoresRef = useRef<Record<string, number>>({});
+  seriesScoresRef.current = seriesScores;
+  const timerRef = useRef<number | null>(null);
+
+  const clearTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearTimer(), [clearTimer]);
+
+  const finishRound = useCallback(
+    (winnerId: string | null) => {
+      if (roundEndedRef.current) return;
+      roundEndedRef.current = true;
+
+      const rDeltas: ArcadeDelta[] = arcadePlayers.map((p) => ({
+        playerId: p.id,
+        delta: winnerId && p.id === winnerId ? 3 : 0,
+      }));
+      const nextSeries = { ...seriesScoresRef.current };
+      rDeltas.forEach((d) => {
+        nextSeries[d.playerId] = (nextSeries[d.playerId] ?? 0) + d.delta;
+      });
+      seriesScoresRef.current = nextSeries;
+      setSeriesScores(nextSeries);
+      setLastRoundDeltas(rDeltas);
+
+      const winner = arcadePlayers.find((p) => p.id === winnerId);
+      setLastRoundHeadline(
+        winner ? `🌑 ${winner.name} صمد في الضلمة وكسب الجولة!` : '💥 الكل طار في الضلمة!'
+      );
+
+      if (currentRound >= totalRounds) {
+        const sorted = [...arcadePlayers].sort(
+          (a, b) => (nextSeries[b.id] ?? 0) - (nextSeries[a.id] ?? 0)
+        );
+        const top = sorted[0] ? nextSeries[sorted[0].id] ?? 0 : 0;
+        const champs = sorted.filter((p) => (nextSeries[p.id] ?? 0) === top && top > 0);
+        champs.forEach((c) => recordArcadeWin(c.id));
+
+        const fullDeltas: RoundDelta[] = players.map((p) => ({
+          playerId: p.id,
+          delta: nextSeries[p.id] ?? 0,
+        }));
+        onApplyDeltas(fullDeltas);
+        setFinalDeltas(fullDeltas);
+        setFinalHeadline(
+          champs.length === 1
+            ? `🏆 ${champs[0].name} ملك الضرب العمياني!`
+            : '🤝 تعادل شرس في الظلام!'
+        );
+        GameFX.play('victoryFanfare');
+        setPhase('WINNER_SPOTLIGHT');
+      } else {
+        GameFX.play('victoryFanfare');
+        setPhase('INTER_ROUND');
+        clearTimer();
+        timerRef.current = window.setTimeout(() => {
+          setCurrentRound((r) => r + 1);
+          setPhase('PLAYING');
+        }, 2900);
+      }
+    },
+    [arcadePlayers, clearTimer, currentRound, onApplyDeltas, players, totalRounds]
+  );
+
+  // Initialize each round
+  useEffect(() => {
+    if (phase !== 'PLAYING') return;
+    roundEndedRef.current = false;
+    roundStartRef.current = performance.now();
+    globalFlashUntilRef.current = 0;
+    joyVecRef.current = {};
+    strikeQueueRef.current = {};
+    ripplesRef.current = [];
+    particlesRef.current = [];
+
+    const cx = ARENA_W / 2;
+    const cy = ARENA_H / 2;
+    const spawnR = 175;
+    fightersRef.current = arcadePlayers.map((p, idx) => {
+      const ang = (idx / arcadePlayers.length) * Math.PI * 2 - Math.PI / 2;
+      return {
+        playerId: p.id,
+        x: cx + Math.cos(ang) * spawnR,
+        y: cy + Math.sin(ang) * spawnR,
+        vx: 0,
+        vy: 0,
+        angle: ang + Math.PI,
+        alive: true,
+        dashUntil: 0,
+        dashCooldownUntil: 0,
+        spotlightUntil: 0,
+        lastRippleAt: 0,
+      };
+    });
+    setAliveCountUi(arcadePlayers.length);
+  }, [arcadePlayers, currentRound, phase]);
+
+  // Main Stealth Combat Loop
+  useEffect(() => {
+    if (phase !== 'PLAYING') return;
+    let rafId = 0;
+    let last = performance.now();
+    let prevIsLightOn = true;
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.035, (now - last) / 1000);
+      last = now;
+      const elapsed = now - roundStartRef.current;
+
+      // Light / Dark cycle (2s ON / 5s DARK)
+      const cyclePos = elapsed % CYCLE_MS;
+      const isLightsOn = cyclePos < LIGHTS_ON_MS;
+      const isMidFlicker =
+        !isLightsOn && cyclePos > LIGHTS_ON_MS + 2400 && cyclePos < LIGHTS_ON_MS + 2510;
+      const globalFlash = now < globalFlashUntilRef.current;
+
+      if (isLightsOn !== prevIsLightOn) {
+        prevIsLightOn = isLightsOn;
+        if (isLightsOn) {
+          GameFX.play('successChime');
+          setLightStatusLabel('💡 نور كاشف (2ث)!');
+        } else {
+          GameFX.play('countdownUrgent');
+          setLightStatusLabel('🌑 ضلمة تامة — اتسحب واضرب!');
+        }
+      }
+
+      // Shrinking boundary every 8s
+      const shrinkSteps = Math.floor(elapsed / 8000);
+      const maxMarginX = Math.min(180, shrinkSteps * 26);
+      const maxMarginY = Math.min(130, shrinkSteps * 19);
+      const safeLeft = 18 + maxMarginX;
+      const safeRight = ARENA_W - 18 - maxMarginX;
+      const safeTop = 18 + maxMarginY;
+      const safeBottom = ARENA_H - 18 - maxMarginY;
+
+      if (!roundEndedRef.current) {
+        // Update fighters
+        for (const f of fightersRef.current) {
+          if (!f.alive) continue;
+          const vec = joyVecRef.current[f.playerId] ?? { dx: 0, dy: 0 };
+          const mag = Math.min(1, Math.hypot(vec.dx, vec.dy));
+          const isDashing = now < f.dashUntil;
+
+          if (strikeQueueRef.current[f.playerId] && now >= f.dashCooldownUntil) {
+            strikeQueueRef.current[f.playerId] = false;
+            f.dashUntil = now + 220;
+            f.dashCooldownUntil = now + 950;
+            f.spotlightUntil = now + 450;
+            soundManager.play('whoosh');
+            triggerHaptic(22);
+          } else {
+            strikeQueueRef.current[f.playerId] = false;
+          }
+
+          if (isDashing) {
+            f.vx = Math.cos(f.angle) * 440;
+            f.vy = Math.sin(f.angle) * 440;
+          } else if (mag > 0.1) {
+            const nx = vec.dx / Math.hypot(vec.dx, vec.dy);
+            const ny = vec.dy / Math.hypot(vec.dx, vec.dy);
+            f.angle = Math.atan2(ny, nx);
+            f.vx = nx * 175 * mag;
+            f.vy = ny * 175 * mag;
+
+            // Emit faint footstep ripples only when moving fast in the dark
+            if (!isLightsOn && mag > 0.58 && now - f.lastRippleAt > 260) {
+              f.lastRippleAt = now;
+              ripplesRef.current.push({
+                x: f.x,
+                y: f.y,
+                radius: 8,
+                maxRadius: 46,
+                alpha: 0.45,
+                color: '#94A3B8',
+              });
+            }
+          } else {
+            f.vx *= 0.8;
+            f.vy *= 0.8;
+          }
+
+          f.x += f.vx * dt;
+          f.y += f.vy * dt;
+
+          // Laser fence bounce/clamp + hazard knock
+          if (f.x - PLAYER_RADIUS < safeLeft) f.x = safeLeft + PLAYER_RADIUS;
+          if (f.x + PLAYER_RADIUS > safeRight) f.x = safeRight - PLAYER_RADIUS;
+          if (f.y - PLAYER_RADIUS < safeTop) f.y = safeTop + PLAYER_RADIUS;
+          if (f.y + PLAYER_RADIUS > safeBottom) f.y = safeBottom - PLAYER_RADIUS;
+        }
+
+        // Dash-Strike hit checks
+        for (const attacker of fightersRef.current) {
+          if (!attacker.alive || now >= attacker.dashUntil) continue;
+          const strikeX = attacker.x + Math.cos(attacker.angle) * 18;
+          const strikeY = attacker.y + Math.sin(attacker.angle) * 18;
+
+          for (const target of fightersRef.current) {
+            if (!target.alive || target.playerId === attacker.playerId) continue;
+            if (Math.hypot(target.x - strikeX, target.y - strikeY) < PLAYER_RADIUS * 2 + 10) {
+              target.alive = false;
+              globalFlashUntilRef.current = now + 420;
+              attacker.spotlightUntil = now + 700;
+              GameFX.play('explosion');
+              GameFX.shake(wrapperRef.current, 360);
+              triggerHaptic([45, 35, 70]);
+
+              const ap = arcadePlayers.find((p) => p.id === target.playerId);
+              const col = ap ? ARCADE_COLORS[ap.colorId].hex : '#EF4444';
+              for (let k = 0; k < 24; k++) {
+                const a = Math.random() * Math.PI * 2;
+                const s = 70 + Math.random() * 190;
+                particlesRef.current.push({
+                  x: target.x,
+                  y: target.y,
+                  vx: Math.cos(a) * s,
+                  vy: Math.sin(a) * s,
+                  size: 3 + Math.random() * 5,
+                  color: k % 2 === 0 ? '#FEF08A' : col,
+                  life: 0.75,
+                });
+              }
+            }
+          }
+        }
+
+        const alive = fightersRef.current.filter((f) => f.alive);
+        setAliveCountUi(alive.length);
+        if (alive.length <= 1) {
+          const winnerId = alive[0]?.playerId ?? null;
+          window.setTimeout(() => finishRound(winnerId), 700);
+        }
+      }
+
+      // Update ripples & particles
+      ripplesRef.current = ripplesRef.current.filter((rp) => {
+        rp.radius += 68 * dt;
+        rp.alpha -= dt * 0.72;
+        return rp.alpha > 0.02 && rp.radius < rp.maxRadius;
+      });
+      particlesRef.current = particlesRef.current.filter((pt) => {
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        return pt.life > 0;
+      });
+
+      // ---- Render Canvas ----
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.save();
+          // Floor
+          ctx.fillStyle = '#0F172A';
+          ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+
+          // Shrinking danger zone outside laser boundary
+          ctx.fillStyle = 'rgba(225, 29, 72, 0.22)';
+          ctx.fillRect(0, 0, ARENA_W, safeTop);
+          ctx.fillRect(0, safeBottom, ARENA_W, ARENA_H - safeBottom);
+          ctx.fillRect(0, safeTop, safeLeft, safeBottom - safeTop);
+          ctx.fillRect(safeRight, safeTop, ARENA_W - safeRight, safeBottom - safeTop);
+
+          // Subtle floor grid inside safe area
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+          ctx.lineWidth = 1;
+          for (let x = 40; x < ARENA_W; x += 40) {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, ARENA_H);
+            ctx.stroke();
+          }
+          for (let y = 40; y < ARENA_H; y += 40) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(ARENA_W, y);
+            ctx.stroke();
+          }
+
+          // Safe laser ring border
+          ctx.strokeStyle = '#F43F5E';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(safeLeft, safeTop, safeRight - safeLeft, safeBottom - safeTop);
+
+          // Fighters
+          for (const f of fightersRef.current) {
+            if (!f.alive) continue;
+            const ap = arcadePlayers.find((p) => p.id === f.playerId);
+            if (!ap) continue;
+            const theme = ARCADE_COLORS[ap.colorId];
+
+            ctx.save();
+            ctx.translate(f.x, f.y);
+            ctx.rotate(f.angle);
+
+            // Dash energy cone
+            if (now < f.dashUntil) {
+              ctx.fillStyle = 'rgba(250, 204, 21, 0.45)';
+              ctx.beginPath();
+              ctx.moveTo(10, 0);
+              ctx.lineTo(42, -18);
+              ctx.lineTo(42, 18);
+              ctx.closePath();
+              ctx.fill();
+            }
+
+            ctx.fillStyle = theme.hex;
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, PLAYER_RADIUS, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Boxing glove / pointer
+            ctx.fillStyle = '#FEF08A';
+            ctx.beginPath();
+            ctx.arc(PLAYER_RADIUS + 4, 0, 6.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            // Name tag
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = 'bold 11px Cairo, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(ap.name.slice(0, 6), f.x, f.y - PLAYER_RADIUS - 7);
+          }
+
+          // KO Particles
+          for (const pt of particlesRef.current) {
+            ctx.fillStyle = pt.color;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Pitch Darkness Shroud unless lights ON or flicker or global KO flash
+          if (!isLightsOn && !isMidFlicker && !globalFlash) {
+            const darkCanvas = document.createElement('canvas');
+            darkCanvas.width = ARENA_W;
+            darkCanvas.height = ARENA_H;
+            const dctx = darkCanvas.getContext('2d');
+            if (dctx) {
+              dctx.fillStyle = '#05070E';
+              dctx.fillRect(0, 0, ARENA_W, ARENA_H);
+              dctx.globalCompositeOperation = 'destination-out';
+
+              // Spotlight punches around dashing attackers
+              for (const f of fightersRef.current) {
+                if (now < f.spotlightUntil) {
+                  const g = dctx.createRadialGradient(f.x, f.y, 12, f.x, f.y, 105);
+                  g.addColorStop(0, 'rgba(0,0,0,1)');
+                  g.addColorStop(1, 'rgba(0,0,0,0)');
+                  dctx.fillStyle = g;
+                  dctx.beginPath();
+                  dctx.arc(f.x, f.y, 105, 0, Math.PI * 2);
+                  dctx.fill();
+                }
+              }
+              ctx.drawImage(darkCanvas, 0, 0);
+            }
+          }
+
+          // Always render shrinking red laser fence faintly & footstep ripples ON TOP of darkness!
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)';
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(safeLeft, safeTop, safeRight - safeLeft, safeBottom - safeTop);
+
+          for (const rp of ripplesRef.current) {
+            ctx.save();
+            ctx.globalAlpha = rp.alpha;
+            ctx.strokeStyle = rp.color;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(rp.x, rp.y, rp.radius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          ctx.restore();
+        }
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [arcadePlayers, finishRound, phase]);
+
+  if (phase === 'SETUP') {
+    return (
+      <ArcadePreGameSetup
+        title="الضرب العمياني 🌑"
+        subtitle="ثانيتين نور و5 ثواني ضلمة كحل! اسمع خطوات صحابك واضرب ضربة قاضية في الظلام!"
+        players={arcadePlayers}
+        accentBgClass="bg-gradient-to-br from-[#0F172A] via-[#312E81] to-[#BE123C]"
+        icon={<EyeOff className="w-14 h-14 text-amber-300" />}
+        roundOptions={[3, 5, 7]}
+        defaultRounds={3}
+        onEditPlayers={onEditPlayers}
+        customConfigSlot={
+          players.length > 6 ? (
+            <div className="pt-3 border-t border-[#F1E8DA] dark:border-[#334155]">
+              <div className="text-xs font-extrabold text-[#1E293B] dark:text-[#F8FAFC] flex items-center gap-1.5 mb-2">
+                <Users className="w-4 h-4 text-[#8B5CF6]" />
+                <span>اختر من 2 إلى 6 مقاتلين ({formatNumber(selectedIds.length)}/6):</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {players.map((p) => {
+                  const picked = selectedIds.includes(p.id);
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        soundManager.play('click');
+                        setSelectedIds((prev) => {
+                          if (prev.includes(p.id)) {
+                            return prev.length > 2 ? prev.filter((id) => id !== p.id) : prev;
+                          }
+                          if (prev.length >= 6) return prev;
+                          return [...prev, p.id];
+                        });
+                      }}
+                      className={`px-2.5 py-1 rounded-xl text-xs font-black border transition-all ${
+                        picked
+                          ? 'bg-[#6366F1] text-white border-[#A5B4FC]'
+                          : 'bg-white dark:bg-[#0F172A] text-[#64748B] border-[#E7DEC8] dark:border-[#334155]'
+                      }`}
+                    >
+                      {p.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : undefined
+        }
+        onStartSeries={(rounds) => {
+          setTotalRounds(rounds);
+          setCurrentRound(1);
+          const init: Record<string, number> = {};
+          arcadePlayers.forEach((p) => {
+            init[p.id] = 0;
+          });
+          seriesScoresRef.current = init;
+          setSeriesScores(init);
+          setPhase('PLAYING');
+        }}
+        onBack={onExitToArcadeHub}
+      />
+    );
+  }
+
+  if (phase === 'WINNER_SPOTLIGHT') {
+    const sorted = [...arcadePlayers].sort(
+      (a, b) => (seriesScores[b.id] ?? 0) - (seriesScores[a.id] ?? 0)
+    );
+    const top = sorted[0] ? seriesScores[sorted[0].id] ?? 0 : 0;
+    const winners = sorted.filter((p) => (seriesScores[p.id] ?? 0) === top && top > 0);
+    return (
+      <ArcadeWinnerSpotlight
+        winners={winners}
+        seriesScores={seriesScores}
+        headline={finalHeadline}
+        onContinueToLeaderboard={() => setPhase('LEADERBOARD')}
+      />
+    );
+  }
+
+  if (phase === 'LEADERBOARD') {
+    return (
+      <div className="min-h-[100dvh] w-full flex flex-col justify-center">
+        <header className="w-full max-w-xl mx-auto px-4 pt-3 pb-2 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.play('click');
+              onExitToArcadeHub();
+            }}
+            className="min-h-[42px] px-3 rounded-2xl qada-glass-pill flex items-center gap-1.5 text-sm font-black text-[#1E293B] dark:text-[#F8FAFC]"
+          >
+            <ArrowRight className="w-4 h-4" />
+            <span>ألعاب 2D</span>
+          </button>
+          {goHome && <HomeLogoBadge onClick={goHome} />}
+        </header>
+        <main className="flex-1 flex flex-col justify-center">
+          <LeaderboardScreen
+            players={partyPlayers}
+            deltas={finalDeltas}
+            summaryHeadline={finalHeadline}
+            isTournamentMode={Boolean(onTournamentFinish)}
+            onNewRound={() => setPhase('SETUP')}
+            onFinishGame={() =>
+              onTournamentFinish ? onTournamentFinish(finalDeltas) : onExitToArcadeHub()
+            }
+          />
+        </main>
+      </div>
+    );
+  }
+
+  const topGroup = arcadePlayers.filter((_, idx) => idx % 2 === 1);
+  const bottomGroup = arcadePlayers.filter((_, idx) => idx % 2 === 0);
+
+  return (
+    <div
+      ref={wrapperRef}
+      dir="rtl"
+      style={{ touchAction: 'none', userSelect: 'none' }}
+      className="fixed inset-0 z-20 bg-[#05070E] text-white flex flex-col justify-between p-2 overflow-hidden select-none"
+    >
+      <ArcadeFloatingHud
+        stageLabel={`الضرب العمياني · ج ${formatNumber(currentRound)}/${formatNumber(totalRounds)}`}
+        muted={muted}
+        onRequestExit={() => setShowExitConfirm(true)}
+      />
+
+      {/* Top Fighters Row */}
+      <div className="w-full flex items-start justify-around gap-1.5 pt-9 z-10 pointer-events-none">
+        {topGroup.map((p) => (
+          <div key={p.id} className="pointer-events-auto">
+            <StealthController
+              player={p}
+              inverted={arcadePlayers.length === 2}
+              onMove={(dx, dy) => {
+                joyVecRef.current[p.id] = { dx, dy };
+              }}
+              onStrike={() => {
+                strikeQueueRef.current[p.id] = true;
+              }}
+            />
+          </div>
+        ))}
+      </div>
+
+      {/* Status + Arena */}
+      <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-1 my-1">
+        <div className="flex items-center gap-2 text-xs font-black text-amber-300 px-3 py-0.5 rounded-full bg-slate-900/80 border border-white/15">
+          <span>{lightStatusLabel}</span>
+          <span className="text-white/40">·</span>
+          <span className="tabular-nums text-emerald-300">
+            باقي {formatNumber(aliveCountUi)}
+          </span>
+        </div>
+
+        <div className="relative w-full max-w-[700px] aspect-[720/540] max-h-full rounded-2xl overflow-hidden border-2 border-rose-500/40 shadow-2xl">
+          <canvas ref={canvasRef} width={ARENA_W} height={ARENA_H} className="w-full h-full block" />
+        </div>
+      </div>
+
+      {/* Bottom Fighters Row */}
+      <div className="w-full flex items-end justify-around gap-1.5 pb-1 z-10 pointer-events-none">
+        {bottomGroup.map((p) => (
+          <div key={p.id} className="pointer-events-auto">
+            <StealthController
+              player={p}
+              onMove={(dx, dy) => {
+                joyVecRef.current[p.id] = { dx, dy };
+              }}
+              onStrike={() => {
+                strikeQueueRef.current[p.id] = true;
+              }}
+            />
+          </div>
+        ))}
+      </div>
+
+      {phase === 'INTER_ROUND' && (
+        <ArcadeSeriesOverlay
+          players={arcadePlayers}
+          seriesScores={seriesScores}
+          roundDeltas={lastRoundDeltas}
+          roundNum={currentRound}
+          totalRounds={totalRounds}
+          headline={lastRoundHeadline}
+          durationMs={2900}
+        />
+      )}
+
+      <ConfirmModal
+        open={showExitConfirm}
+        title="متأكد إنك عايز تخرج؟"
+        message="القتال في الظلام شغال! لو خرجت هتخسر الجولة الحالية."
+        confirmLabel="نعم، اخرج"
+        cancelLabel="كمّل لعب"
+        onConfirm={() => {
+          clearTimer();
+          setShowExitConfirm(false);
+          onExitToArcadeHub();
+        }}
+        onCancel={() => setShowExitConfirm(false)}
+      />
+    </div>
+  );
+};
+
+interface StealthControllerProps {
+  player: ArcadePlayer;
+  inverted?: boolean;
+  onMove: (dx: number, dy: number) => void;
+  onStrike: () => void;
+}
+
+const StealthController: React.FC<StealthControllerProps> = ({
+  player,
+  inverted = false,
+  onMove,
+  onStrike,
+}) => {
+  const theme = ARCADE_COLORS[player.colorId];
+  const stickRef = useRef<HTMLDivElement>(null);
+  const pointerIdRef = useRef<number | null>(null);
+  const [knob, setKnob] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  const updateStick = (clientX: number, clientY: number) => {
+    const el = stickRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.36;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const d = Math.hypot(dx, dy);
+    if (d > maxR) {
+      dx = (dx / d) * maxR;
+      dy = (dy / d) * maxR;
+    }
+    setKnob({ x: dx, y: dy });
+    onMove(dx / maxR, dy / maxR);
+  };
+
+  const resetStick = () => {
+    pointerIdRef.current = null;
+    setKnob({ x: 0, y: 0 });
+    onMove(0, 0);
+  };
+
+  return (
+    <div
+      style={{
+        transform: inverted ? 'rotate(180deg)' : undefined,
+        touchAction: 'none',
+        userSelect: 'none',
+      }}
+      className="flex items-center gap-1.5 bg-slate-900/90 border border-white/15 rounded-2xl p-1.5 shadow-md"
+    >
+      <div
+        ref={stickRef}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          if (pointerIdRef.current !== null) return;
+          pointerIdRef.current = e.pointerId;
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            // ignore
+          }
+          updateStick(e.clientX, e.clientY);
+        }}
+        onPointerMove={(e) => {
+          if (pointerIdRef.current !== e.pointerId) return;
+          e.preventDefault();
+          updateStick(e.clientX, e.clientY);
+        }}
+        onPointerUp={(e) => {
+          if (pointerIdRef.current !== e.pointerId) return;
+          e.preventDefault();
+          resetStick();
+        }}
+        onPointerCancel={(e) => {
+          if (pointerIdRef.current === e.pointerId) resetStick();
+        }}
+        onLostPointerCapture={() => resetStick()}
+        style={{ borderColor: theme.hex, touchAction: 'none' }}
+        className="relative w-14 h-14 rounded-full bg-slate-950 border-2 flex items-center justify-center shrink-0"
+      >
+        <div
+          style={{
+            backgroundColor: theme.hex,
+            transform: `translate(${knob.x}px, ${knob.y}px)`,
+          }}
+          className="w-6 h-6 rounded-full border-2 border-white pointer-events-none"
+        />
+      </div>
+
+      <div className="flex flex-col items-center gap-1">
+        <span className="text-[10px] font-black truncate max-w-[54px]">{player.name}</span>
+        <button
+          type="button"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            onStrike();
+          }}
+          style={{ backgroundColor: theme.hex, color: theme.textOnColor, touchAction: 'none' }}
+          className="min-h-[42px] px-2 rounded-xl border border-white/80 text-[11px] font-black flex items-center gap-0.5 active:scale-95 transition-transform"
+        >
+          <Swords className="w-3.5 h-3.5" />
+          <span>ضرب</span>
+        </button>
+      </div>
+    </div>
+  );
+};
