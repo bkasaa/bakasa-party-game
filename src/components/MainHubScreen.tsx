@@ -195,35 +195,18 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
               soundManager.play('click');
               setActiveCategory('board');
             }}
-            className={`min-h-[44px] rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-1.5 flex-wrap ${
+            className={`min-h-[44px] rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-1.5 ${
               activeCategory === 'board'
                 ? 'bg-[#4F46E5] text-white shadow-[0_2px_0_#312E81]'
                 : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#1E293B] dark:hover:text-white'
             }`}
           >
             <span className="leading-snug">ألعاب الورق واللوحة 🃏</span>
-            <span
-              className={`rounded-md px-1.5 py-0.5 text-[10px] font-black leading-none ${
-                activeCategory === 'board'
-                  ? 'bg-amber-300 text-slate-950'
-                  : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
-              }`}
-            >
-              تجريبي / قريباً
+            <span className="text-[11px] opacity-85 tabular-nums">
+              ({formatNumber(boardCardGames.length)})
             </span>
           </button>
         </div>
-
-        {activeCategory === 'board' && (
-          <div className="mb-3.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-3.5 py-2.5 flex items-center justify-between gap-2 text-right">
-            <span className="text-xs font-extrabold text-amber-900 dark:text-amber-200 leading-snug">
-              نسخ أولية لألعاب الكوتشينة واللوحة الكلاسيكية — جربوها وشاركونا رأيكم!
-            </span>
-            <span className="shrink-0 rounded-lg bg-amber-400 text-slate-950 px-2 py-1 text-[10px] font-black">
-              تجريبي / قريباً
-            </span>
-          </div>
-        )}
 
         {/* Liquid Glass Asymmetrical Bento Grid for Selected Category */}
         <div className="grid grid-cols-2 gap-3.5">
@@ -279,11 +262,6 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                             <span className="text-base sm:text-xl font-black text-white leading-snug line-clamp-2">
                               {game.title}
                             </span>
-                            {isBoardSection && (
-                              <span className="inline-flex items-center rounded-lg bg-amber-300 text-slate-950 px-2 py-0.5 text-[10px] font-black shrink-0">
-                                تجريبي / قريباً
-                              </span>
-                            )}
                             {!game.active && (
                               <span className="inline-flex items-center gap-1 rounded-lg bg-black/25 border border-white/25 px-2 py-0.5 text-[11px] font-black text-amber-100 shrink-0">
                                 <Lock className="w-3 h-3" />

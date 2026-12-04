@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Award, Check, Flame, Sparkles, Trophy, Users } from 'lucide-react';
 import { useTapGuard } from '../../hooks/useAntiDoubleTap';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
@@ -238,12 +238,31 @@ export const BasraGameFlow: React.FC<BasraGameFlowProps> = ({
   const [showExitConfirm, setShowExitConfirm] = useState<boolean>(false);
   const [roundDeltas, setRoundDeltas] = useState<RoundDelta[]>([]);
   const [roundHeadline, setRoundHeadline] = useState<string>('');
+  const [flyingCapture, setFlyingCapture] = useState<{
+    cards: Card[];
+    targetName: string;
+    isBasra: boolean;
+  } | null>(null);
+  const flyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (flyTimerRef.current !== null) {
+        window.clearTimeout(flyTimerRef.current);
+      }
+    };
+  }, []);
 
   const isRoundInProgress = phase === 'PASS_TURN' || phase === 'PLAYER_TURN';
   useNavigationGuard(isRoundInProgress, () => setShowExitConfirm(true));
 
   const startBasraMatch = () => {
     soundManager.unlock();
+    if (flyTimerRef.current !== null) {
+      window.clearTimeout(flyTimerRef.current);
+      flyTimerRef.current = null;
+    }
+    setFlyingCapture(null);
     const fresh = createBasraDeck();
     let cursor = 0;
 
@@ -361,7 +380,7 @@ export const BasraGameFlow: React.FC<BasraGameFlowProps> = ({
   }, [selectedHandCard, selectedTableIds, tableCards]);
 
   const handlePlayCard = () => {
-    if (!currentPlayer || !selectedHandCard) return;
+    if (!currentPlayer || !selectedHandCard || flyingCapture) return;
 
     const newHand = currentHand.filter((c) => c.id !== selectedHandCard.id);
     const nextHands = { ...hands, [currentPlayer.id]: newHand };
@@ -369,12 +388,15 @@ export const BasraGameFlow: React.FC<BasraGameFlowProps> = ({
     const nextCap = { ...capturedCounts };
     const nextBasra = { ...basraCounts };
     let nextCapturer = lastCapturerId;
+    let capturedBatch: Card[] | null = null;
+    let scoredBasra = false;
 
     if (canCaptureSelected) {
       const capturedCards = tableCards.filter((c) => selectedTableIds.includes(c.id));
       nextTable = tableCards.filter((c) => !selectedTableIds.includes(c.id));
       nextCap[currentPlayer.id] = (nextCap[currentPlayer.id] ?? 0) + capturedCards.length + 1;
       nextCapturer = currentPlayer.id;
+      capturedBatch = [...capturedCards, selectedHandCard];
 
       // Check Basra condition: table becomes completely empty!
       // Jack never scores Basra; 7♦ scores Basra if it swept a single card (or identical 7)
@@ -383,6 +405,7 @@ export const BasraGameFlow: React.FC<BasraGameFlowProps> = ({
         nextTable.length === 0 &&
         selectedHandCard.rank !== 'J' &&
         (!isKomi || tableCards.length === 1 || tableCards.every((t) => t.rank === '7'));
+      scoredBasra = isBasra;
 
       if (isBasra) {
         nextBasra[currentPlayer.id] = (nextBasra[currentPlayer.id] ?? 0) + 1;
@@ -416,31 +439,49 @@ export const BasraGameFlow: React.FC<BasraGameFlowProps> = ({
     setBasraCounts(nextBasra);
     setLastCapturerId(nextCapturer);
 
-    // Check if everyone's hand is empty -> deal next 4 each or end match
-    const allEmpty = activePlayers.every((p) => (nextHands[p.id]?.length ?? 0) === 0);
-    if (allEmpty) {
-      if (deck.length >= activePlayers.length * 4) {
-        let cursor = 0;
-        const refilled: Record<string, Card[]> = {};
-        activePlayers.forEach((p) => {
-          refilled[p.id] = deck.slice(cursor, cursor + 4);
-          cursor += 4;
-        });
-        setHands(refilled);
-        setDeck(deck.slice(cursor));
-        setTableCards(nextTable);
-        setTurnIdx((idx) => (idx + 1) % activePlayers.length);
-        setPhase('PASS_TURN');
+    const completeTurnTransition = () => {
+      const allEmpty = activePlayers.every((p) => (nextHands[p.id]?.length ?? 0) === 0);
+      if (allEmpty) {
+        if (deck.length >= activePlayers.length * 4) {
+          let cursor = 0;
+          const refilled: Record<string, Card[]> = {};
+          activePlayers.forEach((p) => {
+            refilled[p.id] = deck.slice(cursor, cursor + 4);
+            cursor += 4;
+          });
+          setHands(refilled);
+          setDeck((prev) => prev.slice(cursor));
+          setTableCards(nextTable);
+          setTurnIdx((idx) => (idx + 1) % activePlayers.length);
+          setPhase('PASS_TURN');
+        } else {
+          setHands(nextHands);
+          setTableCards(nextTable);
+          finishMatch(nextCap, nextBasra, nextTable, nextCapturer);
+        }
       } else {
         setHands(nextHands);
         setTableCards(nextTable);
-        finishMatch(nextCap, nextBasra, nextTable, nextCapturer);
+        setTurnIdx((idx) => (idx + 1) % activePlayers.length);
+        setPhase('PASS_TURN');
       }
-    } else {
+    };
+
+    if (capturedBatch) {
       setHands(nextHands);
       setTableCards(nextTable);
-      setTurnIdx((idx) => (idx + 1) % activePlayers.length);
-      setPhase('PASS_TURN');
+      setFlyingCapture({
+        cards: capturedBatch.slice(0, 5),
+        targetName: currentPlayer.name,
+        isBasra: scoredBasra,
+      });
+      flyTimerRef.current = window.setTimeout(() => {
+        flyTimerRef.current = null;
+        setFlyingCapture(null);
+        completeTurnTransition();
+      }, 420);
+    } else {
+      completeTurnTransition();
     }
   };
 
@@ -558,7 +599,33 @@ export const BasraGameFlow: React.FC<BasraGameFlowProps> = ({
             </div>
 
             {/* Table Area */}
-            <div className="w-full rounded-3xl bg-gradient-to-br from-[#065F46] to-[#064E3B] border-4 border-[#047857] p-4 shadow-xl min-h-[150px] flex flex-col items-center justify-center">
+            <div className="relative w-full rounded-3xl bg-gradient-to-br from-[#065F46] to-[#064E3B] border-4 border-[#047857] p-4 shadow-xl min-h-[150px] flex flex-col items-center justify-center overflow-visible">
+              {flyingCapture && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center justify-center animate-basra-fly"
+                >
+                  <div className="flex items-center justify-center -space-x-4 rtl:space-x-reverse">
+                    {flyingCapture.cards.map((fc) => (
+                      <div
+                        key={`fly_${fc.id}`}
+                        className="w-[46px] h-[66px] rounded-lg overflow-hidden shadow-xl ring-2 ring-[#FDE047]"
+                      >
+                        <TraditionalPlayingCardSvg
+                          suit={fc.suit}
+                          rank={fc.rank}
+                          isKomi={isKomiSeven(fc)}
+                          className="w-full h-full block"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-1 px-2.5 py-0.5 rounded-full bg-[#F59E0B] text-[#1E293B] text-[10px] font-black shadow">
+                    {flyingCapture.isBasra ? `بصرة! +10 لـ ${flyingCapture.targetName}` : `لمّها ${flyingCapture.targetName}`}
+                  </div>
+                </div>
+              )}
+
               <div className="text-[11px] font-black text-emerald-200 mb-2 tabular-nums">
                 الأرض ({formatNumber(tableCards.length)} كارت) · باقي في الكوتشينة {formatNumber(deck.length)}
               </div>
@@ -574,7 +641,7 @@ export const BasraGameFlow: React.FC<BasraGameFlowProps> = ({
                       card={c}
                       compact
                       selected={selectedTableIds.includes(c.id)}
-                      onClick={phase === 'PLAYER_TURN' ? () => handleToggleTableCard(c) : undefined}
+                      onClick={phase === 'PLAYER_TURN' && !flyingCapture ? () => handleToggleTableCard(c) : undefined}
                     />
                   ))}
                 </div>

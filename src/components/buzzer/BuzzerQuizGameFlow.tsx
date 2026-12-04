@@ -310,6 +310,7 @@ export const BuzzerQuizGameFlow: React.FC<BuzzerQuizGameFlowProps> = ({
         key={player.id}
         type="button"
         disabled={disabled}
+        onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => handleBuzz(player.id, e)}
         style={{ touchAction: 'none' }}
         className={`relative select-none rounded-2xl ${style.bg} ${style.shadow} border-2 ${style.border} text-white font-black transition-all flex items-center justify-center ${
@@ -357,7 +358,8 @@ export const BuzzerQuizGameFlow: React.FC<BuzzerQuizGameFlowProps> = ({
   if (isRoundInProgress) {
     return (
       <div
-        className="h-screen w-full overflow-hidden flex flex-col justify-between p-2 sm:p-3 gap-2 select-none"
+        onContextMenu={(e) => e.preventDefault()}
+        className="h-[100dvh] w-full overflow-hidden flex flex-col justify-between p-2 sm:p-3 gap-2 select-none"
         style={{ touchAction: 'none' }}
       >
         {/* Minimal Safe Top Strip */}

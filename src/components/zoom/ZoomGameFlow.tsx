@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Clock, Eye, Pause, Sparkles, Trophy, ZoomIn } from 'lucide-react';
+import { Check, Clock, Eye, Lightbulb, Pause, Sparkles, ZoomIn } from 'lucide-react';
 import {
   ZOOM_CATEGORIES,
   ZOOM_ITEMS,
@@ -47,6 +47,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
   const [roundNum, setRoundNum] = useState<number>(1);
   const [currentItem, setCurrentItem] = useState<ZoomItem>(ZOOM_ITEMS[0]);
   const [elapsedSec, setElapsedSec] = useState<number>(0);
+  const [hintRevealed, setHintRevealed] = useState<boolean>(false);
   const [earnedByPlayer, setEarnedByPlayer] = useState<Record<string, number>>({});
   const [roundDeltas, setRoundDeltas] = useState<RoundDelta[]>([]);
   const [showExitConfirm, setShowExitConfirm] = useState<boolean>(false);
@@ -131,6 +132,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
     setRoundDeltas([]);
     setRoundNum(1);
     setElapsedSec(0);
+    setHintRevealed(false);
     setCurrentItem(drawNextItem());
     setPhase('ZOOMING');
   });
@@ -160,6 +162,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
     if (roundNum < totalRounds) {
       setRoundNum((r) => r + 1);
       setElapsedSec(0);
+      setHintRevealed(false);
       setCurrentItem(drawNextItem());
       setPhase('ZOOMING');
       return;
@@ -175,11 +178,11 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
     setPhase('LEADERBOARD');
   };
 
-  // Compute live zoom scale (6.5 -> 1.0) and smooth slight pan toward center
+  // Compute live zoom scale (5.0 -> 1.0) and smooth slight pan toward center
   const progress = Math.max(0, Math.min(1, elapsedSec / ZOOM_DURATION_SEC));
-  // Smooth exponential zoom curve from 6.5x (650%) to 1.0x over 18 seconds
+  // Smooth exponential zoom curve from 5.0x (500%) to 1.0x over 18 seconds
   const zoomScale =
-    phase === 'PICK_WINNER' ? 1 : Number((6.5 * Math.pow(1 / 6.5, progress)).toFixed(3));
+    phase === 'PICK_WINNER' ? 1 : Number((5.0 * Math.pow(1 / 5.0, progress)).toFixed(3));
   const panStrength = phase === 'PICK_WINNER' ? 0 : 1 - progress;
   const driftX = Math.sin(progress * Math.PI * 2.2) * 3.5 * panStrength;
   const driftY = Math.cos(progress * Math.PI * 1.8) * 3.5 * panStrength;
@@ -191,6 +194,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
   const remainingSec = Math.max(0, ZOOM_DURATION_SEC - elapsedSec);
   const potentialPoints = getTierPoints(elapsedSec);
   const isEarlyBonus = potentialPoints === 3;
+  const canUseHint = elapsedSec >= 8;
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -214,11 +218,12 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
               </div>
 
               <h2 className="text-2xl font-black text-[#1E293B] dark:text-white mb-2">
-                تخمين من الزووم 650%!
+                تخمين من الزووم 500%!
               </h2>
               <p className="text-sm font-bold text-[#64748B] dark:text-[#94A3B8] leading-relaxed tabular-nums">
-                {formatNumber(ZOOM_ITEMS.length)} رسمة مخصصة بتبدأ مقربة 650% وبتتفك تدريجياً في{' '}
-                {ZOOM_DURATION_SEC} ثانية: ×3 نقاط (أول 6ث) · ×2 نقاط (6-12ث) · ×1 نقطة (آخر 6ث)!
+                {formatNumber(ZOOM_ITEMS.length)} رسمة مخصصة بتبدأ مقربة 500% على جزء من الصورة وبتتفك
+                تدريجياً في {ZOOM_DURATION_SEC} ثانية: ×3 نقاط (أول 6ث) · ×2 نقاط (6-12ث) · ×1 نقطة
+                (آخر 6ث)!
               </p>
             </div>
 
@@ -341,25 +346,58 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
               </div>
 
               {phase === 'ZOOMING' && (
-                <div className="mt-2.5 flex items-center justify-center gap-2 text-xs font-black">
-                  <span
-                    className={`px-2.5 py-1 rounded-lg tabular-nums ${
-                      potentialPoints === 3
-                        ? 'bg-emerald-500 text-white'
-                        : potentialPoints === 2
-                          ? 'bg-amber-400 text-slate-950'
-                          : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
-                    }`}
-                  >
-                    ×{formatNumber(potentialPoints)} {potentialPoints === 1 ? 'نقطة' : 'نقاط'}
-                  </span>
-                  <span className="text-[#64748B] dark:text-[#94A3B8]">
-                    {potentialPoints === 3
-                      ? 'أول 6 ثواني!'
-                      : potentialPoints === 2
-                        ? 'المتوسط (6–12ث)'
-                        : 'الفرصة الأخيرة!'}
-                  </span>
+                <div className="w-full mt-2.5 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2 text-xs font-black">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`px-2.5 py-1 rounded-lg tabular-nums ${
+                          potentialPoints === 3
+                            ? 'bg-emerald-500 text-white'
+                            : potentialPoints === 2
+                              ? 'bg-amber-400 text-slate-950'
+                              : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                        }`}
+                      >
+                        ×{formatNumber(potentialPoints)} {potentialPoints === 1 ? 'نقطة' : 'نقاط'}
+                      </span>
+                      <span className="text-[#64748B] dark:text-[#94A3B8]">
+                        {potentialPoints === 3
+                          ? 'أول 6 ثواني!'
+                          : potentialPoints === 2
+                            ? 'المتوسط (6–12ث)'
+                            : 'الفرصة الأخيرة!'}
+                      </span>
+                    </div>
+
+                    {canUseHint ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundManager.play('click');
+                          setHintRevealed(true);
+                        }}
+                        disabled={hintRevealed}
+                        className={`min-h-[34px] px-3 rounded-xl text-xs font-black flex items-center gap-1 transition-all ${
+                          hintRevealed
+                            ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700'
+                            : 'qada-btn-amber text-[#1E293B] active:scale-95'
+                        }`}
+                      >
+                        <Lightbulb className="w-3.5 h-3.5" />
+                        <span>{hintRevealed ? 'تم عرض التلميح' : 'تلميح 💡'}</span>
+                      </button>
+                    ) : (
+                      <span className="text-[11px] font-bold text-[#94A3B8] tabular-nums">
+                        تلميح خلال {formatNumber(Math.ceil(8 - elapsedSec))}ث
+                      </span>
+                    )}
+                  </div>
+
+                  {hintRevealed && (
+                    <div className="w-full rounded-xl bg-[#FFFBEB] dark:bg-amber-950/60 border border-[#FDE68A] dark:border-amber-700/70 px-3 py-2 text-xs font-black text-[#92400E] dark:text-amber-200 text-center animate-screen-in">
+                      💡 الفئة: {currentItem.category} — {currentItem.hint}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -371,7 +409,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
                 className="w-full max-w-md min-h-[62px] rounded-2xl qada-btn-coral text-white text-xl font-black flex items-center justify-center gap-2.5 transition-transform active:scale-[0.98]"
               >
                 <Pause className="w-6 h-6 fill-current" />
-                <span>عِرفتها! ✋</span>
+                <span>عِرفتها! (وقف الزووم) ✋</span>
               </button>
             ) : (
               <div className="w-full max-w-md rounded-3xl qada-card p-4 text-center flex flex-col gap-3 animate-screen-in">

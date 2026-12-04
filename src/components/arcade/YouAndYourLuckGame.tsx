@@ -841,6 +841,9 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
           tokenPos.y += (targetY - tokenPos.y) * smooth;
         }
 
+        const hopLift = glassFallPct === 0 ? Math.min(12, Math.abs(targetY - tokenPos.y) * 0.22) : 0;
+        const drawY = tokenPos.y - hopLift;
+
         ctx.save();
         ctx.globalAlpha = Math.max(0, 1 - glassFallPct * 0.85);
         ctx.fillStyle = theme.hex;
@@ -849,7 +852,7 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
         ctx.shadowColor = theme.hex;
         ctx.shadowBlur = 14;
         ctx.beginPath();
-        ctx.arc(tokenPos.x, tokenPos.y, 15 * scale, 0, Math.PI * 2);
+        ctx.arc(tokenPos.x, drawY, 15 * scale, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
@@ -857,7 +860,7 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
         ctx.font = `bold ${Math.round(10.5 * scale)}px Cairo, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(activeP.name.slice(0, 4), tokenPos.x, tokenPos.y);
+        ctx.fillText(activeP.name.slice(0, 4), tokenPos.x, drawY);
         ctx.restore();
       }
 
@@ -1462,6 +1465,7 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
     <div
       ref={arenaContainerRef}
       dir="rtl"
+      onContextMenu={(e) => e.preventDefault()}
       className="fixed inset-0 w-screen h-[100dvh] z-20 flex flex-col bg-[#090F1E] text-white overflow-hidden select-none"
       style={{ touchAction: 'none', userSelect: 'none' }}
     >
@@ -1492,6 +1496,7 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
           <div className="relative flex-1 min-h-0 rounded-3xl overflow-hidden border-2 border-white/15 shadow-2xl">
             <canvas
               ref={glassCanvasRef}
+              onContextMenu={(e) => e.preventDefault()}
               onPointerDown={(e) => {
                 e.preventDefault();
                 if (glassBusy) return;
@@ -1508,6 +1513,7 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
             <button
               type="button"
               disabled={glassBusy}
+              onContextMenu={(e) => e.preventDefault()}
               onPointerDown={(e) => {
                 e.preventDefault();
                 handleGlassStep('right');
@@ -1521,6 +1527,7 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
             <button
               type="button"
               disabled={glassBusy}
+              onContextMenu={(e) => e.preventDefault()}
               onPointerDown={(e) => {
                 e.preventDefault();
                 handleGlassStep('left');
@@ -1643,6 +1650,7 @@ const MiniDPad: React.FC<MiniDPadProps> = ({ player, inverted = false, onStep })
 
   return (
     <div
+      onContextMenu={(e) => e.preventDefault()}
       style={{
         borderColor: theme.hex,
         transform: inverted ? 'rotate(180deg)' : undefined,
@@ -1663,6 +1671,7 @@ const MiniDPad: React.FC<MiniDPadProps> = ({ player, inverted = false, onStep })
         <button
           type="button"
           aria-label="فوق"
+          onContextMenu={(e) => e.preventDefault()}
           onPointerDown={(e) => trigger(e, -1, 0)}
           style={{ touchAction: 'none' }}
           className="w-9 h-8 rounded-lg bg-white/15 active:bg-white/40 flex items-center justify-center"
@@ -1673,6 +1682,7 @@ const MiniDPad: React.FC<MiniDPadProps> = ({ player, inverted = false, onStep })
         <button
           type="button"
           aria-label="شمال"
+          onContextMenu={(e) => e.preventDefault()}
           onPointerDown={(e) => trigger(e, 0, -1)}
           style={{ touchAction: 'none' }}
           className="w-9 h-8 rounded-lg bg-white/15 active:bg-white/40 flex items-center justify-center"
@@ -1682,6 +1692,7 @@ const MiniDPad: React.FC<MiniDPadProps> = ({ player, inverted = false, onStep })
         <button
           type="button"
           aria-label="تحت"
+          onContextMenu={(e) => e.preventDefault()}
           onPointerDown={(e) => trigger(e, 1, 0)}
           style={{ touchAction: 'none' }}
           className="w-9 h-8 rounded-lg bg-white/15 active:bg-white/40 flex items-center justify-center"
@@ -1691,6 +1702,7 @@ const MiniDPad: React.FC<MiniDPadProps> = ({ player, inverted = false, onStep })
         <button
           type="button"
           aria-label="يمين"
+          onContextMenu={(e) => e.preventDefault()}
           onPointerDown={(e) => trigger(e, 0, 1)}
           style={{ touchAction: 'none' }}
           className="w-9 h-8 rounded-lg bg-white/15 active:bg-white/40 flex items-center justify-center"

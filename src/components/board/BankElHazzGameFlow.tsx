@@ -248,9 +248,11 @@ export const BankElHazzGameFlow: React.FC<BankElHazzGameFlowProps> = ({
     | { kind: 'BUY'; tile: BoardTile; playerId: string }
     | { kind: 'UPGRADE'; tile: BoardTile; playerId: string; currentHouses: number }
     | { kind: 'LUCK'; card: LuckCard; playerId: string }
+    | { kind: 'DEBT_RESCUE'; playerId: string; debtReason: string }
     | null
   >(null);
 
+  const [showPropsModal, setShowPropsModal] = useState<boolean>(false);
   const [showExitConfirm, setShowExitConfirm] = useState<boolean>(false);
   const [roundDeltas, setRoundDeltas] = useState<RoundDelta[]>([]);
   const [roundHeadline, setRoundHeadline] = useState<string>('');
@@ -284,7 +286,8 @@ export const BankElHazzGameFlow: React.FC<BankElHazzGameFlowProps> = ({
     setIsAnimatingMove(false);
     setPendingAction(null);
     setInspectedTile(null);
-    setEventLog(`دور ${activePlayers[0]?.name} — الكل معاه ١,٥٠٠ جنيه!`);
+    setShowPropsModal(false);
+    setEventLog(`ابدأ ارمي النرد يا معلم — الكل معاه ١,٥٠٠ جنيه!`);
     GameFX.play('diceRoll');
     setPhase('PLAYING');
   };
@@ -309,6 +312,8 @@ export const BankElHazzGameFlow: React.FC<BankElHazzGameFlowProps> = ({
     (finalStates: BankPlayerState[], finalProps: Record<number, OwnedProperty>, reason: string) => {
       clearHopTimers();
       setInspectedTile(null);
+      setShowPropsModal(false);
+      setPendingAction(null);
       const ranked = activePlayers
         .map((p) => ({
           player: p,
@@ -387,21 +392,37 @@ export const BankElHazzGameFlow: React.FC<BankElHazzGameFlowProps> = ({
         );
         setBankStates(updated);
         setEventLog(`🚓 ${pName} دخل السجن! هيدفع ٥٠ ج كفالة الدور الجاي.`);
-        window.setTimeout(() => advanceNextTurn(updated, propsSnapshot), 900);
+        const t = window.setTimeout(() => advanceNextTurn(updated, propsSnapshot), 900);
+        hopTimersRef.current.push(t);
         return;
       }
 
       if (tile.type === 'tax') {
         const tax = tile.taxAmount ?? 100;
         GameFX.play('failBuzz');
+        const hasAssets = Object.values(propsSnapshot).some((pr) => pr.ownerId === playerId);
+        let needsRescue = false;
         const updated = statesSnapshot.map((s) => {
           if (s.playerId !== playerId) return s;
           const nextCash = s.cash - tax;
+          if (nextCash < 0 && hasAssets) {
+            needsRescue = true;
+            return { ...s, cash: nextCash };
+          }
           return { ...s, cash: nextCash, bankrupt: nextCash < 0 };
         });
         setBankStates(updated);
         setEventLog(`⚖️ ${pName} دفع ${formatNumber(tax)} ج في ${tile.name}!`);
-        window.setTimeout(() => advanceNextTurn(updated, propsSnapshot), 850);
+        if (needsRescue) {
+          setPendingAction({
+            kind: 'DEBT_RESCUE',
+            playerId,
+            debtReason: `ضريبة ${tile.name} (${formatNumber(tax)} ج)`,
+          });
+          return;
+        }
+        const t = window.setTimeout(() => advanceNextTurn(updated, propsSnapshot), 850);
+        hopTimersRef.current.push(t);
         return;
       }
 
@@ -434,10 +455,16 @@ export const BankElHazzGameFlow: React.FC<BankElHazzGameFlowProps> = ({
           const rent = (tile.baseRent ?? 30) * (1 + owned.houses * 0.75);
           const finalRent = Math.round(rent);
           const ownerName = activePlayers.find((p) => p.id === owned.ownerId)?.name ?? '';
+          const hasAssets = Object.values(propsSnapshot).some((pr) => pr.ownerId === playerId);
+          let needsRescue = false;
           GameFX.play('failBuzz');
           const updated = statesSnapshot.map((s) => {
             if (s.playerId === playerId) {
               const nc = s.cash - finalRent;
+              if (nc < 0 && hasAssets) {
+                needsRescue = true;
+                return { ...s, cash: nc };
+              }
               return { ...s, cash: nc, bankrupt: nc < 0 };
             }
             if (s.playerId === owned.ownerId) {
@@ -447,13 +474,23 @@ export const BankElHazzGameFlow: React.FC<BankElHazzGameFlowProps> = ({
           });
           setBankStates(updated);
           setEventLog(`🏠 ${pName} دفع ${formatNumber(finalRent)} ج إيجار ${tile.name} لـ ${ownerName}!`);
-          window.setTimeout(() => advanceNextTurn(updated, propsSnapshot), 950);
+          if (needsRescue) {
+            setPendingAction({
+              kind: 'DEBT_RESCUE',
+              playerId,
+              debtReason: `إيجار ${tile.name} لـ ${ownerName} (${formatNumber(finalRent)} ج)`,
+            });
+            return;
+          }
+          const t = window.setTimeout(() => advanceNextTurn(updated, propsSnapshot), 950);
+          hopTimersRef.current.push(t);
           return;
         }
       }
 
       setEventLog(`📍 ${pName} وقف في ${tile.name}`);
-      window.setTimeout(() => advanceNextTurn(statesSnapshot, propsSnapshot), 650);
+      const t = window.setTimeout(() => advanceNextTurn(statesSnapshot, propsSnapshot), 650);
+      hopTimersRef.current.push(t);
     },
     [activePlayers, advanceNextTurn]
   );
@@ -684,6 +721,7 @@ export const BankElHazzGameFlow: React.FC<BankElHazzGameFlowProps> = ({
                 const isGo = tile.type === 'go';
                 const isSpecial = tile.type === 'jail' || tile.type === 'rest' || tile.type === 'gotojail';
                 const isLuckOrTax = tile.type === 'luck' || tile.type === 'tax';
+                const isActiveTile = tile.index === currentSt.pos;
 
                 return (
                   <button
@@ -695,7 +733,11 @@ export const BankElHazzGameFlow: React.FC<BankElHazzGameFlowProps> = ({
                       setInspectedTile(tile);
                     }}
                     style={{ gridColumn: col, gridRow: row }}
-                    className={`relative rounded-[5px] sm:rounded-lg overflow-hidden flex flex-col justify-between p-[2px] text-center select-none border border-[#1E293B]/60 ${
+                    className={`relative rounded-[5px] sm:rounded-lg overflow-hidden flex flex-col justify-between p-[2px] text-center select-none border transition-transform ${
+                      isActiveTile
+                        ? 'ring-[3px] ring-[#EF4444] border-[#EF4444] shadow-[0_0_12px_rgba(239,68,68,0.85)] z-10 scale-[1.04]'
+                        : 'border-[#1E293B]/60'
+                    } ${
                       isGo
                         ? 'bg-[#16A34A] text-white'
                         : isLuckOrTax
@@ -839,17 +881,36 @@ export const BankElHazzGameFlow: React.FC<BankElHazzGameFlowProps> = ({
                       ادفع ٥٠ ج كفالة وارمي النرد 🔓
                     </button>
                   )}
-                  <button
-                    type="button"
-                    disabled={isAnimatingMove || Boolean(pendingAction)}
-                    onClick={() => handleRollDice(false)}
-                    className="w-full min-h-[40px] sm:min-h-[44px] rounded-xl bakasa-btn-green text-white text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 disabled:opacity-50"
-                  >
-                    <Dice5 className="w-4 h-4 sm:w-5 sm:h-5" />
-                    <span>
-                      {isAnimatingMove ? 'بيتحرك...' : `ارمي النرد (${currentPlayer.name})`}
-                    </span>
-                  </button>
+                  <div className="flex items-center gap-1.5 w-full">
+                    {Object.values(properties).some((pr) => pr.ownerId === currentSt.playerId) && (
+                      <button
+                        type="button"
+                        disabled={isAnimatingMove || Boolean(pendingAction)}
+                        onClick={() => {
+                          soundManager.play('click');
+                          setShowPropsModal(true);
+                        }}
+                        className={`shrink-0 min-h-[40px] sm:min-h-[44px] px-2.5 rounded-xl text-[11px] font-black border-2 disabled:opacity-45 ${
+                          currentSt.cash < 200
+                            ? 'bg-[#FEF08A] border-[#DC2626] text-[#991B1B] animate-pulse'
+                            : 'bg-white/95 border-[#1E293B] text-[#0F172A]'
+                        }`}
+                      >
+                        أملاكي 🏘️
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={isAnimatingMove || Boolean(pendingAction)}
+                      onClick={() => handleRollDice(false)}
+                      className="flex-1 min-h-[40px] sm:min-h-[44px] rounded-xl bakasa-btn-green text-white text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 disabled:opacity-50"
+                    >
+                      <Dice5 className="w-4 h-4 sm:w-5 sm:h-5" />
+                      <span>
+                        {isAnimatingMove ? 'بيتحرك...' : `ارمي النرد (${currentPlayer.name})`}
+                      </span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1090,12 +1151,18 @@ export const BankElHazzGameFlow: React.FC<BankElHazzGameFlowProps> = ({
                   onClick={() => {
                     const { card, playerId } = pendingAction;
                     let updated = [...bankStates];
+                    let rescueNeeded = false;
+                    const hasAssets = Object.values(properties).some((pr) => pr.ownerId === playerId);
                     if (card.cashDelta) {
                       if (card.cashDelta > 0) GameFX.play('successChime');
                       else GameFX.play('failBuzz');
                       updated = updated.map((s) => {
                         if (s.playerId !== playerId) return s;
                         const nc = s.cash + card.cashDelta!;
+                        if (nc < 0 && hasAssets) {
+                          rescueNeeded = true;
+                          return { ...s, cash: nc };
+                        }
                         return { ...s, cash: nc, bankrupt: nc < 0 };
                       });
                     } else if (card.perPlayerGift) {
@@ -1124,6 +1191,14 @@ export const BankElHazzGameFlow: React.FC<BankElHazzGameFlowProps> = ({
                     }
                     setBankStates(updated);
                     setEventLog(`🎲 ${card.text}`);
+                    if (rescueNeeded) {
+                      setPendingAction({
+                        kind: 'DEBT_RESCUE',
+                        playerId,
+                        debtReason: card.text,
+                      });
+                      return;
+                    }
                     advanceNextTurn(updated, properties);
                   }}
                   className="w-full min-h-[50px] rounded-2xl qada-btn-amber text-[#1E293B] font-black text-base"
@@ -1132,6 +1207,252 @@ export const BankElHazzGameFlow: React.FC<BankElHazzGameFlowProps> = ({
                 </button>
               </>
             )}
+
+            {pendingAction.kind === 'DEBT_RESCUE' && (() => {
+              const debtor = bankStates.find((s) => s.playerId === pendingAction.playerId);
+              const debtorPlayer = activePlayers.find((p) => p.id === pendingAction.playerId);
+              const ownedTiles = Object.entries(properties)
+                .filter(([, pr]) => pr.ownerId === pendingAction.playerId)
+                .map(([idxStr, pr]) => ({
+                  tile: BOARD_TILES[Number(idxStr)],
+                  houses: pr.houses,
+                }))
+                .filter((item) => Boolean(item.tile));
+              const isDebtCleared = (debtor?.cash ?? 0) >= 0;
+
+              return (
+                <>
+                  <Coins className="w-10 h-10 text-[#DC2626] mx-auto mb-1.5" />
+                  <h3 className="text-lg font-black text-[#1E293B] dark:text-[#F8FAFC] mb-1">
+                    إدارة الأملاك لتغطية الدين 🏘️
+                  </h3>
+                  <p className="text-xs font-bold text-[#64748B] mb-2">
+                    {debtorPlayer?.name} محتاج سيولة بعد: {pendingAction.debtReason}
+                  </p>
+                  <div
+                    className={`rounded-xl py-2 px-3 mb-3 font-black text-base tabular-nums border ${
+                      isDebtCleared
+                        ? 'bg-[#ECFDF5] border-[#10B981] text-[#047857]'
+                        : 'bg-[#FEF2F2] border-[#EF4444] text-[#B91C1C]'
+                    }`}
+                  >
+                    الرصيد الحالي: {formatNumber(debtor?.cash ?? 0)} ج
+                  </div>
+
+                  <div className="max-h-52 overflow-y-auto space-y-1.5 mb-3 text-right">
+                    {ownedTiles.length === 0 ? (
+                      <div className="text-xs font-bold text-[#64748B] py-3 text-center">
+                        مفيش أملاك متبقية للبيع أو الرهن!
+                      </div>
+                    ) : (
+                      ownedTiles.map(({ tile, houses }) => {
+                        const houseRefund = Math.round((tile.houseCost ?? 50) * 0.7);
+                        const propRefund = Math.round((tile.price ?? 100) * 0.75);
+                        return (
+                          <div
+                            key={tile.index}
+                            className="rounded-xl bg-[#FFFBEB] dark:bg-[#0F172A] border border-[#E7DEC8] dark:border-[#334155] p-2 flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-black text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                                {tile.name}
+                              </div>
+                              <div className="text-[10px] font-bold text-[#64748B] tabular-nums">
+                                {houses > 0 ? `${formatNumber(houses)} بيوت` : 'أرض بدون بيوت'}
+                              </div>
+                            </div>
+                            {houses > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  soundManager.play('click');
+                                  setBankStates((prev) =>
+                                    prev.map((s) =>
+                                      s.playerId === pendingAction.playerId
+                                        ? { ...s, cash: s.cash + houseRefund }
+                                        : s
+                                    )
+                                  );
+                                  setProperties((prev) => ({
+                                    ...prev,
+                                    [tile.index]: { ...prev[tile.index], houses: houses - 1 },
+                                  }));
+                                }}
+                                className="shrink-0 px-2.5 py-1.5 rounded-lg bg-[#F59E0B] text-[#1E293B] text-[10px] font-black tabular-nums"
+                              >
+                                بيع بيت (+{formatNumber(houseRefund)} ج)
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  soundManager.play('click');
+                                  setBankStates((prev) =>
+                                    prev.map((s) =>
+                                      s.playerId === pendingAction.playerId
+                                        ? { ...s, cash: s.cash + propRefund }
+                                        : s
+                                    )
+                                  );
+                                  setProperties((prev) => {
+                                    const next = { ...prev };
+                                    delete next[tile.index];
+                                    return next;
+                                  });
+                                }}
+                                className="shrink-0 px-2.5 py-1.5 rounded-lg bg-[#DC2626] text-white text-[10px] font-black tabular-nums"
+                              >
+                                بيع/رهن (+{formatNumber(propRefund)} ج)
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {isDebtCleared ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        GameFX.play('successChime');
+                        setEventLog(`✅ ${debtorPlayer?.name} سوّى أموره وسدد الدين!`);
+                        advanceNextTurn(bankStates, properties);
+                      }}
+                      className="w-full min-h-[48px] rounded-2xl bakasa-btn-green text-white font-black text-base"
+                    >
+                      سددت الدين — كمّل اللعب ✅
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        GameFX.play('failBuzz');
+                        const nextStates = bankStates.map((s) =>
+                          s.playerId === pendingAction.playerId ? { ...s, bankrupt: true } : s
+                        );
+                        const nextProps: Record<number, OwnedProperty> = {};
+                        Object.entries(properties).forEach(([idxStr, pr]) => {
+                          if (pr.ownerId !== pendingAction.playerId) {
+                            nextProps[Number(idxStr)] = pr;
+                          }
+                        });
+                        setBankStates(nextStates);
+                        setProperties(nextProps);
+                        setEventLog(`🏳️ ${debtorPlayer?.name} أعلن الإفلاس!`);
+                        advanceNextTurn(nextStates, nextProps);
+                      }}
+                      className="w-full min-h-[48px] rounded-2xl bakasa-btn-red text-white font-black text-base"
+                    >
+                      إعلان الإفلاس 🏳️
+                    </button>
+                  )}
+                </>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
+      {/* Voluntary Property Management Modal */}
+      {showPropsModal && currentSt && currentPlayer && (
+        <div
+          dir="rtl"
+          onClick={() => setShowPropsModal(false)}
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl qada-card p-5 text-center shadow-2xl"
+          >
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="text-lg font-black text-[#1E293B] dark:text-[#F8FAFC]">
+                إدارة أملاك {currentPlayer.name} 🏘️
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowPropsModal(false)}
+                className="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-[#0F172A] dark:text-white"
+                aria-label="إغلاق"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="text-xs font-bold text-[#059669] mb-3 tabular-nums">
+              الكاش الحالي: {formatNumber(currentSt.cash)} جنيه
+            </div>
+            <div className="max-h-60 overflow-y-auto space-y-2 text-right mb-4">
+              {Object.entries(properties)
+                .filter(([, pr]) => pr.ownerId === currentSt.playerId)
+                .map(([idxStr, pr]) => {
+                  const tile = BOARD_TILES[Number(idxStr)];
+                  if (!tile) return null;
+                  const houseRefund = Math.round((tile.houseCost ?? 50) * 0.7);
+                  const propRefund = Math.round((tile.price ?? 100) * 0.75);
+                  return (
+                    <div
+                      key={tile.index}
+                      className="rounded-xl bg-[#FFFBEB] dark:bg-[#0F172A] border border-[#E7DEC8] dark:border-[#334155] p-2.5 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-black text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                          {tile.name}
+                        </div>
+                        <div className="text-[10px] font-bold text-[#64748B] tabular-nums">
+                          إيجار حالي: {formatNumber(Math.round((tile.baseRent ?? 30) * (1 + pr.houses * 0.75)))} ج · {formatNumber(pr.houses)} بيوت
+                        </div>
+                      </div>
+                      {pr.houses > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            GameFX.play('successChime');
+                            setBankStates((prev) =>
+                              prev.map((s) =>
+                                s.playerId === currentSt.playerId ? { ...s, cash: s.cash + houseRefund } : s
+                              )
+                            );
+                            setProperties((prev) => ({
+                              ...prev,
+                              [tile.index]: { ...prev[tile.index], houses: pr.houses - 1 },
+                            }));
+                          }}
+                          className="shrink-0 px-2.5 py-1.5 rounded-lg bg-[#F59E0B] text-[#1E293B] text-[10px] font-black tabular-nums"
+                        >
+                          بيع بيت (+{formatNumber(houseRefund)} ج)
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            GameFX.play('successChime');
+                            setBankStates((prev) =>
+                              prev.map((s) =>
+                                s.playerId === currentSt.playerId ? { ...s, cash: s.cash + propRefund } : s
+                              )
+                            );
+                            setProperties((prev) => {
+                              const next = { ...prev };
+                              delete next[tile.index];
+                              return next;
+                            });
+                          }}
+                          className="shrink-0 px-2.5 py-1.5 rounded-lg bg-[#DC2626] text-white text-[10px] font-black tabular-nums"
+                        >
+                          رهن للبنك (+{formatNumber(propRefund)} ج)
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowPropsModal(false)}
+              className="w-full min-h-[46px] rounded-2xl bakasa-btn-green text-white font-black text-sm"
+            >
+              تم — رجوع للوحة
+            </button>
           </div>
         </div>
       )}

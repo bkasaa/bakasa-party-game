@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Camera, Check, Trophy } from 'lucide-react';
+import { Camera, Check, Home, Trophy } from 'lucide-react';
+import { useGoHome } from '../contexts/NavigationContext';
 import { BANNER_COLOR_CLASSES } from '../data/gameData';
 import { useTapGuard } from '../hooks/useAntiDoubleTap';
 import { Player, RoundDelta } from '../types/game';
@@ -30,6 +31,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
   isTournamentMode = false,
 }) => {
   const guard = useTapGuard(400);
+  const goHome = useGoHome();
   const [selectedDare, setSelectedDare] = useState<string | null>(null);
   const [storyStatus, setStoryStatus] = useState<'idle' | 'sharing' | 'done'>('idle');
 
@@ -203,7 +205,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
           </button>
         </div>
       ) : (
-        <div className="w-full max-w-[260px] flex flex-col gap-3.5">
+        <div className="w-full max-w-[300px] flex flex-col gap-3">
           <button
             type="button"
             onClick={guard(() => {
@@ -212,19 +214,35 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
             })}
             className="w-full min-h-[54px] rounded-2xl bakasa-btn-green text-white text-xl font-black tracking-wide transition-transform"
           >
-            دور جديد
+            العب تاني 🔄
           </button>
 
-          <button
-            type="button"
-            onClick={guard(() => {
-              soundManager.play('click');
-              onFinishGame();
-            })}
-            className="w-full min-h-[54px] rounded-2xl bakasa-btn-red text-white text-xl font-black tracking-wide transition-transform"
-          >
-            إنهاء اللعبة
-          </button>
+          <div className={goHome ? 'grid grid-cols-2 gap-2.5' : 'w-full'}>
+            <button
+              type="button"
+              onClick={guard(() => {
+                soundManager.play('click');
+                onFinishGame();
+              })}
+              className="w-full min-h-[50px] rounded-2xl bakasa-btn-red text-white text-sm sm:text-base font-black transition-transform"
+            >
+              الرجوع للقائمة
+            </button>
+
+            {goHome && (
+              <button
+                type="button"
+                onClick={guard(() => {
+                  soundManager.play('click');
+                  goHome();
+                })}
+                className="w-full min-h-[50px] rounded-2xl qada-glass-pill text-[#1E293B] dark:text-white text-sm sm:text-base font-black flex items-center justify-center gap-1.5 transition-transform"
+              >
+                <Home className="w-4 h-4" />
+                <span>الرئيسية</span>
+              </button>
+            )}
+          </div>
         </div>
       )}
     </div>

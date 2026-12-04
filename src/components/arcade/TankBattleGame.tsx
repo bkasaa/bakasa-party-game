@@ -299,7 +299,7 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
           maxHp,
           alive: true,
           fireCooldownUntil: 0,
-          fireCooldownTotal: 550,
+          fireCooldownTotal: 800,
           shieldUntil: 0,
           tripleUntil: 0,
           rapidUntil: 0,
@@ -494,7 +494,7 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
           // Firing
           if (fireQueueRef.current[t.playerId] && now >= t.fireCooldownUntil) {
             fireQueueRef.current[t.playerId] = false;
-            const cd = rapid ? 260 : 550;
+            const cd = rapid ? 320 : 800;
             t.fireCooldownTotal = cd;
             t.fireCooldownUntil = now + cd;
             t.muzzleFlashUntil = now + 90;
@@ -1033,6 +1033,7 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
     <div
       ref={arenaWrapperRef}
       dir="rtl"
+      onContextMenu={(e) => e.preventDefault()}
       style={{ touchAction: 'none', userSelect: 'none' }}
       className="fixed inset-0 z-20 bg-[#070B14] text-white flex flex-col justify-between p-2 overflow-hidden select-none"
     >
@@ -1193,12 +1194,14 @@ const TankCornerController: React.FC<TankCornerControllerProps> = ({
 
   return (
     <div
+      onContextMenu={(e) => e.preventDefault()}
       style={{ touchAction: 'none', userSelect: 'none' }}
       className="relative flex flex-col items-center p-1"
     >
       {/* 360 Drag-and-Release Pointer Joystick */}
       <div
         ref={baseRef}
+        onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {
           e.preventDefault();
           if (pointerIdRef.current !== null) return;

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Camera, Check, Trophy } from 'lucide-react';
+import { Camera, Check, Home, Trophy } from 'lucide-react';
+import { useGoHome } from '../../contexts/NavigationContext';
 import { useTapGuard } from '../../hooks/useAntiDoubleTap';
 import {
   ARCADE_COLOR_ORDER,
@@ -34,6 +35,7 @@ export const ArcadeLeaderboardScreen: React.FC<ArcadeLeaderboardScreenProps> = (
   onBackToArcadeHub,
 }) => {
   const guard = useTapGuard(400);
+  const goHome = useGoHome();
   const [selectedDare, setSelectedDare] = useState<string | null>(null);
   const [storyStatus, setStoryStatus] = useState<'idle' | 'sharing' | 'done'>('idle');
 
@@ -208,7 +210,7 @@ export const ArcadeLeaderboardScreen: React.FC<ArcadeLeaderboardScreenProps> = (
         </button>
       </div>
 
-      <div className="w-full max-w-[260px] flex flex-col gap-3.5">
+      <div className="w-full max-w-[300px] flex flex-col gap-3">
         <button
           type="button"
           onClick={guard(() => {
@@ -217,19 +219,35 @@ export const ArcadeLeaderboardScreen: React.FC<ArcadeLeaderboardScreenProps> = (
           })}
           className="w-full min-h-[54px] rounded-2xl bakasa-btn-green text-white text-xl font-black tracking-wide transition-transform"
         >
-          العب تاني
+          العب تاني 🔄
         </button>
 
-        <button
-          type="button"
-          onClick={guard(() => {
-            soundManager.play('click');
-            onBackToArcadeHub();
-          })}
-          className="w-full min-h-[54px] rounded-2xl bakasa-btn-red text-white text-xl font-black tracking-wide transition-transform"
-        >
-          ألعاب 2D تانية
-        </button>
+        <div className={goHome ? 'grid grid-cols-2 gap-2.5' : 'w-full'}>
+          <button
+            type="button"
+            onClick={guard(() => {
+              soundManager.play('click');
+              onBackToArcadeHub();
+            })}
+            className="w-full min-h-[50px] rounded-2xl bakasa-btn-red text-white text-sm sm:text-base font-black transition-transform"
+          >
+            ألعاب 2D تانية
+          </button>
+
+          {goHome && (
+            <button
+              type="button"
+              onClick={guard(() => {
+                soundManager.play('click');
+                goHome();
+              })}
+              className="w-full min-h-[50px] rounded-2xl qada-glass-pill text-[#1E293B] dark:text-white text-sm sm:text-base font-black flex items-center justify-center gap-1.5 transition-transform"
+            >
+              <Home className="w-4 h-4" />
+              <span>الرئيسية</span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

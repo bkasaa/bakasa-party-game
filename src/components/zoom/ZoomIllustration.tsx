@@ -1060,6 +1060,140 @@ export const ZoomIllustration: React.FC<ZoomIllustrationProps> = ({
           </>
         );
 
+      case 'ful_medames':
+        return (
+          <>
+            {/* Copper Ful Qedra Pot */}
+            <path d="M36 92 C28 118 32 146 60 150 C88 146 92 118 84 92 Z" fill="#D97706" stroke="#0F172A" strokeWidth="3.2" />
+            <ellipse cx="60" cy="90" rx="22" ry="7" fill="#92400E" stroke="#0F172A" strokeWidth="2.8" />
+            <path d="M46 66 L74 66 L70 90 L50 90 Z" fill="#B45309" stroke="#0F172A" strokeWidth="2.5" />
+            {/* Creamy Ful Plate */}
+            <ellipse cx="144" cy="144" rx="74" ry="44" fill="#FFFFFF" stroke="#0F172A" strokeWidth="3.5" />
+            <ellipse cx="144" cy="144" rx="60" ry="34" fill="#92400E" />
+            {/* Individual Fava Beans */}
+            {[[118, 138], [134, 152], [156, 134], [172, 148], [148, 160], [126, 156]].map(([cx, cy], i) => (
+              <ellipse key={i} cx={cx} cy={cy} rx="6" ry="4" fill="#78350F" stroke="#451A03" strokeWidth="1.2" />
+            ))}
+            {/* Tahina Swirl & Olive Oil */}
+            <path d="M114 142 Q138 124 156 144 Q166 156 138 156" fill="none" stroke="#FEF3C7" strokeWidth="7" strokeLinecap="round" />
+            <circle cx="142" cy="142" r="9" fill="#84CC16" opacity="0.85" />
+            {/* Parsley & Tomato Wedges */}
+            <circle cx="168" cy="136" r="7" fill="#EF4444" stroke="#7F1D1D" strokeWidth="1.8" />
+            <circle cx="122" cy="132" r="6" fill="#22C55E" stroke="#14532D" strokeWidth="1.5" />
+            {/* Lemon Wedge */}
+            <path d="M56 176 A22 22 0 0 0 98 176 Z" fill="#FACC15" stroke="#0F172A" strokeWidth="2.5" />
+          </>
+        );
+
+      case 'kunafa':
+        return (
+          <>
+            {/* Golden Copper Serving Tray */}
+            <ellipse cx="120" cy="156" rx="90" ry="38" fill="#B45309" stroke="#0F172A" strokeWidth="3.5" />
+            {/* Crispy Kunafa Base */}
+            <ellipse cx="120" cy="138" rx="76" ry="30" fill="#F59E0B" stroke="#92400E" strokeWidth="3" />
+            {/* Shredded Pastry Texture Lines */}
+            {[128, 136, 144, 150].map((y, i) => (
+              <path key={i} d={`M${56 + i * 4} ${y} Q120 ${y + 10} ${184 - i * 4} ${y}`} fill="none" stroke="#FDE047" strokeWidth="2.5" strokeDasharray="7 5" />
+            ))}
+            {/* Whipped Cream Middle Layer */}
+            <ellipse cx="120" cy="116" rx="64" ry="22" fill="#FFFBEB" stroke="#E7DEC8" strokeWidth="2" />
+            {/* Fresh Golden Mango Cubes Crown */}
+            {[
+              [84, 96], [106, 92], [130, 94], [150, 98],
+              [96, 108], [120, 106], [142, 110],
+            ].map(([x, y], i) => (
+              <rect key={i} x={x} y={y} width="18" height="16" rx="4" fill={i % 2 === 0 ? '#FB923C' : '#FACC15'} stroke="#0F172A" strokeWidth="2" transform={`rotate(${(i - 3) * 7} ${x + 9} ${y + 8})`} />
+            ))}
+            {/* Crushed Pistachio Garnish */}
+            {[[110, 90], [132, 88], [122, 104], [146, 102], [96, 102]].map(([cx, cy], i) => (
+              <circle key={i} cx={cx} cy={cy} r="3.2" fill="#16A34A" />
+            ))}
+          </>
+        );
+
+      case 'cat':
+        return (
+          <>
+            {/* Curled Tail */}
+            <path d="M164 176 C198 174 206 132 184 126" fill="none" stroke="#EA580C" strokeWidth="14" strokeLinecap="round" />
+            <path d="M164 176 C198 174 206 132 184 126" fill="none" stroke="#0F172A" strokeWidth="3" strokeLinecap="round" />
+            {/* Sitting Body & Belly */}
+            <ellipse cx="120" cy="158" rx="46" ry="48" fill="#F97316" stroke="#0F172A" strokeWidth="3.5" />
+            <ellipse cx="120" cy="166" rx="26" ry="34" fill="#FEF3C7" />
+            {/* Triangular Cat Ears */}
+            <polygon points="74,90 82,42 106,72" fill="#F97316" stroke="#0F172A" strokeWidth="3.5" strokeLinejoin="round" />
+            <polygon points="82,82 86,56 100,72" fill="#FDA4AF" />
+            <polygon points="166,90 158,42 134,72" fill="#F97316" stroke="#0F172A" strokeWidth="3.5" strokeLinejoin="round" />
+            <polygon points="158,82 154,56 140,72" fill="#FDA4AF" />
+            {/* Head */}
+            <circle cx="120" cy="100" r="42" fill="#FB923C" stroke="#0F172A" strokeWidth="3.5" />
+            {/* Forehead Tabby Stripes */}
+            <line x1="120" y1="62" x2="120" y2="76" stroke="#9A3412" strokeWidth="4" strokeLinecap="round" />
+            <line x1="110" y1="64" x2="112" y2="76" stroke="#9A3412" strokeWidth="3.5" strokeLinecap="round" />
+            <line x1="130" y1="64" x2="128" y2="76" stroke="#9A3412" strokeWidth="3.5" strokeLinecap="round" />
+            {/* Bright Emerald Eyes */}
+            <ellipse cx="102" cy="98" rx="7" ry="9" fill="#10B981" stroke="#0F172A" strokeWidth="2.2" />
+            <ellipse cx="138" cy="98" rx="7" ry="9" fill="#10B981" stroke="#0F172A" strokeWidth="2.2" />
+            <ellipse cx="102" cy="98" rx="2.5" ry="6.5" fill="#0F172A" />
+            <ellipse cx="138" cy="98" rx="2.5" ry="6.5" fill="#0F172A" />
+            {/* Pink Nose & Whiskers */}
+            <polygon points="114,110 126,110 120,118" fill="#FB7185" stroke="#0F172A" strokeWidth="1.8" />
+            <line x1="68" y1="108" x2="96" y2="112" stroke="#0F172A" strokeWidth="2" />
+            <line x1="68" y1="118" x2="96" y2="117" stroke="#0F172A" strokeWidth="2" />
+            <line x1="172" y1="108" x2="144" y2="112" stroke="#0F172A" strokeWidth="2" />
+            <line x1="172" y1="118" x2="144" y2="117" stroke="#0F172A" strokeWidth="2" />
+          </>
+        );
+
+      case 'zebra':
+        return (
+          <>
+            {/* Savanna Grass Base */}
+            <rect x="0" y="182" width="240" height="58" fill="#86EFAC" opacity="0.65" />
+            {/* Legs */}
+            <rect x="74" y="144" width="14" height="54" rx="5" fill="#FFFFFF" stroke="#0F172A" strokeWidth="3" />
+            <rect x="150" y="144" width="14" height="54" rx="5" fill="#FFFFFF" stroke="#0F172A" strokeWidth="3" />
+            {/* Zebra Body */}
+            <rect x="64" y="102" width="112" height="56" rx="24" fill="#FFFFFF" stroke="#0F172A" strokeWidth="3.5" />
+            {/* Bold Black Stripes on Body */}
+            {[80, 98, 116, 134, 152].map((x, i) => (
+              <path key={i} d={`M${x} 104 Q${x + 6} 130 ${x - 2} 156`} fill="none" stroke="#0F172A" strokeWidth="7" strokeLinecap="round" />
+            ))}
+            {/* Neck & Spiky Mane */}
+            <polygon points="68,120 44,58 76,56 96,112" fill="#FFFFFF" stroke="#0F172A" strokeWidth="3.5" strokeLinejoin="round" />
+            <path d="M74 56 L86 48 L88 64 L98 62 L94 78 L104 78 L98 94" fill="none" stroke="#0F172A" strokeWidth="6" strokeLinecap="round" />
+            {/* Neck Stripes */}
+            <line x1="56" y1="74" x2="80" y2="74" stroke="#0F172A" strokeWidth="5.5" />
+            <line x1="60" y1="90" x2="86" y2="90" stroke="#0F172A" strokeWidth="5.5" />
+            {/* Zebra Snout & Ears */}
+            <polygon points="44,58 76,56 62,36" fill="#FFFFFF" stroke="#0F172A" strokeWidth="3" />
+            <ellipse cx="42" cy="68" rx="22" ry="12" transform="rotate(-18 42 68)" fill="#FFFFFF" stroke="#0F172A" strokeWidth="3.5" />
+            <ellipse cx="26" cy="74" rx="8" ry="10" fill="#334155" />
+            <circle cx="52" cy="60" r="4" fill="#0F172A" />
+          </>
+        );
+
+      case 'headphones':
+        return (
+          <>
+            {/* Padded Headband Arc */}
+            <path d="M50 132 C50 48 190 48 190 132" fill="none" stroke="#1E293B" strokeWidth="18" strokeLinecap="round" />
+            <path d="M70 76 C94 52 146 52 170 76" fill="none" stroke="#4F46E5" strokeWidth="10" strokeLinecap="round" />
+            {/* Left Earcup & Soft Cushion */}
+            <rect x="34" y="114" width="32" height="72" rx="14" fill="#4F46E5" stroke="#0F172A" strokeWidth="3.5" />
+            <rect x="60" y="122" width="16" height="56" rx="8" fill="#1E293B" stroke="#0F172A" strokeWidth="2.5" />
+            <circle cx="48" cy="150" r="10" fill="none" stroke="#38BDF8" strokeWidth="3.5" />
+            {/* Right Earcup & Soft Cushion */}
+            <rect x="174" y="114" width="32" height="72" rx="14" fill="#4F46E5" stroke="#0F172A" strokeWidth="3.5" />
+            <rect x="164" y="122" width="16" height="56" rx="8" fill="#1E293B" stroke="#0F172A" strokeWidth="2.5" />
+            <circle cx="192" cy="150" r="10" fill="none" stroke="#38BDF8" strokeWidth="3.5" />
+            {/* Gaming Boom Mic */}
+            <path d="M48 178 Q56 206 106 204" fill="none" stroke="#334155" strokeWidth="5" strokeLinecap="round" />
+            <ellipse cx="110" cy="204" rx="10" ry="6" fill="#EC4899" stroke="#0F172A" strokeWidth="2.5" />
+          </>
+        );
+
       default:
         return null;
     }

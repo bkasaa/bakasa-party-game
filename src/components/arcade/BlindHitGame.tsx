@@ -44,7 +44,7 @@ const PLAYER_RADIUS = 17;
 const LIGHTS_ON_MS = 2000;
 const PITCH_DARK_MS = 5000;
 const CYCLE_MS = LIGHTS_ON_MS + PITCH_DARK_MS;
-const DASH_COOLDOWN_MS = 950;
+const DASH_COOLDOWN_MS = 800;
 
 interface StealthFighter {
   playerId: string;
@@ -729,6 +729,7 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
     <div
       ref={wrapperRef}
       dir="rtl"
+      onContextMenu={(e) => e.preventDefault()}
       style={{ touchAction: 'none', userSelect: 'none' }}
       className="fixed inset-0 z-20 bg-[#05070E] text-white flex flex-col justify-between p-2 overflow-hidden select-none"
     >
@@ -872,11 +873,13 @@ const StealthController: React.FC<StealthControllerProps> = ({
 
   return (
     <div
+      onContextMenu={(e) => e.preventDefault()}
       style={{ touchAction: 'none', userSelect: 'none' }}
       className="relative flex flex-col items-center p-1"
     >
       <div
         ref={stickRef}
+        onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {
           e.preventDefault();
           if (pointerIdRef.current !== null) return;

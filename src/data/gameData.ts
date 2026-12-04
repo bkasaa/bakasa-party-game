@@ -238,7 +238,7 @@ export const HUB_GAMES: HubGameCard[] = [
   {
     id: 'zoom',
     title: 'زووم 🔍',
-    subtitle: 'اعرف الرسمة من الزووم 600% قبل ما تتفك واكسب نقط إضافية!',
+    subtitle: 'اعرف الرسمة من الزووم 500% قبل ما تتفك واستخدم التلميح واكسب نقط إضافية!',
     color: 'cyan',
     active: true,
     playersRange: '2 - 20 لاعب',
