@@ -24,6 +24,7 @@ interface PaintFightGameProps {
   players: ArcadePlayer[];
   onApplyDeltas: (deltas: ArcadeDelta[]) => void;
   onExitToArcadeHub: () => void;
+  onTournamentFinish?: (deltas: ArcadeDelta[]) => void;
 }
 
 type MatchPhase =
@@ -117,6 +118,7 @@ export const PaintFightGame: React.FC<PaintFightGameProps> = ({
   players,
   onApplyDeltas,
   onExitToArcadeHub,
+  onTournamentFinish,
 }) => {
   const [phase, setPhase] = useState<MatchPhase>('SETUP');
   const [totalRounds, setTotalRounds] = useState<number>(3);
@@ -1135,6 +1137,7 @@ export const PaintFightGame: React.FC<PaintFightGameProps> = ({
               setPhase('SETUP');
             }}
             onBackToArcadeHub={onExitToArcadeHub}
+            onTournamentNext={onTournamentFinish ? () => onTournamentFinish(finalSeriesDeltas) : undefined}
           />
         </div>
       )}

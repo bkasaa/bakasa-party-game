@@ -24,6 +24,7 @@ interface KnifeHitGameProps {
   players: ArcadePlayer[];
   onApplyDeltas: (deltas: ArcadeDelta[]) => void;
   onExitToArcadeHub: () => void;
+  onTournamentFinish?: (deltas: ArcadeDelta[]) => void;
 }
 
 type MatchPhase =
@@ -342,6 +343,7 @@ export const KnifeHitGame: React.FC<KnifeHitGameProps> = ({
   players,
   onApplyDeltas,
   onExitToArcadeHub,
+  onTournamentFinish,
 }) => {
   const [stage, setStage] = useState<number>(1);
   const [totalRounds, setTotalRounds] = useState<number>(3);
@@ -1124,6 +1126,7 @@ export const KnifeHitGame: React.FC<KnifeHitGameProps> = ({
               setPhase('SETUP');
             }}
             onBackToArcadeHub={onExitToArcadeHub}
+            onTournamentNext={onTournamentFinish ? () => onTournamentFinish(finalSeriesDeltas) : undefined}
           />
         </div>
       )}

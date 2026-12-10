@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Eraser,
+  FileAudio,
   Maximize2,
   Minimize2,
   Moon,
@@ -13,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useFullscreen } from '../hooks/useFullscreen';
+import { AUDIO_BASE_FOLDER, AUDIO_DESCRIPTORS } from '../utils/audioManifest';
 import { formatNumber } from '../utils/formatNumber';
 import { soundManager } from '../utils/soundManager';
 import { useTheme } from '../utils/themeManager';
@@ -37,6 +39,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [musicMuted, setMusicMuted] = useState<boolean>(() => soundManager.isMusicMuted());
   const [usedCount, setUsedCount] = useState<number>(() => getUsedItemsCount());
   const [confirmReset, setConfirmReset] = useState(false);
+  const [showAudioGuide, setShowAudioGuide] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -206,10 +209,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
                 <div className="min-w-0">
                   <div className="text-sm sm:text-base font-black text-[#1E293B] dark:text-white">
-                    موسيقى التحدي والخلفية
+                    موسيقى الخلفية
                   </div>
                   <div className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8]">
-                    {musicMuted ? 'مقفولة في الألعاب' : 'شغالة أثناء اللعب الحماسي'}
+                    {musicMuted ? 'متوقفة حالياً — اضغط للتشغيل' : 'شغالة بهدوء في الخلفية والألعاب'}
                   </div>
                 </div>
               </div>
@@ -220,7 +223,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                 }`}
               >
-                {musicMuted ? 'مقفولة' : 'شغالة'}
+                {musicMuted ? 'إيقاف' : 'تشغيل'}
               </span>
             </button>
 
@@ -309,6 +312,62 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 تصفير
               </span>
             </button>
+
+            {/* External Audio Assets Directory Guide */}
+            <div className="rounded-2xl qada-card overflow-hidden">
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.play('click');
+                  setShowAudioGuide((prev) => !prev);
+                }}
+                className="w-full min-h-[54px] px-4 py-3 flex items-center justify-between gap-3 text-right"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                    <FileAudio className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm sm:text-base font-black text-[#1E293B] dark:text-white">
+                      دليل ملفات الصوت والموسيقى
+                    </div>
+                    <div dir="ltr" className="text-[11px] font-bold text-[#64748B] dark:text-[#94A3B8] truncate">
+                      {AUDIO_BASE_FOLDER} ({AUDIO_DESCRIPTORS.length} ملف)
+                    </div>
+                  </div>
+                </div>
+                <span className="text-xs font-black text-indigo-600 dark:text-indigo-400 shrink-0">
+                  {showAudioGuide ? 'إخفاء' : 'عرض'}
+                </span>
+              </button>
+
+              {showAudioGuide && (
+                <div className="px-4 pb-4 pt-1 border-t border-[#E7DEC8]/70 dark:border-white/10 text-right animate-card-enter">
+                  <p className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8] mb-2 leading-relaxed">
+                    حط ملفات الـ MP3 بالأسماء دي جوه الفولدر <span dir="ltr" className="font-mono text-indigo-600 dark:text-indigo-300">{AUDIO_BASE_FOLDER}</span> وهتشتغل تلقائياً من غير أي كود إضافي:
+                  </p>
+                  <div className="max-h-44 overflow-y-auto rounded-xl bg-[#FFF9F0] dark:bg-[#0F172A] border border-[#E7DEC8] dark:border-[#334155] p-2.5 flex flex-col gap-1.5">
+                    {AUDIO_DESCRIPTORS.map((item) => (
+                      <div
+                        key={item.key}
+                        className="flex items-center justify-between gap-2 text-[11px] border-b border-[#E7DEC8]/40 dark:border-white/5 pb-1 last:border-b-0 last:pb-0"
+                      >
+                        <span className="font-bold text-[#475569] dark:text-[#CBD5E1] truncate">
+                          {item.category === 'music' ? '🎵 ' : '🔊 '}
+                          {item.labelAr}
+                        </span>
+                        <span
+                          dir="ltr"
+                          className="font-mono font-black text-[#1E293B] dark:text-amber-300 shrink-0"
+                        >
+                          {item.filename}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
 
             {toast && (
               <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 px-3 py-2 text-center text-xs font-black text-emerald-700 dark:text-emerald-300">

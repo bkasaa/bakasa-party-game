@@ -24,6 +24,7 @@ interface TankBattleGameProps {
   players: ArcadePlayer[];
   onApplyDeltas: (deltas: ArcadeDelta[]) => void;
   onExitToArcadeHub: () => void;
+  onTournamentFinish?: (deltas: ArcadeDelta[]) => void;
 }
 
 type MatchPhase =
@@ -192,6 +193,7 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
   players,
   onApplyDeltas,
   onExitToArcadeHub,
+  onTournamentFinish,
 }) => {
   const arenaWrapperRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -232,6 +234,8 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
   const shockwavesRef = useRef<Shockwave[]>([]);
   const nextEntityIdRef = useRef<number>(1);
   const roundEndedRef = useRef<boolean>(false);
+  const finishScheduledRef = useRef<boolean>(false);
+  const finishDelayTimerRef = useRef<number | null>(null);
   const seriesScoresRef = useRef<Record<string, number>>({});
   seriesScoresRef.current = seriesScores;
   const timerRef = useRef<number | null>(null);
@@ -243,6 +247,10 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
+    if (finishDelayTimerRef.current !== null) {
+      window.clearTimeout(finishDelayTimerRef.current);
+      finishDelayTimerRef.current = null;
+    }
   }, []);
 
   useEffect(() => () => clearTimer(), [clearTimer]);
@@ -250,6 +258,11 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
   const spawnRoundWorld = useCallback(
     (roundIdx: number) => {
       roundEndedRef.current = false;
+      finishScheduledRef.current = false;
+      if (finishDelayTimerRef.current !== null) {
+        window.clearTimeout(finishDelayTimerRef.current);
+        finishDelayTimerRef.current = null;
+      }
       joyVecRef.current = {};
       fireQueueRef.current = {};
       bulletsRef.current = [];
@@ -660,9 +673,13 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
 
         // Check survival win condition
         const aliveTanks = tanksRef.current.filter((t) => t.alive);
-        if (aliveTanks.length <= 1) {
+        if (aliveTanks.length <= 1 && !finishScheduledRef.current) {
+          finishScheduledRef.current = true;
           const winnerId = aliveTanks[0]?.playerId ?? null;
-          window.setTimeout(() => finishRound(winnerId), 650);
+          finishDelayTimerRef.current = window.setTimeout(() => {
+            finishDelayTimerRef.current = null;
+            finishRound(winnerId);
+          }, 650);
         }
       }
 
@@ -691,11 +708,21 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.save();
-          // Desert & Steel Tactical Arena Ground
-          ctx.fillStyle = '#1E2433';
+          // Desert & Steel Tactical Arena Ground with ambient spotlight vignette
+          const floorGrad = ctx.createRadialGradient(
+            ARENA_W / 2,
+            ARENA_H / 2,
+            40,
+            ARENA_W / 2,
+            ARENA_H / 2,
+            ARENA_H * 0.72
+          );
+          floorGrad.addColorStop(0, '#273248');
+          floorGrad.addColorStop(1, '#141926');
+          ctx.fillStyle = floorGrad;
           ctx.fillRect(0, 0, ARENA_W, ARENA_H);
 
-          ctx.strokeStyle = 'rgba(255,255,255,0.045)';
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.055)';
           ctx.lineWidth = 1;
           for (let gx = 40; gx < ARENA_W; gx += 40) {
             ctx.beginPath();
@@ -710,10 +737,20 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
             ctx.stroke();
           }
 
-          // Arena metallic border
-          ctx.strokeStyle = '#475569';
-          ctx.lineWidth = 10;
+          // Center tactical compass ring
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(ARENA_W / 2, ARENA_H / 2, 74, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Arena metallic double-bevel border
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 12;
           ctx.strokeRect(5, 5, ARENA_W - 10, ARENA_H - 10);
+          ctx.strokeStyle = '#64748B';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(10, 10, ARENA_W - 20, ARENA_H - 20);
 
           // Tread marks
           for (const tr of treadsRef.current) {
@@ -721,39 +758,67 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
             ctx.globalAlpha = tr.alpha;
             ctx.translate(tr.x, tr.y);
             ctx.rotate(tr.angle);
-            ctx.fillStyle = '#0F172A';
+            ctx.fillStyle = '#090D16';
             ctx.fillRect(-6, -13, 12, 4);
             ctx.fillRect(-6, 9, 12, 4);
             ctx.restore();
           }
 
-          // Steel walls with rivets
+          // Brushed steel walls with top highlight, shadow & 4 corner rivets
           for (const w of wallsRef.current) {
-            ctx.fillStyle = '#475569';
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+            ctx.beginPath();
+            ctx.roundRect(w.x + 3, w.y + 4, w.w, w.h, 6);
+            ctx.fill();
+
+            const wallGrad = ctx.createLinearGradient(w.x, w.y, w.x, w.y + w.h);
+            wallGrad.addColorStop(0, '#64748B');
+            wallGrad.addColorStop(0.5, '#475569');
+            wallGrad.addColorStop(1, '#334155');
+            ctx.fillStyle = wallGrad;
             ctx.strokeStyle = '#94A3B8';
             ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.roundRect(w.x, w.y, w.w, w.h, 6);
             ctx.fill();
             ctx.stroke();
-            ctx.fillStyle = '#CBD5E1';
-            ctx.beginPath();
-            ctx.arc(w.x + 7, w.y + 7, 2.2, 0, Math.PI * 2);
-            ctx.arc(w.x + w.w - 7, w.y + w.h - 7, 2.2, 0, Math.PI * 2);
-            ctx.fill();
+
+            ctx.fillStyle = 'rgba(255,255,255,0.18)';
+            ctx.fillRect(w.x + 4, w.y + 3, Math.max(4, w.w - 8), 3);
+
+            ctx.fillStyle = '#E2E8F0';
+            for (const [rx, ry] of [
+              [w.x + 7, w.y + 7],
+              [w.x + w.w - 7, w.y + 7],
+              [w.x + 7, w.y + w.h - 7],
+              [w.x + w.w - 7, w.y + w.h - 7],
+            ]) {
+              ctx.beginPath();
+              ctx.arc(rx, ry, 2.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
 
-          // Wooden crates
+          // Rich wooden crates with plank shading & damage cracks
           for (const c of cratesRef.current) {
-            ctx.fillStyle = c.hp === 2 ? '#B45309' : '#92400E';
+            ctx.fillStyle = 'rgba(0,0,0,0.32)';
+            ctx.beginPath();
+            ctx.roundRect(c.x + 3, c.y + 4, c.w, c.h, 4);
+            ctx.fill();
+
+            const crateGrad = ctx.createLinearGradient(c.x, c.y, c.x + c.w, c.y + c.h);
+            crateGrad.addColorStop(0, c.hp === 2 ? '#D97706' : '#B45309');
+            crateGrad.addColorStop(1, c.hp === 2 ? '#92400E' : '#78350F');
+            ctx.fillStyle = crateGrad;
             ctx.strokeStyle = '#F59E0B';
             ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.roundRect(c.x, c.y, c.w, c.h, 4);
             ctx.fill();
             ctx.stroke();
+
             ctx.strokeStyle = '#FDE68A';
-            ctx.lineWidth = 1.5;
+            ctx.lineWidth = 1.6;
             ctx.beginPath();
             ctx.moveTo(c.x + 4, c.y + 4);
             ctx.lineTo(c.x + c.w - 4, c.y + c.h - 4);
@@ -762,20 +827,24 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
             ctx.stroke();
           }
 
-          // Power-ups
+          // Power-ups with soft neon aura
           for (const pu of powerUpsRef.current) {
             const pulse = 1 + Math.sin(now / 150) * 0.1;
+            const glowColor =
+              pu.kind === 'shield' ? '#0EA5E9' : pu.kind === 'triple' ? '#8B5CF6' : '#F59E0B';
             ctx.save();
             ctx.translate(pu.x, pu.y);
             ctx.scale(pulse, pulse);
-            ctx.fillStyle =
-              pu.kind === 'shield' ? '#0EA5E9' : pu.kind === 'triple' ? '#8B5CF6' : '#F59E0B';
+            ctx.shadowColor = glowColor;
+            ctx.shadowBlur = 14;
+            ctx.fillStyle = glowColor;
             ctx.strokeStyle = '#FFFFFF';
             ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.arc(0, 0, 14, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
+            ctx.shadowBlur = 0;
             ctx.font = '14px sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -783,19 +852,23 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
             ctx.restore();
           }
 
-          // Bullets
+          // Bullets with bright plasma core
           for (const b of bulletsRef.current) {
             ctx.save();
             ctx.fillStyle = b.color;
             ctx.shadowColor = b.color;
-            ctx.shadowBlur = 10;
+            ctx.shadowBlur = 12;
             ctx.beginPath();
             ctx.arc(b.x, b.y, BULLET_RADIUS, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, BULLET_RADIUS * 0.45, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
           }
 
-          // Tanks
+          // Detailed Armored Tanks
           for (const t of tanksRef.current) {
             if (!t.alive) continue;
             const ap = players.find((p) => p.id === t.playerId);
@@ -805,6 +878,12 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
 
             ctx.save();
             ctx.translate(t.x, t.y);
+
+            // Ground shadow
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+            ctx.beginPath();
+            ctx.ellipse(2, 4, 20, 18, 0, 0, Math.PI * 2);
+            ctx.fill();
 
             // Subtle reload cooldown ring around tank after firing
             if (t.fireCooldownUntil > now && t.fireCooldownTotal > 0) {
@@ -835,9 +914,9 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
 
             ctx.rotate(t.angle);
 
-            // Subtle directional aim arrow/sight while dragging joystick
+            // Directional aim sight while dragging joystick
             if (joy && joy.active && joy.pull >= 0.18 && phase === 'PLAYING') {
-              const sightStart = 27;
+              const sightStart = 28;
               const sightEnd = sightStart + 24 + joy.pull * 24;
               ctx.save();
               ctx.strokeStyle = 'rgba(253, 224, 71, 0.78)';
@@ -859,12 +938,23 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
               ctx.restore();
             }
 
-            // Caterpillar tracks
+            // Segmented caterpillar tracks with lug cleats
             ctx.fillStyle = '#0F172A';
-            ctx.fillRect(-16, -18, 32, 7);
-            ctx.fillRect(-16, 11, 32, 7);
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.roundRect(-17, -18, 34, 7, 2);
+            ctx.roundRect(-17, 11, 34, 7, 2);
+            ctx.fill();
+            ctx.stroke();
 
-            // Hull
+            ctx.fillStyle = '#475569';
+            for (let lx = -13; lx <= 11; lx += 6) {
+              ctx.fillRect(lx, -17.5, 2.5, 6);
+              ctx.fillRect(lx, 11.5, 2.5, 6);
+            }
+
+            // Armored hull with specular center stripe
             ctx.fillStyle = now < t.hitFlashUntil ? '#FFFFFF' : theme.hex;
             ctx.strokeStyle = '#0F172A';
             ctx.lineWidth = 2.5;
@@ -873,20 +963,37 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
             ctx.fill();
             ctx.stroke();
 
-            // Turret & Cannon barrel
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+            ctx.fillRect(-10, -8, 20, 4);
+
+            // Cannon barrel + reinforced muzzle tip
             ctx.fillStyle = '#1E293B';
+            ctx.strokeStyle = '#0F172A';
+            ctx.lineWidth = 1.5;
             ctx.fillRect(4, -3.5, 21, 7);
+            ctx.strokeRect(4, -3.5, 21, 7);
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(21, -4.5, 5, 9);
+
+            // Armored turret cupola
             ctx.fillStyle = theme.darkHex;
+            ctx.lineWidth = 2.2;
             ctx.beginPath();
-            ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+            ctx.arc(0, 0, 9, 0, Math.PI * 2);
             ctx.fill();
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(-1, -1, 5.2, 0, Math.PI * 2);
             ctx.stroke();
 
             // Muzzle flash
             if (now < t.muzzleFlashUntil) {
               ctx.fillStyle = '#FEF08A';
               ctx.beginPath();
-              ctx.arc(27, 0, 7, 0, Math.PI * 2);
+              ctx.arc(28, 0, 7.5, 0, Math.PI * 2);
               ctx.fill();
             }
             ctx.restore();
@@ -897,8 +1004,8 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
                 ctx.fillStyle = h < t.hp ? '#10B981' : '#334155';
                 ctx.strokeStyle = '#0F172A';
                 ctx.lineWidth = 1;
-                ctx.fillRect(t.x - 14 + h * 10, t.y - 28, 8, 4.5);
-                ctx.strokeRect(t.x - 14 + h * 10, t.y - 28, 8, 4.5);
+                ctx.fillRect(t.x - 14 + h * 10, t.y - 29, 8, 4.5);
+                ctx.strokeRect(t.x - 14 + h * 10, t.y - 29, 8, 4.5);
               }
             }
           }
@@ -1024,6 +1131,7 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
           summaryHeadline={finalHeadline}
           onNewRound={() => setPhase('SETUP')}
           onBackToArcadeHub={onExitToArcadeHub}
+          onTournamentNext={onTournamentFinish ? () => onTournamentFinish(finalDeltas) : undefined}
         />
       </div>
     );
@@ -1153,22 +1261,40 @@ const TankCornerController: React.FC<TankCornerControllerProps> = ({
 }) => {
   const theme = ARCADE_COLORS[player.colorId];
   const baseRef = useRef<HTMLDivElement>(null);
+  const knobElRef = useRef<HTMLDivElement>(null);
   const pointerIdRef = useRef<number | null>(null);
   const maxPullRef = useRef<number>(0);
-  const [knob, setKnob] = useState<{ x: number; y: number; active: boolean }>({
-    x: 0,
-    y: 0,
-    active: false,
-  });
+  const rectCacheRef = useRef<{ cx: number; cy: number; maxR: number } | null>(null);
   const isTop = slot === 'top-left' || slot === 'top-right';
 
+  const applyKnobDom = (x: number, y: number, active: boolean) => {
+    const knobEl = knobElRef.current;
+    if (knobEl) {
+      knobEl.style.transition = active ? 'none' : 'transform 150ms ease';
+      knobEl.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${active ? 1.08 : 1})`;
+    }
+    const baseEl = baseRef.current;
+    if (baseEl) {
+      baseEl.style.backgroundColor = active
+        ? 'rgba(15, 23, 42, 0.9)'
+        : 'rgba(2, 6, 23, 0.75)';
+    }
+  };
+
   const updateFromPointer = (clientX: number, clientY: number) => {
-    const el = baseRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const maxR = rect.width * 0.38;
+    let cached = rectCacheRef.current;
+    if (!cached) {
+      const el = baseRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      cached = {
+        cx: rect.left + rect.width / 2,
+        cy: rect.top + rect.height / 2,
+        maxR: rect.width * 0.38,
+      };
+      rectCacheRef.current = cached;
+    }
+    const { cx, cy, maxR } = cached;
     let dx = clientX - cx;
     let dy = clientY - cy;
     const d = Math.hypot(dx, dy);
@@ -1178,17 +1304,27 @@ const TankCornerController: React.FC<TankCornerControllerProps> = ({
       dx = (dx / d) * maxR;
       dy = (dy / d) * maxR;
     }
-    setKnob({ x: dx, y: dy, active: true });
+    applyKnobDom(dx, dy, true);
     onMove(dx / maxR, dy / maxR, true, pull);
   };
 
-  const releaseStick = (shouldFire: boolean) => {
+  const releaseStick = (shouldFire: boolean, el?: HTMLDivElement | null, pid?: number) => {
     if (shouldFire && maxPullRef.current >= 0.24) {
       onFire();
     }
+    if (el && pid !== undefined) {
+      try {
+        if (el.hasPointerCapture(pid)) {
+          el.releasePointerCapture(pid);
+        }
+      } catch {
+        // ignore
+      }
+    }
     pointerIdRef.current = null;
     maxPullRef.current = 0;
-    setKnob({ x: 0, y: 0, active: false });
+    rectCacheRef.current = null;
+    applyKnobDom(0, 0, false);
     onMove(0, 0, false, 0);
   };
 
@@ -1204,9 +1340,16 @@ const TankCornerController: React.FC<TankCornerControllerProps> = ({
         onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {
           e.preventDefault();
+          e.stopPropagation();
           if (pointerIdRef.current !== null) return;
           pointerIdRef.current = e.pointerId;
           maxPullRef.current = 0;
+          const rect = e.currentTarget.getBoundingClientRect();
+          rectCacheRef.current = {
+            cx: rect.left + rect.width / 2,
+            cy: rect.top + rect.height / 2,
+            maxR: rect.width * 0.38,
+          };
           try {
             e.currentTarget.setPointerCapture(e.pointerId);
           } catch {
@@ -1217,23 +1360,29 @@ const TankCornerController: React.FC<TankCornerControllerProps> = ({
         onPointerMove={(e) => {
           if (pointerIdRef.current !== e.pointerId) return;
           e.preventDefault();
+          e.stopPropagation();
           updateFromPointer(e.clientX, e.clientY);
         }}
         onPointerUp={(e) => {
           if (pointerIdRef.current !== e.pointerId) return;
           e.preventDefault();
-          releaseStick(true);
+          e.stopPropagation();
+          releaseStick(true, e.currentTarget, e.pointerId);
         }}
         onPointerCancel={(e) => {
-          if (pointerIdRef.current === e.pointerId) releaseStick(false);
+          if (pointerIdRef.current === e.pointerId) {
+            releaseStick(false, e.currentTarget, e.pointerId);
+          }
         }}
         onLostPointerCapture={() => {
           if (pointerIdRef.current !== null) releaseStick(false);
         }}
-        style={{ borderColor: theme.hex, touchAction: 'none' }}
-        className={`relative w-[84px] h-[84px] rounded-full border-[3px] shadow-[0_4px_0_rgba(0,0,0,0.4)] flex items-center justify-center shrink-0 transition-colors ${
-          knob.active ? 'bg-slate-900/90' : 'bg-slate-950/75'
-        }`}
+        style={{
+          borderColor: theme.hex,
+          backgroundColor: 'rgba(2, 6, 23, 0.75)',
+          touchAction: 'none',
+        }}
+        className="relative w-[84px] h-[84px] rounded-full border-[3px] shadow-[0_4px_0_rgba(0,0,0,0.4)] flex items-center justify-center shrink-0 transition-colors"
       >
         <span
           style={{ backgroundColor: theme.hex, color: theme.textOnColor }}
@@ -1245,13 +1394,12 @@ const TankCornerController: React.FC<TankCornerControllerProps> = ({
         </span>
 
         <div
+          ref={knobElRef}
           style={{
             backgroundColor: theme.hex,
-            transform: `translate3d(${knob.x}px, ${knob.y}px, 0) scale(${knob.active ? 1.08 : 1})`,
+            transform: 'translate3d(0px, 0px, 0) scale(1)',
           }}
-          className={`w-9 h-9 rounded-full border-[2.5px] border-white shadow-md pointer-events-none ${
-            knob.active ? '' : 'transition-transform duration-150'
-          }`}
+          className="w-9 h-9 rounded-full border-[2.5px] border-white shadow-md pointer-events-none"
         />
       </div>
     </div>

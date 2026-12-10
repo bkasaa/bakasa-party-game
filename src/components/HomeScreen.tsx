@@ -372,7 +372,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 soundManager.play('next');
                 onStartArcade();
               })}
-              className="group relative overflow-hidden w-full h-full min-h-[156px] rounded-3xl qada-btn-teal qada-spring-card text-white p-4 flex flex-col justify-between text-right hover:brightness-[1.04]"
+              className="group relative overflow-hidden w-full h-full min-h-[164px] rounded-3xl qada-btn-teal qada-spring-card text-white p-4 flex flex-col justify-between text-right hover:brightness-[1.04]"
             >
               <svg
                 aria-hidden="true"
@@ -414,7 +414,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 soundManager.play('next');
                 onStartFootball();
               })}
-              className="group relative overflow-hidden w-full h-full min-h-[156px] rounded-3xl qada-btn-pitch qada-spring-card text-white p-4 flex flex-col justify-between text-right hover:brightness-[1.06]"
+              className="group relative overflow-hidden w-full h-full min-h-[164px] rounded-3xl qada-btn-pitch qada-spring-card text-white p-4 flex flex-col justify-between text-right hover:brightness-[1.06]"
             >
               <svg
                 aria-hidden="true"
@@ -814,6 +814,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <div className="rounded-2xl bg-white/60 dark:bg-slate-900/50 border border-[#E7DEC8] dark:border-white/10 p-3 flex items-center gap-2.5">
                     <RichArcadeGameIcon id="soccer" className="w-6 h-6 shrink-0" />
                     <span><strong>كرة القدم 2D:</strong> مراوغة وشوت وزحلقة في ملعب أفقي بالفرق.</span>
+                  </div>
+                  <div className="rounded-2xl bg-white/60 dark:bg-slate-900/50 border border-[#E7DEC8] dark:border-white/10 p-3 flex items-center gap-2.5">
+                    <RichArcadeGameIcon id="street_soccer" className="w-6 h-6 shrink-0" />
+                    <span><strong>كورة الشارع 🔥:</strong> اسحب وصوّب وسيب للشوت مع قوى خاصة ونقط ×2 في آخر 15 ثانية!</span>
                   </div>
                   <div className="rounded-2xl bg-white/60 dark:bg-slate-900/50 border border-[#E7DEC8] dark:border-white/10 p-3 flex items-center gap-2.5">
                     <RichArcadeGameIcon id="stickman" className="w-6 h-6 shrink-0" />

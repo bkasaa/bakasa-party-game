@@ -25,6 +25,7 @@ interface StickmanBattleGameProps {
   players: ArcadePlayer[];
   onApplyDeltas: (deltas: ArcadeDelta[]) => void;
   onExitToArcadeHub: () => void;
+  onTournamentFinish?: (deltas: ArcadeDelta[]) => void;
 }
 
 type MatchPhase =
@@ -72,8 +73,8 @@ const WEAPONS: Record<WeaponId, WeaponMeta> = {
     name: 'قبضة وركلة',
     emoji: '👊',
     damage: 11,
-    knockback: 315,
-    reach: 30,
+    knockback: 340,
+    reach: 38,
     cooldown: 0.24,
   },
   saber: {
@@ -81,8 +82,8 @@ const WEAPONS: Record<WeaponId, WeaponMeta> = {
     name: 'سيف الليزر',
     emoji: '⚔️',
     damage: 16,
-    knockback: 390,
-    reach: 54,
+    knockback: 420,
+    reach: 66,
     cooldown: 0.28,
   },
   hammer: {
@@ -90,8 +91,8 @@ const WEAPONS: Record<WeaponId, WeaponMeta> = {
     name: 'المطرقة العملاقة',
     emoji: '🔨',
     damage: 25,
-    knockback: 570,
-    reach: 56,
+    knockback: 610,
+    reach: 68,
     cooldown: 0.48,
   },
   blaster: {
@@ -99,8 +100,8 @@ const WEAPONS: Record<WeaponId, WeaponMeta> = {
     name: 'مسدس الليزر',
     emoji: '🔫',
     damage: 14,
-    knockback: 310,
-    reach: 38,
+    knockback: 330,
+    reach: 44,
     cooldown: 0.44,
   },
   axe: {
@@ -108,18 +109,18 @@ const WEAPONS: Record<WeaponId, WeaponMeta> = {
     name: 'فأس المعركة',
     emoji: '🪓',
     damage: 20,
-    knockback: 465,
-    reach: 62,
+    knockback: 495,
+    reach: 74,
     cooldown: 0.36,
   },
   shield: {
     id: 'shield',
-    name: 'الدرع الصادم',
+    name: 'درع الحماية',
     emoji: '🛡️',
-    damage: 13,
-    knockback: 510,
-    reach: 48,
-    cooldown: 0.4,
+    damage: 0,
+    knockback: 0,
+    reach: 52,
+    cooldown: 0.35,
   },
 };
 
@@ -163,11 +164,17 @@ interface StickmanFighter {
   tilt: number;
   angVel: number;
   runCycle: number;
+  squashX: number;
+  squashY: number;
+  headSpringX: number;
+  headSpringY: number;
   onGround: boolean;
   wasOnGround: boolean;
   lastGroundedAt: number;
   jumpsLeft: number;
   jumpChargeSec: number;
+  jumpBufferUntil: number;
+  wasHoldingUp: boolean;
   koAt: number;
 }
 
@@ -447,11 +454,11 @@ function getWeaponWorldGeometry(f: StickmanFighter) {
   const reach = WEAPONS[f.weapon].reach;
   const sinT = Math.sin(f.tilt);
   const cosT = Math.cos(f.tilt);
-  const shoulderX = f.x + 12 * sinT;
-  const shoulderY = f.y - 12 * cosT;
+  const shoulderX = f.x + 16 * sinT;
+  const shoulderY = f.y - 16 * cosT;
   const ang = f.weaponWorldAngle;
-  const handX = shoulderX + Math.cos(ang) * 19;
-  const handY = shoulderY + Math.sin(ang) * 19;
+  const handX = shoulderX + Math.cos(ang) * 25;
+  const handY = shoulderY + Math.sin(ang) * 25;
   const tipX = handX + Math.cos(ang) * reach;
   const tipY = handY + Math.sin(ang) * reach;
   return { shoulderX, shoulderY, handX, handY, tipX, tipY, ang };
@@ -570,26 +577,29 @@ function drawWeapon(
     ctx.fill();
   } else if (weapon === 'shield') {
     const pulse = 1 + Math.sin(timeSec * 8) * 0.08;
+    const guardBoost = isSwinging ? 1.12 : 1;
     ctx.save();
+    ctx.shadowColor = '#38BDF8';
+    ctx.shadowBlur = 12;
     ctx.fillStyle = playerHex;
-    ctx.globalAlpha = 0.25;
+    ctx.globalAlpha = 0.28;
     ctx.beginPath();
-    ctx.arc(4, 0, 30 * pulse, -Math.PI * 0.65, Math.PI * 0.65);
+    ctx.arc(4, 0, 32 * pulse * guardBoost, -Math.PI * 0.65, Math.PI * 0.65);
     ctx.lineTo(4, 0);
     ctx.closePath();
     ctx.fill();
 
-    ctx.globalAlpha = 0.92;
+    ctx.globalAlpha = 0.95;
     ctx.strokeStyle = '#38BDF8';
-    ctx.lineWidth = 4.5;
+    ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.arc(4, 0, 30 * pulse, -Math.PI * 0.62, Math.PI * 0.62);
+    ctx.arc(4, 0, 32 * pulse * guardBoost, -Math.PI * 0.62, Math.PI * 0.62);
     ctx.stroke();
 
     ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.arc(4, 0, 27 * pulse, -Math.PI * 0.5, Math.PI * 0.5);
+    ctx.arc(4, 0, 28 * pulse * guardBoost, -Math.PI * 0.5, Math.PI * 0.5);
     ctx.stroke();
     ctx.restore();
   }
@@ -643,12 +653,12 @@ function drawStickmanFighter(
   }
 
   // Floating HP Bar + 12s Weapon Timer bar directly above head
-  const barW = 42;
-  const barH = 6.5;
+  const barW = 50;
+  const barH = 7;
   const hpRatio = Math.max(0, Math.min(1, f.hp / f.maxHp));
   const hpColor = hpRatio > 0.55 ? '#22C55E' : hpRatio > 0.28 ? '#F59E0B' : '#EF4444';
   const barX = f.x - barW * 0.5;
-  const barY = f.y - (f.isDucking ? 40 : 47);
+  const barY = f.y - (f.isDucking ? 58 : 70);
 
   ctx.save();
   ctx.fillStyle = '#0F172A';
@@ -673,11 +683,11 @@ function drawStickmanFighter(
     const wepRatio = Math.max(0, Math.min(1, (f.weaponExpiresAt - now) / WEAPON_DURATION_MS));
     ctx.fillStyle = '#0F172A';
     ctx.beginPath();
-    ctx.roundRect(barX, barY + barH + 2, barW, 3.5, 2);
+    ctx.roundRect(barX, barY + barH + 2, barW, 4, 2);
     ctx.fill();
     ctx.fillStyle = wepRatio > 0.3 ? '#38BDF8' : '#FB923C';
     ctx.beginPath();
-    ctx.roundRect(barX, barY + barH + 2, Math.max(2, barW * wepRatio), 3.5, 2);
+    ctx.roundRect(barX, barY + barH + 2, Math.max(2, barW * wepRatio), 4, 2);
     ctx.fill();
   }
   ctx.restore();
@@ -687,16 +697,16 @@ function drawStickmanFighter(
     const jumpProg = Math.min(1, f.jumpChargeSec / 1.5);
     ctx.save();
     ctx.strokeStyle = 'rgba(250, 204, 21, 0.25)';
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.arc(f.x, f.y - 4, 23, 0, Math.PI * 2);
+    ctx.arc(f.x, f.y - 6, 30, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.strokeStyle = '#FACC15';
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 4.5;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(f.x, f.y - 4, 23, -Math.PI / 2, -Math.PI / 2 + jumpProg * Math.PI * 2);
+    ctx.arc(f.x, f.y - 6, 30, -Math.PI / 2, -Math.PI / 2 + jumpProg * Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
@@ -706,18 +716,18 @@ function drawStickmanFighter(
     const chargeProg = Math.min(1, f.duckChargeSec / 3);
     ctx.save();
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 4.5;
     ctx.beginPath();
-    ctx.arc(f.x, f.y - 2, 29, 0, Math.PI * 2);
+    ctx.arc(f.x, f.y - 4, 38, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.strokeStyle = '#38BDF8';
     ctx.shadowColor = '#38BDF8';
     ctx.shadowBlur = 10;
-    ctx.lineWidth = 4.5;
+    ctx.lineWidth = 5;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(f.x, f.y - 2, 29, -Math.PI / 2, -Math.PI / 2 + chargeProg * Math.PI * 2);
+    ctx.arc(f.x, f.y - 4, 38, -Math.PI / 2, -Math.PI / 2 + chargeProg * Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
@@ -727,73 +737,85 @@ function drawStickmanFighter(
     const shieldRem = hasBubbleShield
       ? Math.max(0, (f.bubbleShieldUntil - now) / 2000)
       : Math.max(0, (f.invulnUntil - now) / 1000);
-    const pulseR = 32 + Math.sin(now * 0.018) * 2.2;
+    const pulseR = 40 + Math.sin(now * 0.018) * 2.6;
     ctx.save();
     ctx.shadowColor = hasBubbleShield ? '#22D3EE' : '#38BDF8';
-    ctx.shadowBlur = hasBubbleShield ? 16 : 8;
+    ctx.shadowBlur = hasBubbleShield ? 18 : 10;
     ctx.fillStyle = hasBubbleShield
       ? 'rgba(34, 211, 238, 0.22)'
       : 'rgba(56, 189, 248, 0.16)';
     ctx.beginPath();
-    ctx.arc(f.x, f.y - 4, pulseR, 0, Math.PI * 2);
+    ctx.arc(f.x, f.y - 6, pulseR, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.strokeStyle = hasBubbleShield ? '#67E8F9' : '#38BDF8';
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 3;
     ctx.stroke();
 
     // Countdown energy arc around bubble
     ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.2;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(f.x, f.y - 4, pulseR + 4, -Math.PI / 2, -Math.PI / 2 + shieldRem * Math.PI * 2);
+    ctx.arc(f.x, f.y - 6, pulseR + 4.5, -Math.PI / 2, -Math.PI / 2 + shieldRem * Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
 
-  // Articulated Stickman Body
+  // Articulated Bolder Elastic Stickman Body (~1.48x rich hero proportions with squash & stretch)
   ctx.save();
   ctx.globalAlpha = blinkAlpha;
-  ctx.translate(f.x, f.y + (f.isDucking ? 5 : 0));
+  ctx.translate(f.x, f.y + (f.isDucking ? 6 : -3));
   ctx.rotate(f.tilt);
+  ctx.scale(f.squashX * 1.1, f.squashY * 1.1);
 
-  const hipY = f.isDucking ? 9 : 6;
-  const shoulderY = f.isDucking ? -7 : -12;
-  const headY = f.isDucking ? -18 : -24;
+  const hipY = f.isDucking ? 12 : 8;
+  const shoulderY = f.isDucking ? -9 : -16;
+  const headY = (f.isDucking ? -23 : -33) + f.headSpringY;
+  const headX = f.headSpringX;
 
-  // Compute dynamic procedural leg poses (with snappy kick pose during bare-handed swing)
+  // Ambient foot shadow when grounded
+  if (f.onGround) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(0, 33, 18, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Compute dynamic procedural leg poses (elastic fluid stride + punch/kick reach)
   const isFistKick = f.weapon === 'fists' && isSwinging && f.swingDir < 0;
-  const speedNorm = Math.min(1, Math.abs(f.vx) / 210);
+  const speedNorm = Math.min(1, Math.abs(f.vx) / 235);
   const stride = f.onGround
-    ? Math.sin(f.runCycle) * (6 + 10 * speedNorm)
-    : Math.sin(timeSec * 12 + f.playerIdx) * (isRagdoll ? 12 : 5);
-  const liftA = f.onGround ? Math.max(0, Math.cos(f.runCycle)) * 4 * speedNorm : 3;
-  const liftB = f.onGround ? Math.max(0, -Math.cos(f.runCycle)) * 4 * speedNorm : 6;
+    ? Math.sin(f.runCycle) * (8 + 13 * speedNorm)
+    : Math.sin(timeSec * 12 + f.playerIdx) * (isRagdoll ? 16 : 6.5);
+  const liftA = f.onGround ? Math.max(0, Math.cos(f.runCycle)) * 5.5 * speedNorm : 4;
+  const liftB = f.onGround ? Math.max(0, -Math.cos(f.runCycle)) * 5.5 * speedNorm : 8;
 
-  const foot1X = isFistKick ? f.facing * 23 : stride;
-  const foot1Y = isFistKick ? 4 : 23 - liftA;
+  const foot1X = isFistKick ? f.facing * 32 : stride;
+  const foot1Y = isFistKick ? 6 : 31 - liftA;
   const foot2X = -stride;
-  const foot2Y = 23 - liftB;
+  const foot2Y = 31 - liftB;
 
-  const knee1X = foot1X * 0.55 + f.facing * 3;
+  const knee1X = foot1X * 0.55 + f.facing * 4.5;
   const knee1Y = (hipY + foot1Y) * 0.5;
-  const knee2X = foot2X * 0.55 + f.facing * 2;
+  const knee2X = foot2X * 0.55 + f.facing * 3;
   const knee2Y = (hipY + foot2Y) * 0.5;
 
   // Weapon arm in local space (uses clamped world angle when available)
   const localAim = f.weaponWorldAngle - f.tilt;
-  const elbowX = Math.cos(localAim - 0.15 * f.facing) * 10;
-  const elbowY = shoulderY + Math.sin(localAim - 0.15 * f.facing) * 10;
-  const handX = Math.cos(localAim) * 19;
-  const handY = shoulderY + Math.sin(localAim) * 19;
+  const elbowX = Math.cos(localAim - 0.16 * f.facing) * 14;
+  const elbowY = shoulderY + Math.sin(localAim - 0.16 * f.facing) * 14;
+  const handX = Math.cos(localAim) * 26;
+  const handY = shoulderY + Math.sin(localAim) * 26;
 
   // Off-hand counterbalance arm
   const offAngle = isRagdoll
     ? localAim + Math.PI * 0.8 + Math.sin(timeSec * 14) * 0.5
-    : Math.PI * 0.5 + f.facing * (0.65 + Math.sin(f.runCycle) * 0.35 * speedNorm);
-  const offHandX = Math.cos(offAngle) * 15;
-  const offHandY = shoulderY + Math.sin(offAngle) * 15;
+    : Math.PI * 0.5 + f.facing * (0.68 + Math.sin(f.runCycle) * 0.42 * speedNorm);
+  const offHandX = Math.cos(offAngle) * 21;
+  const offHandY = shoulderY + Math.sin(offAngle) * 21;
 
   const strokeLimbs = (color: string, width: number) => {
     ctx.strokeStyle = color;
@@ -801,10 +823,10 @@ function drawStickmanFighter(
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    // Torso
+    // Torso (slightly curved/elastic spine toward headSpringX)
     ctx.beginPath();
-    ctx.moveTo(0, shoulderY);
-    ctx.lineTo(0, hipY);
+    ctx.moveTo(0, hipY);
+    ctx.quadraticCurveTo(headX * 0.35, (shoulderY + hipY) * 0.5, headX * 0.5, shoulderY);
     ctx.stroke();
 
     // Legs
@@ -819,45 +841,107 @@ function drawStickmanFighter(
 
     // Off arm
     ctx.beginPath();
-    ctx.moveTo(0, shoulderY);
+    ctx.moveTo(headX * 0.4, shoulderY);
     ctx.lineTo(offHandX, offHandY);
     ctx.stroke();
 
     // Weapon arm
     ctx.beginPath();
-    ctx.moveTo(0, shoulderY);
+    ctx.moveTo(headX * 0.4, shoulderY);
     ctx.lineTo(elbowX, elbowY);
     ctx.lineTo(handX, handY);
     ctx.stroke();
   };
 
-  // Dark outline pass
-  strokeLimbs('#0F172A', 9.2);
+  // Bold dark outline pass
+  strokeLimbs('#0F172A', 12.8);
   // Bright fighter color pass
-  strokeLimbs(bodyColor, 5.4);
+  strokeLimbs(bodyColor, 7.6);
+  // Subtle bright center highlight for crisp volume
+  strokeLimbs('rgba(255,255,255,0.22)', 2.4);
 
   // Secondary off-hand lightsaber for dual-saber look!
   if (f.weapon === 'saber') {
     drawWeapon(ctx, 'saber', offHandX, offHandY, offAngle, bodyColor, timeSec, isSwinging);
   }
 
-  // Primary weapon
-  drawWeapon(ctx, f.weapon, handX, handY, localAim, bodyColor, timeSec, isSwinging);
+  // Primary weapon (pass active guard flag for shield pulse)
+  drawWeapon(
+    ctx,
+    f.weapon,
+    handX,
+    handY,
+    localAim,
+    bodyColor,
+    timeSec,
+    isSwinging || f.shieldActiveUntil > now
+  );
 
-  // Head
+  // Trailing Fighter Headband Ribbons
+  const ribbonDir = -f.facing;
+  const flutter = Math.sin(timeSec * 14 + f.playerIdx * 2) * (2.5 + speedNorm * 4);
+  ctx.save();
+  ctx.strokeStyle = '#0F172A';
+  ctx.lineWidth = 5.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(headX + ribbonDir * 9, headY - 3);
+  ctx.quadraticCurveTo(headX + ribbonDir * 19, headY - 7 + flutter, headX + ribbonDir * 27, headY - 2 - flutter * 0.6);
+  ctx.stroke();
+  ctx.strokeStyle = '#FACC15';
+  ctx.lineWidth = 2.8;
+  ctx.stroke();
+  ctx.restore();
+
+  // Bold Elastic Head
   ctx.fillStyle = bodyColor;
   ctx.strokeStyle = '#0F172A';
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = 3.4;
   ctx.beginPath();
-  ctx.arc(0, headY, 9.5, 0, Math.PI * 2);
+  ctx.arc(headX, headY, 13.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Expressive Eye dot
-  ctx.fillStyle = '#0F172A';
+  // Headband strip across forehead
+  ctx.strokeStyle = '#FACC15';
+  ctx.lineWidth = 3.6;
   ctx.beginPath();
-  ctx.arc(f.facing * 4, headY - 1, 1.8, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.arc(headX, headY, 12.2, -Math.PI * 0.78, -Math.PI * 0.22);
+  ctx.stroke();
+
+  // Expressive Eyes & Brows
+  const eyeX = headX + f.facing * 5.6;
+  const eyeY = headY - 1.2;
+  if (isRagdoll || isFlashing) {
+    // Dizzy/impact X-eyes
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(eyeX - 2.6, eyeY - 2.6);
+    ctx.lineTo(eyeX + 2.6, eyeY + 2.6);
+    ctx.moveTo(eyeX + 2.6, eyeY - 2.6);
+    ctx.lineTo(eyeX - 2.6, eyeY + 2.6);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#0F172A';
+    ctx.beginPath();
+    ctx.arc(eyeX, eyeY, 2.7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(eyeX + f.facing * 0.7, eyeY - 0.8, 0.9, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Fierce determined brow when attacking
+    if (isSwinging || f.jumpChargeSec > 0.1) {
+      ctx.strokeStyle = '#0F172A';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(eyeX - 3.5, eyeY - 5);
+      ctx.lineTo(eyeX + 3.5, eyeY - 3.2);
+      ctx.stroke();
+    }
+  }
 
   ctx.restore();
 }
@@ -1344,6 +1428,7 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
   players,
   onApplyDeltas,
   onExitToArcadeHub,
+  onTournamentFinish,
 }) => {
   const [roundNum, setRoundNum] = useState<number>(1);
   const [totalRounds, setTotalRounds] = useState<number>(3);
@@ -1365,7 +1450,6 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
   const [summaryText, setSummaryText] = useState<string>('');
   const [showExitConfirm, setShowExitConfirm] = useState<boolean>(false);
   const [muted, setMuted] = useState<boolean>(() => soundManager.isMuted());
-  const [, setJoyRenderTick] = useState<number>(0);
 
   const arenaRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1381,6 +1465,8 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
   const bannersRef = useRef<FloatingBanner[]>([]);
   const planksRef = useRef<BridgePlank[]>([]);
   const joysticksRef = useRef<StickJoystick[]>(players.map(() => createEmptyJoystick()));
+  const joyRingRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const joyKnobRefs = useRef<Array<HTMLDivElement | null>>([]);
   const joyRectCacheRef = useRef<Array<{ cx: number; cy: number; ox: number; oy: number } | null>>(
     players.map(() => null)
   );
@@ -1580,11 +1666,17 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
         tilt: 0,
         angVel: 0,
         runCycle: idx * 1.1,
+        squashX: 1,
+        squashY: 1,
+        headSpringX: 0,
+        headSpringY: 0,
         onGround: false,
         wasOnGround: false,
         lastGroundedAt: 0,
         jumpsLeft: 2,
         jumpChargeSec: 0,
+        jumpBufferUntil: 0,
+        wasHoldingUp: false,
         koAt: 0,
       };
     });
@@ -1597,6 +1689,17 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
     lightningRef.current = [];
     bannersRef.current = [];
     joysticksRef.current = players.map(() => createEmptyJoystick());
+    players.forEach((_, i) => {
+      const knobEl = joyKnobRefs.current[i];
+      if (knobEl) {
+        knobEl.style.transition = 'transform 150ms ease';
+        knobEl.style.transform = 'translate3d(0px, 0px, 0) scale(1)';
+      }
+      const ringEl = joyRingRefs.current[i];
+      if (ringEl) {
+        ringEl.style.backgroundColor = 'rgba(15, 23, 42, 0.52)';
+      }
+    });
     joyRectCacheRef.current = players.map(() => null);
     hitStopUntilRef.current = 0;
     screenShakeRef.current = 0;
@@ -1960,10 +2063,10 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
       }
 
       const platforms = getMapPlatforms(mapId, w, h, planksRef.current, now);
-      const gravity = 910;
-      const footOffset = 23;
+      const gravity = 1040;
+      const footOffset = 31;
 
-      // 1. Weapon 12s expiration + Movement, platform collisions, coyote time & PD upright balance
+      // 1. Weapon 12s expiration + Movement, platform collisions, elastic squash/stretch & PD upright balance
       for (const f of fightersRef.current) {
         if (!f.alive) continue;
 
@@ -1972,7 +2075,7 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
           f.weaponExpiresAt = 0;
           bannersRef.current.push({
             x: f.x,
-            y: f.y - 42,
+            y: f.y - 52,
             text: 'انتهى السلاح! 👊',
             color: '#FDE047',
             life: 1.0,
@@ -1981,9 +2084,15 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
 
         const joy = joysticksRef.current[f.playerIdx];
         const isRagdoll = f.ragdollUntil > now;
-        const canCoyoteJump = f.onGround || (now - f.lastGroundedAt <= 115 && f.jumpsLeft === 2);
-        const moveAccel = f.onGround ? (mapId === 'ice' ? 480 : 1480) : 820;
-        const maxRun = mapId === 'ice' ? 280 : 246;
+        const canCoyoteJump = f.onGround || now - f.lastGroundedAt <= 135;
+        const moveAccel = f.onGround ? (mapId === 'ice' ? 540 : 1680) : 960;
+        const maxRun = mapId === 'ice' ? 305 : 275;
+
+        const holdingJumpUp = Boolean(!isRagdoll && joy && joy.mag > 0.44 && joy.dy < -0.58);
+        if (holdingJumpUp && !f.wasHoldingUp) {
+          f.jumpBufferUntil = now + 145;
+        }
+        f.wasHoldingUp = holdingJumpUp;
 
         if (joy && joy.mag > 0.06) {
           if (!isRagdoll) {
@@ -1994,33 +2103,54 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
             }
           }
           f.aimAngle = Math.atan2(joy.dy, joy.dx);
+        }
 
-          // Unlimited 1.5-second continuous upward hold jump (ground or mid-air)
-          const holdingJumpUp = !isRagdoll && joy.mag > 0.45 && joy.dy < -0.6;
-          if (holdingJumpUp) {
-            f.jumpChargeSec += dt;
-            if (f.jumpChargeSec >= 1.5) {
-              f.jumpChargeSec = 0;
-              const isGroundJump = f.onGround || now - f.lastGroundedAt <= 115;
-              f.vy = isGroundJump ? -495 : -455;
-              f.onGround = false;
-              soundManager.play('bounce');
-              triggerHaptic(22);
-              spawnDust(f.x, f.y + 22, 7);
-              spawnSparks(f.x, f.y + 18, '#FACC15', 5);
-              if (!isGroundJump) {
-                shockwavesRef.current.push({
-                  x: f.x,
-                  y: f.y + 20,
-                  radius: 6,
-                  maxRadius: 28,
-                  color: '#FACC15',
-                  life: 0.75,
-                });
-              }
-            }
-          } else {
+        // Responsive buffered ground/coyote jump + double jump + aerial boost hold
+        const wantsJumpNow = !isRagdoll && (now <= f.jumpBufferUntil || (holdingJumpUp && f.onGround));
+        if (wantsJumpNow && (canCoyoteJump || (holdingJumpUp && !f.wasHoldingUp && f.jumpsLeft > 0))) {
+          const isGroundJump = canCoyoteJump;
+          if (isGroundJump || f.jumpsLeft > 0) {
+            f.vy = isGroundJump ? -585 : -530;
+            f.onGround = false;
+            f.jumpsLeft = Math.max(0, (isGroundJump ? 2 : f.jumpsLeft) - 1);
+            f.jumpBufferUntil = 0;
             f.jumpChargeSec = 0;
+            // Elastic vertical stretch on jump takeoff
+            f.squashX = 0.82;
+            f.squashY = 1.24;
+            soundManager.play('bounce');
+            triggerHaptic(20);
+            spawnDust(f.x, f.y + footOffset - 2, 6);
+            spawnSparks(f.x, f.y + footOffset - 6, '#FACC15', 5);
+            if (!isGroundJump) {
+              shockwavesRef.current.push({
+                x: f.x,
+                y: f.y + footOffset - 4,
+                radius: 8,
+                maxRadius: 34,
+                color: '#FACC15',
+                life: 0.75,
+              });
+            }
+          }
+        } else if (holdingJumpUp && !f.onGround) {
+          f.jumpChargeSec += dt;
+          if (f.jumpChargeSec >= 1.15) {
+            f.jumpChargeSec = 0;
+            f.vy = -520;
+            f.squashX = 0.84;
+            f.squashY = 1.2;
+            soundManager.play('bounce');
+            triggerHaptic(18);
+            spawnDust(f.x, f.y + footOffset - 2, 5);
+            shockwavesRef.current.push({
+              x: f.x,
+              y: f.y + footOffset - 4,
+              radius: 8,
+              maxRadius: 34,
+              color: '#FACC15',
+              life: 0.75,
+            });
           }
         } else {
           f.jumpChargeSec = 0;
@@ -2089,34 +2219,35 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
           f.vx = Math.sign(f.vx) * Math.max(maxRun, Math.abs(f.vx) * 0.93);
         }
 
-        // Gravity & integration
-        f.vy += gravity * dt;
+        // Crisp Fall Gravity Multiplier + integration
+        const effectiveGravity = f.vy > 0 ? gravity * 1.48 : gravity;
+        f.vy += effectiveGravity * dt;
         const prevX = f.x;
         const prevY = f.y;
         f.x += f.vx * dt;
         f.y += f.vy * dt;
 
         // Horizontal soft bounds
-        if (f.x < 18) {
-          f.x = 18;
+        if (f.x < 22) {
+          f.x = 22;
           f.vx = Math.abs(f.vx) * 0.4;
-        } else if (f.x > w - 18) {
-          f.x = w - 18;
+        } else if (f.x > w - 22) {
+          f.x = w - 22;
           f.vx = -Math.abs(f.vx) * 0.4;
         }
 
         // Ceiling soft clamp
-        if (f.y < 36) {
-          f.y = 36;
+        if (f.y < 44) {
+          f.y = 44;
           if (f.vy < 0) f.vy = 0;
         }
 
         // Solid side-wall blocking on thick terrain blocks (icebergs & volcano ledges)
         if (mapId === 'ice' || mapId === 'volcano') {
-          const fighterHalfW = 11;
+          const fighterHalfW = 14;
           for (const plat of platforms) {
             if (plat.h < 50) continue; // thin bridges only block from top
-            const torsoInBlockY = f.y + footOffset > plat.y + 8 && f.y - 16 < plat.y + plat.h;
+            const torsoInBlockY = f.y + footOffset > plat.y + 8 && f.y - 22 < plat.y + plat.h;
             if (torsoInBlockY && f.x + fighterHalfW > plat.x && f.x - fighterHalfW < plat.x + plat.w) {
               if (prevX + fighterHalfW <= plat.x + 6) {
                 f.x = plat.x - fighterHalfW;
@@ -2135,7 +2266,7 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
 
         if (mapId === 'kraken') {
           const domeY = getKrakenDomeY(f.x, w, h);
-          if (domeY !== null && f.y + footOffset >= domeY && prevY + footOffset <= domeY + 26 && f.vy >= 0) {
+          if (domeY !== null && f.y + footOffset >= domeY && prevY + footOffset <= domeY + 30 && f.vy >= 0) {
             f.y = domeY - footOffset;
             f.vy = 0;
             f.onGround = true;
@@ -2144,7 +2275,7 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
           }
         } else if (mapId === 'pirate') {
           const deckY = getPirateDeckY(f.x, w, h, timeSec);
-          if (deckY !== null && f.y + footOffset >= deckY && prevY + footOffset <= deckY + 28 && f.vy >= 0) {
+          if (deckY !== null && f.y + footOffset >= deckY && prevY + footOffset <= deckY + 32 && f.vy >= 0) {
             f.y = deckY - footOffset;
             f.vy = 0;
             f.onGround = true;
@@ -2153,25 +2284,27 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
           }
         } else {
           for (const plat of platforms) {
-            const withinX = f.x >= plat.x - 9 && f.x <= plat.x + plat.w + 9;
+            const withinX = f.x >= plat.x - 11 && f.x <= plat.x + plat.w + 11;
             if (
               withinX &&
               f.vy >= 0 &&
-              prevY + footOffset <= plat.y + 16 &&
+              prevY + footOffset <= plat.y + 18 &&
               f.y + footOffset >= plat.y
             ) {
               f.y = plat.y - footOffset;
               if (plat.bounce) {
-                f.vy = -660;
+                f.vy = -715;
                 f.onGround = false;
                 f.jumpsLeft = 2;
+                f.squashX = 0.78;
+                f.squashY = 1.28;
                 soundManager.play('bounce');
                 spawnDust(f.x, plat.y, 7, 'rgba(103, 232, 249, 0.85)');
                 shockwavesRef.current.push({
                   x: f.x,
                   y: plat.y,
                   radius: 10,
-                  maxRadius: 42,
+                  maxRadius: 46,
                   color: '#22D3EE',
                   life: 1,
                 });
@@ -2185,13 +2318,25 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
           }
         }
         if (f.onGround && !f.wasOnGround) {
+          // Elastic landing squash!
+          f.squashX = 1.26;
+          f.squashY = 0.78;
           spawnDust(f.x, f.y + footOffset, 5);
         }
+
+        // Elastic squash/stretch & head follow-through spring recovery
+        const squashLerp = Math.min(1, dt * 15);
+        f.squashX += (1 - f.squashX) * squashLerp;
+        f.squashY += (1 - f.squashY) * squashLerp;
+        const targetHeadX = Math.max(-6, Math.min(6, -f.vx * 0.014));
+        const targetHeadY = Math.max(-5, Math.min(5, f.vy * 0.008));
+        f.headSpringX += (targetHeadX - f.headSpringX) * Math.min(1, dt * 12);
+        f.headSpringY += (targetHeadY - f.headSpringY) * Math.min(1, dt * 12);
 
         // Volcano bridge plank wear when stood upon
         if (mapId === 'volcano' && f.onGround) {
           for (const p of planksRef.current) {
-            if (p.brokenUntil <= now && f.x >= p.x && f.x <= p.x + p.w && Math.abs(f.y + footOffset - p.y) < 10) {
+            if (p.brokenUntil <= now && f.x >= p.x && f.x <= p.x + p.w && Math.abs(f.y + footOffset - p.y) < 12) {
               p.steppedTime += dt;
               if (p.steppedTime >= 1.5) {
                 p.brokenUntil = now + 4200;
@@ -2209,9 +2354,11 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
             const sway = Math.sin(timeSec * 1.9 + (side < 0 ? 0 : 1.7)) * 22;
             const tipX = baseX + side * 20 + sway;
             const tipY = h * 0.56;
-            if (Math.hypot(f.x - tipX, f.y - tipY) < 34) {
-              f.vx = -side * 250;
-              f.vy = -220;
+            if (Math.hypot(f.x - tipX, f.y - tipY) < 38) {
+              f.vx = -side * 270;
+              f.vy = -240;
+              f.squashX = 1.24;
+              f.squashY = 0.8;
               f.ragdollUntil = Math.max(f.ragdollUntil, now + 240);
             }
           }
@@ -2223,7 +2370,7 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
           f.angVel *= Math.pow(0.975, dt * 60);
         } else {
           const slopeLean = mapId === 'pirate' && f.onGround ? Math.sin(timeSec * 1.15) * 0.12 : 0;
-          const moveLean = Math.max(-0.22, Math.min(0.22, f.vx * 0.00095));
+          const moveLean = Math.max(-0.24, Math.min(0.24, f.vx * 0.00095));
           const targetTilt = slopeLean + moveLean;
           const tiltError = normalizeAngle(targetTilt - f.tilt);
           const springK = f.onGround ? 155 : 75;
@@ -2242,12 +2389,12 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
         // Compute clamped weaponWorldAngle so melee weapons never clip into platforms/domes/decks
         let desiredWorldAngle = f.aimAngle + f.swingOffset;
         if (f.weapon === 'saber' || f.weapon === 'hammer' || f.weapon === 'axe') {
-          const reachLen = 19 + WEAPONS[f.weapon].reach;
-          const shoulderX = f.x + 12 * Math.sin(f.tilt);
-          const shoulderY = f.y - 12 * Math.cos(f.tilt);
+          const reachLen = 25 + WEAPONS[f.weapon].reach;
+          const shoulderX = f.x + 16 * Math.sin(f.tilt);
+          const shoulderY = f.y - 16 * Math.cos(f.tilt);
           const rawTipX = shoulderX + Math.cos(desiredWorldAngle) * reachLen;
           const rawTipY = shoulderY + Math.sin(desiredWorldAngle) * reachLen;
-          const groundY = getSolidSurfaceAtX(mapId, rawTipX, f.y - 10, w, h, timeSec, platforms);
+          const groundY = getSolidSurfaceAtX(mapId, rawTipX, f.y - 14, w, h, timeSec, platforms);
           if (groundY !== null && rawTipY > groundY - 3) {
             const dyLimit = groundY - 3 - shoulderY;
             const sinCap = Math.max(-0.98, Math.min(0.98, dyLimit / reachLen));
@@ -2375,33 +2522,38 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
               const wg = getWeaponWorldGeometry(f);
               for (const target of fightersRef.current) {
                 if (!target.alive || target.playerIdx === f.playerIdx) continue;
-                // Capsule distance from weapon segment (hand -> tip) to target body (head -> hips)
+                // Capsule distance from weapon segment (hand -> tip) to larger target body (head -> hips)
                 const segHit = segmentToSegmentDist(
                   wg.handX,
                   wg.handY,
                   wg.tipX,
                   wg.tipY,
                   target.x,
-                  target.y - 24,
+                  target.y - 32,
                   target.x,
-                  target.y + 12
+                  target.y + 16
                 );
-                if (segHit.dist <= 20) {
+                if (segHit.dist <= 24) {
                   if (target.invulnUntil > now) continue;
+                  const attackIncomingAngle = Math.atan2(f.y - target.y, f.x - target.x);
+                  const facingShieldBlock =
+                    target.weapon === 'shield' &&
+                    Math.cos(attackIncomingAngle - target.aimAngle) > -0.35;
                   const isShielding =
-                    target.bubbleShieldUntil > now ||
-                    (target.weapon === 'shield' && target.shieldActiveUntil + 220 > now);
+                    target.bubbleShieldUntil > now || facingShieldBlock;
                   if (isShielding) {
                     const deflectAngle = Math.atan2(f.y - target.y, f.x - target.x);
-                    f.vx = Math.cos(deflectAngle) * 390;
-                    f.vy = -215;
+                    f.vx = Math.cos(deflectAngle) * 260;
+                    f.vy = Math.min(f.vy, -120);
+                    target.squashX = 1.18;
+                    target.squashY = 0.85;
                     soundManager.play('clash');
-                    screenShakeRef.current = Math.max(screenShakeRef.current, 6);
+                    screenShakeRef.current = Math.max(screenShakeRef.current, 5);
                     spawnSparks(segHit.cx, segHit.cy, '#38BDF8', 12);
                     bannersRef.current.push({
                       x: target.x,
-                      y: target.y - 44,
-                      text: 'محمي! 🛡️',
+                      y: target.y - 54,
+                      text: 'صد! 🛡️',
                       color: '#67E8F9',
                       life: 0.85,
                     });
@@ -2420,6 +2572,8 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
                   const dmg = wMeta.damage;
                   target.hp = Math.max(0, target.hp - dmg);
                   target.hitFlashUntil = now + 135;
+                  target.squashX = 1.28;
+                  target.squashY = 0.76;
                   target.ragdollUntil = now + (f.weapon === 'hammer' ? 480 : 300);
                   target.vx = Math.cos(knockAngle) * wMeta.knockback;
                   target.vy = Math.min(-215, Math.sin(knockAngle) * wMeta.knockback * 0.7 - 155);
@@ -2436,7 +2590,7 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
 
                   bannersRef.current.push({
                     x: target.x + (Math.random() - 0.5) * 14,
-                    y: target.y - 38,
+                    y: target.y - 46,
                     text: `-${dmg}${dmg >= 20 ? ' 💥' : ''}`,
                     color: dmg >= 20 ? '#F97316' : '#FCA5A5',
                     life: 0.95,
@@ -2475,7 +2629,7 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
                     spawnSparks(target.x, target.y, ARCADE_COLORS[players[target.playerIdx].colorId].hex, 24);
                     bannersRef.current.push({
                       x: target.x,
-                      y: target.y - 26,
+                      y: target.y - 32,
                       text: 'K.O! 💥',
                       color: '#FACC15',
                       life: 1.2,
@@ -2487,51 +2641,7 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
           }
         }
 
-        // Energy Shield close-range shock push
-        if (f.weapon === 'shield' && f.shieldActiveUntil > now && now >= f.attackCooldownUntil) {
-          for (const target of fightersRef.current) {
-            if (
-              !target.alive ||
-              target.playerIdx === f.playerIdx ||
-              target.invulnUntil > now ||
-              target.bubbleShieldUntil > now
-            ) {
-              continue;
-            }
-            if (Math.hypot(target.x - f.x, target.y - f.y) < 52) {
-              f.attackCooldownUntil = now + 450;
-              const angle = Math.atan2(target.y - f.y - 10, target.x - f.x);
-              target.hp = Math.max(0, target.hp - WEAPONS.shield.damage);
-              target.vx = Math.cos(angle) * WEAPONS.shield.knockback;
-              target.vy = -245;
-              target.ragdollUntil = now + 320;
-              target.hitFlashUntil = now + 120;
-              screenShakeRef.current = Math.max(screenShakeRef.current, 6.5);
-              soundManager.play('clash');
-              triggerHaptic(22);
-              bannersRef.current.push({
-                x: target.x,
-                y: target.y - 36,
-                text: `-${WEAPONS.shield.damage}`,
-                color: '#38BDF8',
-                life: 0.9,
-              });
-              shockwavesRef.current.push({
-                x: f.x,
-                y: f.y - 8,
-                radius: 16,
-                maxRadius: 64,
-                color: '#38BDF8',
-                life: 1,
-              });
-              if (target.hp <= 0) {
-                target.alive = false;
-                target.koAt = now;
-                soundManager.play('explosion');
-              }
-            }
-          }
-        }
+        // Shield is strictly defensive — absorbs/blocks incoming hits without offensive AoE damage.
 
         // Bottom pit bounce-back: -15 HP & 1s glowing shield onto nearest safe platform (K.O. only at HP <= 0)
         const hazardY = h * 0.88;
@@ -2641,7 +2751,7 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
         let pickedUp = false;
         for (const f of fightersRef.current) {
           if (!f.alive) continue;
-          if (Math.hypot(f.x - crate.x, f.y - 8 - crate.y) < 30) {
+          if (Math.hypot(f.x - crate.x, f.y - 12 - crate.y) < 35) {
             const alternatives = WEAPON_LIST.filter((wid) => wid !== f.weapon);
             const newWep = alternatives[Math.floor(Math.random() * alternatives.length)] ?? crate.weapon;
             f.weapon = newWep;
@@ -2652,7 +2762,7 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
             spawnSparks(crate.x, crate.y, '#FACC15', 14);
             bannersRef.current.push({
               x: crate.x,
-              y: crate.y - 24,
+              y: crate.y - 28,
               text: `${WEAPONS[newWep].emoji} ${WEAPONS[newWep].name} (12ث)!`,
               color: '#FDE047',
               life: 1.25,
@@ -2664,7 +2774,7 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
       }
       cratesRef.current = nextCrates;
 
-      // Update Laser Projectiles (including terrain collision & shield deflection)
+      // Update Laser Projectiles (including terrain collision & strictly defensive shield absorption)
       const nextProj: LaserProjectile[] = [];
       for (const proj of projectilesRef.current) {
         proj.x += proj.vx * dt;
@@ -2693,21 +2803,31 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
         let hit = false;
         for (const target of fightersRef.current) {
           if (!target.alive || target.playerIdx === proj.ownerIdx || target.invulnUntil > now) continue;
-          if (distPointToSegment(proj.x, proj.y, target.x, target.y - 24, target.x, target.y + 12) < 15) {
-            if (
+          if (distPointToSegment(proj.x, proj.y, target.x, target.y - 32, target.x, target.y + 16) < 19) {
+            const incomingAngle = Math.atan2(-proj.vy, -proj.vx);
+            const shieldBlocked =
               target.bubbleShieldUntil > now ||
-              (target.weapon === 'shield' && target.shieldActiveUntil + 220 > now)
-            ) {
-              proj.vx = -proj.vx;
-              proj.vy = -proj.vy;
-              proj.ownerIdx = target.playerIdx;
+              (target.weapon === 'shield' && Math.cos(incomingAngle - target.aimAngle) > -0.35);
+            if (shieldBlocked) {
+              hit = true;
+              target.squashX = 1.16;
+              target.squashY = 0.86;
               soundManager.play('clash');
-              spawnSparks(proj.x, proj.y, '#38BDF8', 8);
+              spawnSparks(proj.x, proj.y, '#38BDF8', 12);
+              bannersRef.current.push({
+                x: target.x,
+                y: target.y - 52,
+                text: 'صد! 🛡️',
+                color: '#67E8F9',
+                life: 0.75,
+              });
             } else {
               hit = true;
               const knockDir = Math.sign(proj.vx || 1);
               const dmg = WEAPONS.blaster.damage;
               target.hp = Math.max(0, target.hp - dmg);
+              target.squashX = 1.24;
+              target.squashY = 0.8;
               target.vx = knockDir * WEAPONS.blaster.knockback;
               target.vy = -175;
               target.hitFlashUntil = now + 120;
@@ -2818,7 +2938,21 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
     return () => window.cancelAnimationFrame(rafId);
   }, [phase, matchSeconds, players, drawScene, finishRound, spawnSparks, spawnDust]);
 
-  // Strictly Fixed-Base Corner Joysticks with Isolated Multi-Touch
+  // Zero-Re-Render Strictly Fixed-Base Corner Joysticks with Isolated Multi-Touch
+  const applyJoyDom = (idx: number, kx: number, ky: number, active: boolean) => {
+    const knobEl = joyKnobRefs.current[idx];
+    if (knobEl) {
+      knobEl.style.transition = active ? 'none' : 'transform 150ms ease';
+      knobEl.style.transform = `translate3d(${kx}px, ${ky}px, 0) scale(${active ? 1.08 : 1})`;
+    }
+    const ringEl = joyRingRefs.current[idx];
+    if (ringEl) {
+      ringEl.style.backgroundColor = active
+        ? 'rgba(15, 23, 42, 0.72)'
+        : 'rgba(15, 23, 42, 0.52)';
+    }
+  };
+
   const handleJoyStart = (idx: number, e: React.PointerEvent<HTMLDivElement>) => {
     if (phase !== 'PLAYING' && phase !== 'COUNTDOWN') return;
     e.preventDefault();
@@ -2849,21 +2983,24 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
     const dist = Math.hypot(vx, vy);
     const clamped = Math.min(JOY_MAX_R, dist);
     const ang = Math.atan2(vy, vx);
-    j.knobX = dist > 0.5 ? ox + Math.cos(ang) * clamped : ox;
-    j.knobY = dist > 0.5 ? oy + Math.sin(ang) * clamped : oy;
+    const kx = dist > 0.5 ? Math.cos(ang) * clamped : 0;
+    const ky = dist > 0.5 ? Math.sin(ang) * clamped : 0;
+    j.knobX = ox + kx;
+    j.knobY = oy + ky;
     const mag = Math.min(1, dist / JOY_MAX_R);
     j.mag = mag;
     j.dx = dist > 0.5 ? Math.cos(ang) * mag : 0;
     j.dy = dist > 0.5 ? Math.sin(ang) * mag : 0;
     j.lastSector = -1;
     triggerHaptic(15);
-    setJoyRenderTick((t) => t + 1);
+    applyJoyDom(idx, kx, ky, true);
   };
 
   const handleJoyMove = (idx: number, e: React.PointerEvent<HTMLDivElement>) => {
     const j = joysticksRef.current[idx];
     if (!j || j.activePointer !== e.pointerId) return;
     e.preventDefault();
+    e.stopPropagation();
     let cached = joyRectCacheRef.current[idx];
     if (!cached) {
       const rect = e.currentTarget.getBoundingClientRect();
@@ -2883,8 +3020,10 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
     const dist = Math.hypot(vx, vy);
     const clamped = Math.min(JOY_MAX_R, dist);
     const ang = Math.atan2(vy, vx);
-    j.knobX = ox + Math.cos(ang) * clamped;
-    j.knobY = oy + Math.sin(ang) * clamped;
+    const kx = dist > 0.5 ? Math.cos(ang) * clamped : 0;
+    const ky = dist > 0.5 ? Math.sin(ang) * clamped : 0;
+    j.knobX = ox + kx;
+    j.knobY = oy + ky;
     const mag = Math.min(1, dist / JOY_MAX_R);
     j.mag = mag;
     j.dx = dist > 0.5 ? Math.cos(ang) * mag : 0;
@@ -2895,12 +3034,14 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
       if (j.lastSector !== -1) triggerHaptic(15);
       j.lastSector = sector;
     }
-    setJoyRenderTick((t) => t + 1);
+    applyJoyDom(idx, kx, ky, true);
   };
 
   const handleJoyEnd = (idx: number, e: React.PointerEvent<HTMLDivElement>) => {
     const j = joysticksRef.current[idx];
     if (!j || j.activePointer !== e.pointerId) return;
+    e.preventDefault();
+    e.stopPropagation();
     try {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
@@ -2909,7 +3050,7 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
       // Ignore release errors
     }
     joysticksRef.current[idx] = createEmptyJoystick();
-    setJoyRenderTick((t) => t + 1);
+    applyJoyDom(idx, 0, 0, false);
   };
 
   const activeMapMeta = MAPS.find((m) => m.id === activeMap) ?? MAPS[0];
@@ -3067,7 +3208,7 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
                 سلاح الجولة: {weaponMeta.emoji} {weaponMeta.name}
               </div>
               <p className="mt-2 text-xs font-extrabold text-white/85">
-                اثبت الجويستيك لفوق 1.5 ثانية للنط بلا حدود ⬆️ · انزل لتحت 3 ثواني لدرع الطاقة (مرتين)! 🛡️
+                ارفع الجويستيك لفوق للنط السريع ⬆️ · انزل لتحت 3 ثواني لدرع الطاقة (مرتين)! 🛡️
               </p>
             </div>
           )}
@@ -3077,10 +3218,6 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
             const placement = placements[idx];
             const theme = ARCADE_COLORS[player.colorId];
             if (!placement) return null;
-            const joy = joysticksRef.current[idx];
-            const isActive = joy?.activePointer !== null;
-            const kx = isActive && joy ? joy.knobX - joy.originX : 0;
-            const ky = isActive && joy ? joy.knobY - joy.originY : 0;
             const shieldsLeft = shieldChargesSnapshot[idx] ?? 2;
 
             return (
@@ -3095,11 +3232,12 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
                 className={`absolute ${SLOT_CORNER_POS[placement.slot]} z-20 w-[110px] h-[110px] rounded-full cursor-pointer select-none flex items-center justify-center`}
               >
                 <div
+                  ref={(el) => {
+                    joyRingRefs.current[idx] = el;
+                  }}
                   style={{
                     borderColor: theme.hex,
-                    backgroundColor: isActive
-                      ? 'rgba(15, 23, 42, 0.72)'
-                      : 'rgba(15, 23, 42, 0.52)',
+                    backgroundColor: 'rgba(15, 23, 42, 0.52)',
                   }}
                   className="pointer-events-none relative w-full h-full rounded-full border-[3.5px] shadow-[0_4px_0_rgba(0,0,0,0.35)] flex items-center justify-center"
                 >
@@ -3112,13 +3250,14 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
                   </span>
 
                   <div
+                    ref={(el) => {
+                      joyKnobRefs.current[idx] = el;
+                    }}
                     style={{
                       backgroundColor: theme.hex,
-                      transform: `translate3d(${kx}px, ${ky}px, 0) scale(${isActive ? 1.08 : 1})`,
+                      transform: 'translate3d(0px, 0px, 0) scale(1)',
                     }}
-                    className={`pointer-events-none w-[42px] h-[42px] rounded-full border-[3px] border-white shadow-lg ${
-                      isActive ? '' : 'transition-transform duration-150'
-                    }`}
+                    className="pointer-events-none w-[42px] h-[42px] rounded-full border-[3px] border-white shadow-lg"
                   />
                 </div>
               </div>
@@ -3175,6 +3314,7 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
               setPhase('SETUP');
             }}
             onBackToArcadeHub={onExitToArcadeHub}
+            onTournamentNext={onTournamentFinish ? () => onTournamentFinish(finalSeriesDeltas) : undefined}
           />
         </div>
       )}

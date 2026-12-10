@@ -24,6 +24,7 @@ interface ArcadeLeaderboardScreenProps {
   extraContent?: React.ReactNode;
   onNewRound: () => void;
   onBackToArcadeHub: () => void;
+  onTournamentNext?: () => void;
 }
 
 export const ArcadeLeaderboardScreen: React.FC<ArcadeLeaderboardScreenProps> = ({
@@ -33,6 +34,7 @@ export const ArcadeLeaderboardScreen: React.FC<ArcadeLeaderboardScreenProps> = (
   extraContent,
   onNewRound,
   onBackToArcadeHub,
+  onTournamentNext,
 }) => {
   const guard = useTapGuard(400);
   const goHome = useGoHome();
@@ -211,43 +213,58 @@ export const ArcadeLeaderboardScreen: React.FC<ArcadeLeaderboardScreenProps> = (
       </div>
 
       <div className="w-full max-w-[300px] flex flex-col gap-3">
-        <button
-          type="button"
-          onClick={guard(() => {
-            soundManager.play('next');
-            onNewRound();
-          })}
-          className="w-full min-h-[54px] rounded-2xl bakasa-btn-green text-white text-xl font-black tracking-wide transition-transform"
-        >
-          العب تاني 🔄
-        </button>
-
-        <div className={goHome ? 'grid grid-cols-2 gap-2.5' : 'w-full'}>
+        {onTournamentNext ? (
           <button
             type="button"
             onClick={guard(() => {
-              soundManager.play('click');
-              onBackToArcadeHub();
+              soundManager.play('next');
+              onTournamentNext();
             })}
-            className="w-full min-h-[50px] rounded-2xl bakasa-btn-red text-white text-sm sm:text-base font-black transition-transform"
+            className="w-full min-h-[56px] rounded-2xl bakasa-btn-green text-white text-xl font-black tracking-wide transition-transform"
           >
-            ألعاب 2D تانية
+            اللعبة الجاية في السهرة 🏆
           </button>
-
-          {goHome && (
+        ) : (
+          <>
             <button
               type="button"
               onClick={guard(() => {
-                soundManager.play('click');
-                goHome();
+                soundManager.play('next');
+                onNewRound();
               })}
-              className="w-full min-h-[50px] rounded-2xl qada-glass-pill text-[#1E293B] dark:text-white text-sm sm:text-base font-black flex items-center justify-center gap-1.5 transition-transform"
+              className="w-full min-h-[54px] rounded-2xl bakasa-btn-green text-white text-xl font-black tracking-wide transition-transform"
             >
-              <Home className="w-4 h-4" />
-              <span>الرئيسية</span>
+              العب تاني 🔄
             </button>
-          )}
-        </div>
+
+            <div className={goHome ? 'grid grid-cols-2 gap-2.5' : 'w-full'}>
+              <button
+                type="button"
+                onClick={guard(() => {
+                  soundManager.play('click');
+                  onBackToArcadeHub();
+                })}
+                className="w-full min-h-[50px] rounded-2xl bakasa-btn-red text-white text-sm sm:text-base font-black transition-transform"
+              >
+                ألعاب 2D تانية
+              </button>
+
+              {goHome && (
+                <button
+                  type="button"
+                  onClick={guard(() => {
+                    soundManager.play('click');
+                    goHome();
+                  })}
+                  className="w-full min-h-[50px] rounded-2xl qada-glass-pill text-[#1E293B] dark:text-white text-sm sm:text-base font-black flex items-center justify-center gap-1.5 transition-transform"
+                >
+                  <Home className="w-4 h-4" />
+                  <span>الرئيسية</span>
+                </button>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

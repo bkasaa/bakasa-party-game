@@ -610,6 +610,16 @@ export const RichArcadeGameIcon: React.FC<{ id: ArcadeGameId; className?: string
       );
     case 'soccer':
       return <RichFootballHubIcon className={className} />;
+    case 'street_soccer':
+      return (
+        <svg viewBox="0 0 48 48" className={`${className} drop-shadow-[0_3px_4px_rgba(0,0,0,0.34)]`} aria-hidden="true">
+          <path d="M8 32 Q16 20 26 24" stroke="#F97316" strokeWidth="4.5" strokeLinecap="round" fill="none" />
+          <path d="M11 38 Q20 28 30 30" stroke="#FACC15" strokeWidth="3.2" strokeLinecap="round" fill="none" />
+          <circle cx="30" cy="22" r="12" fill="#FEF08A" stroke="#0F172A" strokeWidth="2.5" />
+          <polygon points="30,15 35,19 33,25 27,25 25,19" fill="#0F172A" />
+          <path d="M36 9 L42 13 L38 17" stroke="#EF4444" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </svg>
+      );
     case 'stickman':
       return (
         <svg viewBox="0 0 48 48" className={`${className} drop-shadow-[0_3px_4px_rgba(0,0,0,0.3)]`} aria-hidden="true">

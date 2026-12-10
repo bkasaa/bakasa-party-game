@@ -10,6 +10,7 @@ import {
   CornerSlot,
   getCornerPlacements,
 } from '../../types/arcade';
+import { getLoadedSprite, preloadSpriteCache } from '../../utils/assetManifest';
 import { recordArcadeWin } from '../../utils/sessionStats';
 import { GameFX } from '../../utils/gameFX';
 import { soundManager, triggerHaptic } from '../../utils/soundManager';
@@ -25,6 +26,7 @@ interface ChickenCatchGameProps {
   players: ArcadePlayer[];
   onApplyDeltas: (deltas: ArcadeDelta[]) => void;
   onExitToArcadeHub: () => void;
+  onTournamentFinish?: (deltas: ArcadeDelta[]) => void;
 }
 
 type MatchPhase =
@@ -85,14 +87,6 @@ interface FloatingPopup {
   life: number;
 }
 
-interface JoystickVisual {
-  kx: number;
-  ky: number;
-  active: boolean;
-  x: number | null;
-  y: number | null;
-}
-
 const CHICKEN_POOL = 20;
 const MAX_CARRY = 2;
 const DEFAULT_MATCH_SECONDS = 45;
@@ -126,20 +120,45 @@ function drawChickenSprite(
   now: number,
   seed: number
 ) {
-  const wingSpread = panicking ? Math.sin(now * 0.03 + seed) * 4.5 : Math.sin(now * 0.01 + seed) * 1.5;
+  const wingSpread = panicking ? Math.sin(now * 0.032 + seed) * 4.5 : Math.sin(now * 0.01 + seed) * 1.5;
+  const bounce = panicking ? Math.abs(Math.sin(now * 0.022 + seed)) * 2.5 : 0;
+  const svgChicken = getLoadedSprite('chicken');
 
   ctx.save();
-  ctx.translate(x, y);
+  ctx.translate(x, y - bounce);
   ctx.scale(scale, scale);
-  ctx.rotate(angle);
 
-  // Soft shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.2)';
+  // Soft ground shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
   ctx.beginPath();
-  ctx.ellipse(-1, 3, 11, 9, 0, 0, Math.PI * 2);
+  ctx.ellipse(-1, 4 + bounce, 11, 8.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Orange beak pointing +X
+  if (panicking) {
+    // Panic feather puffs
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    const f1x = Math.cos(now * 0.018 + seed) * 13;
+    const f1y = Math.sin(now * 0.024 + seed) * 10;
+    ctx.beginPath();
+    ctx.ellipse(f1x, f1y, 3.2, 1.8, now * 0.01, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.rotate(angle);
+
+  if (svgChicken && svgChicken.complete && svgChicken.naturalWidth > 0) {
+    ctx.save();
+    // SVG chicken faces upward (-Y); rotate +90deg to align with +X heading
+    ctx.rotate(Math.PI / 2);
+    const flutterScaleX = 1 + wingSpread * 0.022;
+    ctx.scale(flutterScaleX, 1);
+    ctx.drawImage(svgChicken, -15, -15, 30, 30);
+    ctx.restore();
+    ctx.restore();
+    return;
+  }
+
+  // Fallback high-detail vector chicken
   ctx.fillStyle = '#f97316';
   ctx.strokeStyle = '#111827';
   ctx.lineWidth = 1.8;
@@ -151,7 +170,6 @@ function drawChickenSprite(
   ctx.fill();
   ctx.stroke();
 
-  // Flapping wings
   ctx.fillStyle = '#f1f5f9';
   for (const side of [-1, 1]) {
     ctx.beginPath();
@@ -160,7 +178,6 @@ function drawChickenSprite(
     ctx.stroke();
   }
 
-  // Plump white body
   ctx.fillStyle = '#ffffff';
   ctx.strokeStyle = '#111827';
   ctx.lineWidth = 2.2;
@@ -169,14 +186,12 @@ function drawChickenSprite(
   ctx.fill();
   ctx.stroke();
 
-  // Red comb on head
   ctx.fillStyle = '#ef4444';
   ctx.beginPath();
   ctx.arc(3, 0, 3.3, 0, Math.PI * 2);
   ctx.arc(-1, 0, 2.6, 0, Math.PI * 2);
   ctx.fill();
 
-  // Eyes
   ctx.fillStyle = '#111827';
   ctx.beginPath();
   ctx.arc(6, -3.2, 1.4, 0, Math.PI * 2);
@@ -302,6 +317,7 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
   players,
   onApplyDeltas,
   onExitToArcadeHub,
+  onTournamentFinish,
 }) => {
   const [phase, setPhase] = useState<MatchPhase>('SETUP');
   const [totalRounds, setTotalRounds] = useState<number>(3);
@@ -313,9 +329,6 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
   const [capturedCounts, setCapturedCounts] = useState<number[]>(() => players.map(() => 0));
   const [carryingCounts, setCarryingCounts] = useState<number[]>(() => players.map(() => 0));
   const [looseLeft, setLooseLeft] = useState<number>(CHICKEN_POOL);
-  const [joyVisuals, setJoyVisuals] = useState<JoystickVisual[]>(() =>
-    players.map(() => ({ kx: 0, ky: 0, active: false, x: null, y: null }))
-  );
   const [roundDeltas, setRoundDeltas] = useState<ArcadeDelta[]>([]);
   const [finalSeriesDeltas, setFinalSeriesDeltas] = useState<ArcadeDelta[]>([]);
   const [seriesWinners, setSeriesWinners] = useState<ArcadePlayer[]>([]);
@@ -332,6 +345,8 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
   const joyPointersRef = useRef<
     Map<number, { playerIdx: number; cx: number; cy: number; x: number; y: number; rect: DOMRect }>
   >(new Map());
+  const joyRingRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const joyKnobRefs = useRef<Array<HTMLDivElement | null>>([]);
   const joyVectorsRef = useRef<Array<{ dx: number; dy: number; active: boolean }>>(
     players.map(() => ({ dx: 0, dy: 0, active: false }))
   );
@@ -352,6 +367,7 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
   useArcadeTouchLock(isRoundActive, arenaRef);
 
   useEffect(() => {
+    preloadSpriteCache();
     return soundManager.subscribe(setMuted);
   }, []);
 
@@ -434,7 +450,17 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
     joyPointersRef.current.clear();
     joyVectorsRef.current = players.map(() => ({ dx: 0, dy: 0, active: false }));
     finishedRef.current = false;
-    setJoyVisuals(players.map(() => ({ kx: 0, ky: 0, active: false, x: null, y: null })));
+    players.forEach((_, i) => {
+      const knobEl = joyKnobRefs.current[i];
+      if (knobEl) {
+        knobEl.style.transition = 'transform 150ms ease';
+        knobEl.style.transform = 'translate3d(0px, 0px, 0) scale(1)';
+      }
+      const ringEl = joyRingRefs.current[i];
+      if (ringEl) {
+        ringEl.style.backgroundColor = 'rgba(15, 23, 42, 0.52)';
+      }
+    });
     setCapturedCounts(players.map(() => 0));
     setCarryingCounts(players.map(() => 0));
     setLooseLeft(CHICKEN_POOL);
@@ -511,12 +537,27 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
     ctx.save();
     ctx.scale(dpr, dpr);
 
-    // Farmyard grass background
+    // Farmyard grass meadow with mowed stripes & clover speckles
     ctx.fillStyle = '#7ec82a';
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle decorative grass bushes around edges
-    ctx.fillStyle = '#5da418';
+    ctx.fillStyle = 'rgba(101, 163, 13, 0.24)';
+    const stripeH = 38;
+    for (let sy = 0; sy < h; sy += stripeH * 2) {
+      ctx.fillRect(0, sy, w, stripeH);
+    }
+
+    // Subtle meadow daisies & clover dots
+    for (let i = 0; i < 18; i++) {
+      const fx = ((i * 97 + 41) % Math.max(120, Math.floor(w - 40))) + 20;
+      const fy = ((i * 131 + 53) % Math.max(120, Math.floor(h - 40))) + 20;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(254, 240, 138, 0.55)' : 'rgba(187, 247, 208, 0.4)';
+      ctx.beginPath();
+      ctx.arc(fx, fy, i % 3 === 0 ? 3.2 : 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Decorative layered grass bushes around edges
     const bushSpots = [
       { x: w * 0.5, y: 24, r: 24 },
       { x: w * 0.5, y: h - 24, r: 24 },
@@ -524,32 +565,56 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
       { x: w - 24, y: h * 0.5, r: 22 },
     ];
     for (const b of bushSpots) {
+      ctx.fillStyle = '#4d7c0f';
       ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.arc(b.x, b.y, b.r + 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#65a30d';
+      ctx.beginPath();
+      ctx.arc(b.x - 4, b.y - 3, b.r * 0.72, 0, Math.PI * 2);
+      ctx.arc(b.x + 6, b.y + 2, b.r * 0.62, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Central muddy octagonal farm corral
+    // Central muddy octagonal farm corral with radial soil gradient & wooden posts
     const yardR = Math.min(w, h) * 0.43;
     ctx.save();
     ctx.translate(cx, cy);
     ctx.beginPath();
     const sides = 10;
+    const postPts: Array<{ x: number; y: number }> = [];
     for (let i = 0; i < sides; i++) {
       const a = (i * Math.PI * 2) / sides;
       const px = Math.cos(a) * yardR;
       const py = Math.sin(a) * yardR;
+      postPts.push({ x: px, y: py });
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
     ctx.closePath();
-    ctx.fillStyle = '#a86523';
+    const soilGrad = ctx.createRadialGradient(0, 0, yardR * 0.1, 0, 0, yardR);
+    soilGrad.addColorStop(0, '#b97732');
+    soilGrad.addColorStop(0.7, '#a86523');
+    soilGrad.addColorStop(1, '#8c4f18');
+    ctx.fillStyle = soilGrad;
     ctx.fill();
     ctx.strokeStyle = '#6b3b12';
     ctx.lineWidth = 7;
     ctx.stroke();
 
-    // Subtle dirt texture patches
+    // Wooden fence posts on corral vertices
+    for (const pt of postPts) {
+      ctx.fillStyle = '#451a03';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 3.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Subtle dirt texture patches & hay wisps
     ctx.fillStyle = 'rgba(120, 63, 12, 0.25)';
     ctx.beginPath();
     ctx.arc(-yardR * 0.35, -yardR * 0.2, yardR * 0.16, 0, Math.PI * 2);
@@ -561,13 +626,39 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
     for (const pe of playerEntitiesRef.current) {
       const { pen } = pe;
       ctx.save();
-      ctx.fillStyle = 'rgba(132, 204, 22, 0.85)';
+      // Drop shadow under coop
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+      ctx.beginPath();
+      ctx.roundRect(pen.x + 3, pen.y + 4, pen.w, pen.h, 16);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(132, 204, 22, 0.9)';
       ctx.strokeStyle = pe.hex;
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.roundRect(pen.x, pen.y, pen.w, pen.h, 16);
       ctx.fill();
       ctx.stroke();
+
+      // Subtle wooden floor trim inside pen
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 5]);
+      ctx.strokeRect(pen.x + 6, pen.y + 6, pen.w - 12, pen.h - 12);
+      ctx.setLineDash([]);
+
+      // Corner fence pegs
+      ctx.fillStyle = '#78350f';
+      for (const [fx, fy] of [
+        [pen.x + 2, pen.y + 2],
+        [pen.x + pen.w - 2, pen.y + 2],
+        [pen.x + 2, pen.y + pen.h - 2],
+        [pen.x + pen.w - 2, pen.y + pen.h - 2],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(fx, fy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // Inner house icon & score count badge inside pen center
       const houseX =
@@ -578,6 +669,15 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
         pen.slot === 'top-left' || pen.slot === 'top-right'
           ? pen.y + pen.h - 26
           : pen.y + 26;
+
+      // Coop peaked roof shadow
+      ctx.fillStyle = '#111827';
+      ctx.beginPath();
+      ctx.moveTo(houseX - 22, houseY - 12);
+      ctx.lineTo(houseX, houseY - 26);
+      ctx.lineTo(houseX + 22, houseY - 12);
+      ctx.closePath();
+      ctx.fill();
 
       ctx.fillStyle = pe.darkHex;
       ctx.strokeStyle = '#111827';
@@ -591,7 +691,7 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
       ctx.font = '900 15px Cairo, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`${pe.capturedCount}`, houseX, houseY + 1);
+      ctx.fillText(`${pe.capturedCount}`, houseX, houseY + 2);
 
       // Active 1.5s Protective Nest Shield after a steal
       if (pe.nestShieldUntil > now) {
@@ -1106,6 +1206,20 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
   }, [phase, matchSeconds, drawScene, finishRound]);
 
   // Strictly Fixed-Base Multi-Touch 360° Joystick Handlers
+  const applyJoyDom = (playerIdx: number, nx: number, ny: number, active: boolean) => {
+    const knobEl = joyKnobRefs.current[playerIdx];
+    if (knobEl) {
+      knobEl.style.transition = active ? 'none' : 'transform 150ms ease';
+      knobEl.style.transform = `translate3d(${nx * JOYSTICK_MAX_R}px, ${ny * JOYSTICK_MAX_R}px, 0) scale(${active ? 1.08 : 1})`;
+    }
+    const ringEl = joyRingRefs.current[playerIdx];
+    if (ringEl) {
+      ringEl.style.backgroundColor = active
+        ? 'rgba(15, 23, 42, 0.72)'
+        : 'rgba(15, 23, 42, 0.52)';
+    }
+  };
+
   const updateJoy = (playerIdx: number, rawDx: number, rawDy: number) => {
     const dist = Math.hypot(rawDx, rawDy);
     const active = dist > 0.5;
@@ -1130,11 +1244,7 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
       }
     }
 
-    setJoyVisuals((prev) =>
-      prev.map((item, idx) =>
-        idx === playerIdx ? { kx: nx, ky: ny, active: true, x: null, y: null } : item
-      )
-    );
+    applyJoyDom(playerIdx, nx, ny, true);
   };
 
   const handleJoyDown = (e: React.PointerEvent<HTMLDivElement>, playerIdx: number) => {
@@ -1171,6 +1281,7 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
     const entry = joyPointersRef.current.get(e.pointerId);
     if (!entry) return;
     e.preventDefault();
+    e.stopPropagation();
     const rawDx = e.clientX - entry.cx;
     const rawDy = e.clientY - entry.cy;
     updateJoy(entry.playerIdx, rawDx, rawDy);
@@ -1179,6 +1290,8 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
   const handleJoyUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const entry = joyPointersRef.current.get(e.pointerId);
     if (!entry) return;
+    e.preventDefault();
+    e.stopPropagation();
     joyPointersRef.current.delete(e.pointerId);
     try {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
@@ -1188,11 +1301,7 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
       // Ignore release errors
     }
     joyVectorsRef.current[entry.playerIdx] = { dx: 0, dy: 0, active: false };
-    setJoyVisuals((prev) =>
-      prev.map((item, idx) =>
-        idx === entry.playerIdx ? { kx: 0, ky: 0, active: false, x: null, y: null } : item
-      )
-    );
+    applyJoyDom(entry.playerIdx, 0, 0, false);
   };
 
   return (
@@ -1267,7 +1376,6 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
             const placement = placements[idx];
             const theme = ARCADE_COLORS[player.colorId];
             if (!placement) return null;
-            const jv = joyVisuals[idx] ?? { kx: 0, ky: 0, active: false, x: null, y: null };
             const cap = capturedCounts[idx] ?? 0;
             const car = carryingCounts[idx] ?? 0;
 
@@ -1283,11 +1391,12 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
                 className={`absolute ${SLOT_CORNER_POS[placement.slot]} z-20 w-[106px] h-[106px] rounded-full cursor-pointer select-none flex items-center justify-center`}
               >
                 <div
+                  ref={(el) => {
+                    joyRingRefs.current[idx] = el;
+                  }}
                   style={{
                     borderColor: theme.hex,
-                    backgroundColor: jv.active
-                      ? 'rgba(15, 23, 42, 0.72)'
-                      : 'rgba(15, 23, 42, 0.52)',
+                    backgroundColor: 'rgba(15, 23, 42, 0.52)',
                   }}
                   className="pointer-events-none relative w-full h-full rounded-full border-[3.5px] shadow-[0_4px_0_rgba(0,0,0,0.35)] flex items-center justify-center"
                 >
@@ -1300,13 +1409,14 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
                   </span>
 
                   <div
+                    ref={(el) => {
+                      joyKnobRefs.current[idx] = el;
+                    }}
                     style={{
                       backgroundColor: theme.hex,
-                      transform: `translate3d(${jv.kx * JOYSTICK_MAX_R}px, ${jv.ky * JOYSTICK_MAX_R}px, 0) scale(${jv.active ? 1.08 : 1})`,
+                      transform: 'translate3d(0px, 0px, 0) scale(1)',
                     }}
-                    className={`pointer-events-none w-10 h-10 rounded-full border-[3px] border-[#111827] shadow-[0_3px_0_#111827] ${
-                      jv.active ? '' : 'transition-transform duration-150'
-                    }`}
+                    className="pointer-events-none w-10 h-10 rounded-full border-[3px] border-[#111827] shadow-[0_3px_0_#111827]"
                   />
                 </div>
               </div>
@@ -1367,6 +1477,7 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
               setPhase('SETUP');
             }}
             onBackToArcadeHub={onExitToArcadeHub}
+            onTournamentNext={onTournamentFinish ? () => onTournamentFinish(finalSeriesDeltas) : undefined}
           />
         </div>
       )}

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="chickBody" cx="42%" cy="34%" r="65%">
+      <stop offset="0%" stop-color="#fffbeb"/>
+      <stop offset="65%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </radialGradient>
+  </defs>
+  <path d="M25 14C25 8 30 6 32 10C35 6 40 8 39 14Z" fill="#ef4444" stroke="#7f1d1d" stroke-width="2"/>
+  <ellipse cx="32" cy="37" rx="19" ry="18" fill="url(#chickBody)" stroke="#1e293b" stroke-width="3"/>
+  <ellipse cx="20" cy="38" rx="6" ry="10" fill="#fef3c7" stroke="#92400e" stroke-width="2" transform="rotate(-14 20 38)"/>
+  <ellipse cx="44" cy="38" rx="6" ry="10" fill="#fef3c7" stroke="#92400e" stroke-width="2" transform="rotate(14 44 38)"/>
+  <circle cx="32" cy="24" r="12" fill="#fffbeb" stroke="#1e293b" stroke-width="2.5"/>
+  <circle cx="27" cy="22" r="2.6" fill="#0f172a"/>
+  <circle cx="37" cy="22" r="2.6" fill="#0f172a"/>
+  <circle cx="27.8" cy="21.2" r="0.9" fill="#ffffff"/>
+  <circle cx="37.8" cy="21.2" r="0.9" fill="#ffffff"/>
+  <polygon points="32,26 37,30 32,34 27,30" fill="#f97316" stroke="#7c2d12" stroke-width="1.6"/>
+  <path d="M25 55L22 60M25 55L28 60M39 55L36 60M39 55L42 60" stroke="#ea580c" stroke-width="3" stroke-linecap="round"/>
+</svg>

@@ -179,6 +179,18 @@ export const FOOTBALL_AUCTION_PROMPTS: FootballAuctionPrompt[] = [
   { id: 'auc_f83', text: 'مدربين قادوا منتخبات وطنية للفوز بكأس العالم أو اليورو', hint: 'سكالوني، ديشامب، ديل بوسكي، لوف، ليبي، سانتوس، دي لا فوينتي...', scope: 'foreign' },
   { id: 'auc_f84', text: 'أندية برتغالية وهولندية خرجت نجوم عالميين', hint: 'بورتو، بنفيكا، سبورتنج لشبونة، أياكس، أيندهوفن، فينورد...', scope: 'foreign' },
   { id: 'auc_f85', text: 'لاعبين فازوا بجائزة الفتى الذهبي (Golden Boy)', hint: 'ميسي، مبابي، هالاند، بيدري، جافي، بيلينجهام، لامين يامال، أجويرو...', scope: 'foreign' },
+  { id: 'auc_l84', text: 'لاعبين مصريين ارتدوا شارة قيادة أنديتهم المصرية تاريخياً', hint: 'الخطيب، حسام حسن، حازم إمام، حسام غالي، شيكابالا، الشناوي...', scope: 'local' },
+  { id: 'auc_l85', text: 'لاعبين مصريين شاركوا في كأس العالم 1990', hint: 'مجدي عبد الغني، حسام حسن، إبراهيم حسن، شوبير، هاني رمزي...', scope: 'local' },
+  { id: 'auc_l86', text: 'ملاعب مصرية استضافت أمم أفريقيا 2019', hint: 'ستاد القاهرة، الدفاع الجوي، السلام، الإسكندرية، السويس، الإسماعيلية...', scope: 'local' },
+  { id: 'auc_l87', text: 'لاعبين عرب فازوا بدوري أبطال آسيا مع الهلال أو العين أو الاتحاد', hint: 'سالم الدوسري، سفيان رحيمي، محمد نور، سلمان الفرج، البليهي...', scope: 'local' },
+  { id: 'auc_l88', text: 'لاعبين مصريين احترفوا في الدوري الإنجليزي التشامبيونشيب', hint: 'تريزيجيه، المحمدي، سام مرسي، حجازي، رمضان صبحي...', scope: 'local' },
+  { id: 'auc_l89', text: 'أندية مصرية لعبت في دوري الدرجة الثانية ولها تاريخ كبير', hint: 'الترسانة، السكة الحديد، القناة، المنصورة، بلدية المحلة، طنطا...', scope: 'local' },
+  { id: 'auc_f86', text: 'لاعبين فازوا بدوري أبطال أوروبا وكأس العالم معاً', hint: 'زيدان، هنري، تشافي، إنييستا، راموس، بوسكيتس، نوير، مبابي (لا)...', scope: 'foreign' },
+  { id: 'auc_f87', text: 'مدربين قادوا أندية في الكلاسيكو بين ريال مدريد وبرشلونة', hint: 'جوارديولا، مورينيو، أنشيلوتي، زيدان، إنريكي، فليك، كومان...', scope: 'foreign' },
+  { id: 'auc_f88', text: 'حراس مرمى فازوا بكأس العالم كحراس أساسيين', hint: 'بوفون، كاسياس، نوير، لوريس، إيميليانو مارتينيز، بارتيز...', scope: 'foreign' },
+  { id: 'auc_f89', text: 'لاعبين لعبوا في نابولي وتركوا بصمة كبيرة', hint: 'مارادونا، أوسيمين، كفاراتسخيليا، كوليبالي، كافاني، هيجواين، ميرتنز...', scope: 'foreign' },
+  { id: 'auc_f90', text: 'لاعبين سجلوا في كأس العالم 2022 بأكثر من هدف', hint: 'مبابي، ميسي، ألفاريز، جيرو، ريتشارليسون، راشفورد، ساكا، النصيري...', scope: 'foreign' },
+  { id: 'auc_f91', text: 'أندية فازت بالدوري الإنجليزي بالنظام القديم أو البريميرليج أكثر من مرتين', hint: 'مانشستر يونايتد، ليفربول، أرسنال، السيتي، تشيلسي، إيفرتون، أستون فيلا...', scope: 'foreign' },
 ];
 
 // ---- Football Tic-Tac-Toe (3x3 Grid) Validated Matrix ----
@@ -215,6 +227,11 @@ export const TICTACTOE_CLUBS: TicTacToeClub[] = [
   { id: 'inter', name: 'إنتر ميلان', scope: 'foreign', primaryHex: '#1E40AF' },
   { id: 'dortmund', name: 'دورتموند', scope: 'foreign', primaryHex: '#CA8A04' },
   { id: 'nassr', name: 'النصر السعودي', scope: 'local', primaryHex: '#EAB308' },
+  { id: 'ismaily', name: 'الإسماعيلي', scope: 'local', primaryHex: '#EAB308' },
+  { id: 'ittihad_ksa', name: 'الاتحاد السعودي', scope: 'local', primaryHex: '#F59E0B' },
+  { id: 'atletico', name: 'أتلتيكو مدريد', scope: 'foreign', primaryHex: '#E11D48' },
+  { id: 'napoli', name: 'نابولي', scope: 'foreign', primaryHex: '#0EA5E9' },
+  { id: 'ajax', name: 'أياكس', scope: 'foreign', primaryHex: '#DC2626' },
 ];
 
 export const TICTACTOE_CONDITIONS: TicTacToeCondition[] = [
@@ -226,7 +243,12 @@ export const TICTACTOE_CONDITIONS: TicTacToeCondition[] = [
   { id: 'english', label: 'إنجليزي 🏴󠁧󠁢󠁥󠁮󠁧󠁿', scope: 'foreign' },
   { id: 'argentine', label: 'أرجنتيني 🇦🇷', scope: 'foreign' },
   { id: 'portuguese', label: 'برتغالي 🇵🇹', scope: 'foreign' },
+  { id: 'german', label: 'ألماني 🇩🇪', scope: 'foreign' },
+  { id: 'italian', label: 'إيطالي 🇮🇹', scope: 'foreign' },
   { id: 'ucl_winner', label: 'بطل دوري أبطال أوروبا 🏆', scope: 'foreign' },
+  { id: 'ballon_dor', label: 'فاز بالكرة الذهبية 🏅', scope: 'foreign' },
+  { id: 'world_cup_winner', label: 'بطل كأس العالم 🏆', scope: 'foreign' },
+  { id: 'serie_a', label: 'لعب في الدوري الإيطالي 🇮🇹', scope: 'both' },
   { id: 'afcon_winner', label: 'لعب أمم أفريقيا 🏆', scope: 'local' },
   { id: 'premier_played', label: 'لعب في الدوري الإنجليزي', scope: 'both' },
   { id: 'worldcup_played', label: 'شارك في كأس العالم 🌐', scope: 'both' },
@@ -246,16 +268,16 @@ export const VALID_CELL_PLAYERS: Record<string, Record<string, string[]>> = {
     afcon_winner: ['أبو تريكة', 'وائل جمعة', 'محمد الشناوي'],
     premier_played: ['رمضان صبحي', 'أحمد حجازي', 'تريزيجيه'],
     worldcup_played: ['محمد الشناوي', 'علي معلول', 'أحمد فتحي'],
+    serie_a: ['أحمد حجازي'],
   },
   zamalek: {
     egyptian: ['شيكابالا', 'زيزو', 'أحمد فتوح'],
     arab_african: ['فرجاني ساسي', 'أشرف بن شرقي', 'حمزة المثلوثي'],
     brazilian: ['جونيور', 'ريكاردو'],
     afcon_winner: ['حازم إمام', 'طارق حامد', 'محمود حمدي الونش'],
-    premier_played: ['عمرو زكي', 'ميدو', 'محمد النني (لا)', 'أحمد حسام ميدو'].filter(
-      (x) => !x.includes('لا')
-    ),
+    premier_played: ['عمرو زكي', 'ميدو', 'أحمد حسام ميدو'],
     worldcup_played: ['طارق حامد', 'فرجاني ساسي', 'شيكابالا'],
+    serie_a: ['حازم إمام', 'أحمد حسام ميدو'],
   },
   pyramids: {
     egyptian: ['عبد الله السعيد', 'رمضان صبحي', 'إبراهيم عادل'],
@@ -283,7 +305,12 @@ export const VALID_CELL_PLAYERS: Record<string, Record<string, string[]>> = {
     english: ['بيلينجهام', 'بيكهام', 'مايكل أوين'],
     argentine: ['دي ماريا', 'هيجواين', 'ريدوندو'],
     portuguese: ['كريستيانو رونالدو', 'فيجو', 'بيبي'],
+    german: ['توني كروس', 'أنطونيو روديجر', 'مسعود أوزيل'],
+    italian: ['فابيو كانافارو', 'أنطونيو كاسانو', 'كريستيان بانوتشي'],
     ucl_winner: ['مودريتش', 'كروس', 'فينيسيوس'],
+    ballon_dor: ['كريستيانو رونالدو', 'كريم بنزيما', 'لوكا مودريتش'],
+    world_cup_winner: ['زيدان', 'راموس', 'مبابي'],
+    serie_a: ['كريستيانو رونالدو', 'رونالدو الظاهرة', 'كاكا'],
     premier_played: ['كريستيانو رونالدو', 'مودريتش', 'جاريث بيل'],
     worldcup_played: ['مبابي', 'مودريتش', 'فينيسيوس'],
   },
@@ -295,7 +322,12 @@ export const VALID_CELL_PLAYERS: Record<string, Record<string, string[]>> = {
     english: ['جاري لينيكر', 'مارك هيوز'],
     argentine: ['ميسي', 'ماسكيرانو', 'أجويرو'],
     portuguese: ['لويس فيجو', 'ديكو', 'كانسيلو'],
+    german: ['مارك أندريه تير شتيجن', 'إلكاي جوندوجان', 'بيرند شوستر'],
+    italian: ['جانلوكا زامبروتا', 'ديميتريو ألبرتيني', 'تياجو موتا'],
     ucl_winner: ['ميسي', 'تشافي', 'نيمار'],
+    ballon_dor: ['ميسي', 'رونالدينيو', 'ريفالدو'],
+    world_cup_winner: ['ميسي', 'تشافي', 'إنييستا'],
+    serie_a: ['رونالدينيو', 'زلاتان إبراهيموفيتش', 'داني ألفيس'],
     premier_played: ['لويس سواريز', 'تييري هنري', 'فابريجاس'],
     worldcup_played: ['ميسي', 'نيمار', 'بيدري'],
   },
@@ -400,6 +432,11 @@ export const VALID_CELL_PLAYERS: Record<string, Record<string, string[]>> = {
     argentine: ['كريسبو', 'هيجواين'],
     portuguese: ['رافائيل لياو', 'روي كوستا', 'جواو فيليكس'],
     ucl_winner: ['مالديني', 'كاكا', 'سيدورف'],
+    ballon_dor: ['كاكا', 'رونالدينيو', 'فان باستن'],
+    world_cup_winner: ['بيرلو', 'كافو', 'نيستا'],
+    serie_a: ['مالديني', 'كاكا', 'لياو'],
+    german: ['أوليفر بيرهوف', 'ماليك ثياو'],
+    italian: ['باولو مالديني', 'أندريا بيرلو', 'فيليبو إنزاجي'],
     premier_played: ['تياجو سيلفا', 'جيرو', 'بوليسيتش'],
     worldcup_played: ['كاكا', 'جيرو', 'لياو'],
   },
@@ -410,7 +447,12 @@ export const VALID_CELL_PLAYERS: Record<string, Record<string, string[]>> = {
     spanish: ['موراتا', 'يورينتي'],
     argentine: ['ديبالا', 'دي ماريا', 'هيجواين'],
     portuguese: ['كريستيانو رونالدو', 'كانسيلو', 'تياجو'],
+    german: ['سامي خضيرة', 'إيمري تشان', 'يورجن كولر'],
+    italian: ['جانلويجي بوفون', 'أليساندرو ديل بييرو', 'كيليني'],
     ucl_winner: ['كريستيانو رونالدو', 'زيدان', 'تيفيز'],
+    ballon_dor: ['كريستيانو رونالدو', 'زيدان', 'بافيل نيدفيد'],
+    world_cup_winner: ['بوفون', 'زيدان', 'ديل بييرو'],
+    serie_a: ['كريستيانو رونالدو', 'بوفون', 'ديبالا'],
     premier_played: ['كريستيانو رونالدو', 'تيفيز', 'بوجبا'],
     worldcup_played: ['بوفون', 'زيدان', 'ديبالا'],
   },
@@ -421,7 +463,16 @@ export const VALID_CELL_PLAYERS: Record<string, Record<string, string[]>> = {
     spanish: ['بورخا فاليرو', 'بيدرو', 'مونتويا'],
     argentine: ['لاوتارو مارتينيز', 'زانيتي', 'ميليتو'],
     portuguese: ['لويس فيجو', 'جواو ماريو'],
+    german: ['لوتار ماتيوس', 'يورجن كلينسمان', 'بنجامين بافارد (فرنسي - لا)', 'روبن جوسينس'].filter(
+      (x) => !x.includes('لا')
+    ),
+    italian: ['نيكولو باريلا', 'أليساندرو باستوني', 'ماركو ماتيرازي'],
     ucl_winner: ['إيتو', 'شنايدر', 'زانيتي'],
+    ballon_dor: ['رونالدو الظاهرة', 'لوتار مارتينيز (لا)', 'لوتار ماتيوس', 'لويس فيجو'].filter(
+      (x) => !x.includes('لا')
+    ),
+    world_cup_winner: ['لاوتارو مارتينيز', 'رونالدو الظاهرة', 'لوتار ماتيوس'],
+    serie_a: ['لاوتارو مارتينيز', 'زانيتي', 'باريلا'],
     premier_played: ['لوكاكو', 'أونانا', 'مخيتاريان'],
     worldcup_played: ['لاوتارو مارتينيز', 'رونالدو الظاهرة', 'حكيمي'],
   },
@@ -441,9 +492,74 @@ export const VALID_CELL_PLAYERS: Record<string, Record<string, string[]>> = {
     arab_african: ['ساديو ماني', 'عبد الرزاق حمد الله', 'نور الدين أمرابط'],
     brazilian: ['أندرسون تاليسكا', 'لويس جوستافو', 'أليكس تيليس'],
     portuguese: ['كريستيانو رونالدو', 'أوتافيو'],
+    ballon_dor: ['كريستيانو رونالدو'],
+    serie_a: ['كريستيانو رونالدو', 'مارسيلو بروزوفيتش', 'أوسبينا'],
     afcon_winner: ['ساديو ماني', 'سيكو فوفانا'],
     premier_played: ['كريستيانو رونالدو', 'ساديو ماني', 'إيميريك لابورت'],
     worldcup_played: ['كريستيانو رونالدو', 'ساديو ماني', 'بروزوفيتش'],
+  },
+  ismaily: {
+    egyptian: ['حسني عبد ربه', 'محمد بركات', 'أحمد حجازي'],
+    arab_african: ['جون أويري', 'بينسون شيلونجو', 'فخر الدين بن يوسف'],
+    afcon_winner: ['حسني عبد ربه', 'محمد حمص', 'عماد النحاس'],
+    premier_played: ['أحمد حجازي'],
+    worldcup_played: ['أحمد حجازي', 'عصام الحضري', 'فخر الدين بن يوسف'],
+    serie_a: ['أحمد حجازي'],
+  },
+  ittihad_ksa: {
+    egyptian: ['أحمد حجازي', 'طارق حامد', 'عماد متعب'],
+    arab_african: ['أحمد حجازي', 'عبد الرزاق حمد الله', 'طارق حامد'],
+    brazilian: ['رومارينيو', 'فابينيو', 'إيجور كورونادو'],
+    french: ['كريم بنزيما', 'نغولو كانتي', 'موسى ديابي'],
+    ucl_winner: ['كريم بنزيما', 'نغولو كانتي', 'فابينيو'],
+    ballon_dor: ['كريم بنزيما'],
+    world_cup_winner: ['نغولو كانتي'],
+    afcon_winner: ['أحمد حجازي', 'حسني عبد ربه'],
+    premier_played: ['نغولو كانتي', 'فابينيو', 'أحمد حجازي'],
+    worldcup_played: ['كريم بنزيما', 'نغولو كانتي', 'أحمد حجازي'],
+  },
+  atletico: {
+    arab_african: ['توماس بارتي', 'رينيلدو ماندافا'],
+    brazilian: ['فيليبي لويس', 'جواو ميراندا', 'ماثيوس كونيا'],
+    french: ['أنطوان جريزمان', 'توماس ليمار', 'لوكاس هيرنانديز'],
+    spanish: ['فرناندو توريس', 'كوكي', 'رودري'],
+    english: ['كيران تريبيير', 'كونور جالاجير'],
+    argentine: ['جوليان ألفاريز', 'سيرجيو أجويرو', 'دي بول'],
+    portuguese: ['جواو فيليكس', 'باولو فوتري', 'سيماو'],
+    italian: ['كريستيان فييري', 'ديميتريو ألبرتيني'],
+    ucl_winner: ['رودري', 'ديفيد فيا', 'لويس سواريز'],
+    ballon_dor: ['رودري'],
+    world_cup_winner: ['أنطوان جريزمان', 'جوليان ألفاريز', 'ديفيد فيا'],
+    serie_a: ['دي بول', 'ألفارو موراتا', 'دييجو جودين'],
+    premier_played: ['جوليان ألفاريز', 'رودري', 'دييجو كوستا'],
+    worldcup_played: ['أنطوان جريزمان', 'جوليان ألفاريز', 'دي بول'],
+  },
+  napoli: {
+    arab_african: ['فيكتور أوسيمين', 'خاليدو كوليبالي', 'فوزي غلام'],
+    brazilian: ['كاريكا', 'آلان', 'ديفيد نيريس'],
+    french: ['تيموي باكايوكو', 'تانجي ندومبيلي'],
+    spanish: ['فابيان رويز', 'خوسيه كاييخون', 'بيبي رينا'],
+    argentine: ['دييجو مارادونا', 'جونزالو هيجواين', 'جيوفاني سيميوني'],
+    portuguese: ['ماريو روي'],
+    italian: ['لورينزو إنسيني', 'فابيو كانافارو', 'جيوفاني دي لورينزو'],
+    ballon_dor: ['فابيو كانافارو'],
+    world_cup_winner: ['مارادونا', 'فابيو كانافارو', 'بيبي رينا'],
+    serie_a: ['مارادونا', 'أوسيمين', 'كفاراتسخيليا'],
+    premier_played: ['جورجينيو', 'كوليبالي', 'مكتوميناي'],
+    worldcup_played: ['مارادونا', 'كوليبالي', 'كافاني'],
+  },
+  ajax: {
+    arab_african: ['حكيم زياش', 'نصير مزراوي', 'محمد قدوس'],
+    brazilian: ['أنتوني', 'ديفيد نيريس', 'ماكسويل'],
+    spanish: ['بويان كركيتش', 'غابري', 'أوليغير'],
+    english: ['جوردان هندرسون', 'شوبا أكبوم'],
+    argentine: ['ليساندرو مارتينيز', 'نيكولاس تاجليافيكو'],
+    ucl_winner: ['يوهان كرويف', 'لويس سواريز', 'كلارينس سيدورف'],
+    ballon_dor: ['يوهان كرويف', 'ماركو فان باستن'],
+    world_cup_winner: ['ليساندرو مارتينيز', 'نيكولاس تاجليافيكو'],
+    serie_a: ['زلاتان إبراهيموفيتش', 'ماتياس دي ليخت', 'كلارينس سيدورف'],
+    premier_played: ['لويس سواريز', 'أنتوني', 'ليساندرو مارتينيز'],
+    worldcup_played: ['يوهان كرويف', 'حكيم زياش', 'لويس سواريز'],
   },
 };
 
@@ -453,16 +569,27 @@ export interface ValidatedTicTacToeGrid {
   examples: Record<string, string[]>; // key `${rowIdx}_${colIdx}`
 }
 
-export function generateValidatedFootballGrid(scope: FootballPoolScope): ValidatedTicTacToeGrid {
+export function getTicTacToeGridKey(grid: Pick<ValidatedTicTacToeGrid, 'cols' | 'rows'>): string {
+  const cKey = [...grid.cols].map((c) => c.id).sort().join('+');
+  const rKey = [...grid.rows].map((r) => r.id).sort().join('+');
+  return `${cKey}|${rKey}`;
+}
+
+export function generateValidatedFootballGrid(
+  scope: FootballPoolScope,
+  avoidBoardKeys: string[] = []
+): ValidatedTicTacToeGrid {
   const clubCandidates = TICTACTOE_CLUBS.filter((c) =>
     scope === 'both' ? true : c.scope === scope
   );
   const condCandidates = TICTACTOE_CONDITIONS.filter((cond) =>
     scope === 'both' ? true : cond.scope === 'both' || cond.scope === scope
   );
+  const avoidSet = new Set(avoidBoardKeys);
+  let firstValidFallback: ValidatedTicTacToeGrid | null = null;
 
   // Shuffle candidates and search for a 3x3 set where every cell has >= 1 valid answer
-  for (let attempt = 0; attempt < 220; attempt++) {
+  for (let attempt = 0; attempt < 320; attempt++) {
     const shuffledClubs = [...clubCandidates].sort(() => Math.random() - 0.5);
     const cols = shuffledClubs.slice(0, 3);
     if (cols.length < 3) break;
@@ -479,8 +606,18 @@ export function generateValidatedFootballGrid(scope: FootballPoolScope): Validat
           examples[`${rIdx}_${cIdx}`] = VALID_CELL_PLAYERS[c.id]?.[r.id] ?? [];
         });
       });
-      return { cols, rows, examples };
+      const candidate: ValidatedTicTacToeGrid = { cols, rows, examples };
+      if (!firstValidFallback) {
+        firstValidFallback = candidate;
+      }
+      if (!avoidSet.has(getTicTacToeGridKey(candidate))) {
+        return candidate;
+      }
     }
+  }
+
+  if (firstValidFallback) {
+    return firstValidFallback;
   }
 
   // Deterministic guaranteed fallback per scope

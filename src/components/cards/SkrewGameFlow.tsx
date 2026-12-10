@@ -9,6 +9,7 @@ import {
   Users,
   Zap,
 } from 'lucide-react';
+import { BANNER_COLOR_CLASSES } from '../../data/gameData';
 import { useTapGuard } from '../../hooks/useAntiDoubleTap';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 import { Player, RoundDelta } from '../../types/game';
@@ -17,6 +18,7 @@ import { GameFX } from '../../utils/gameFX';
 import { soundManager, triggerHaptic } from '../../utils/soundManager';
 import { ConfirmModal } from '../ConfirmModal';
 import { LeaderboardScreen } from '../LeaderboardScreen';
+import { PlayerAvatar } from '../PlayerAvatar';
 import { TopBar } from '../TopBar';
 import {
   SkrewBoxHeaderSvg,
@@ -126,7 +128,7 @@ function createSkrewDeck(): SkrewCard[] {
     { kind: 'see_and_swap', count: 3, label: 'خد وهات', powerText: 'بص على كارت وبدّله' },
     { kind: 'kaab_dayer', count: 2, label: 'كعب داير', powerText: 'كارت من كل خصم' },
     { kind: 'basra_discard', count: 2, label: 'بصرة', powerText: 'تخلّص من كارت ليك' },
-    { kind: 'harami', count: 3, label: 'الحرامي', powerText: 'بدّل كارت عمياني' },
+    { kind: 'harami', count: 1, label: 'الحرامي', powerText: 'بدّل كارت عمياني' },
     { kind: 'ala_kefak', count: 2, label: 'على كيفك', powerText: 'اختار أي ميزة!' },
   ];
 
@@ -630,13 +632,14 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                             return [...prev, p.id];
                           });
                         }}
-                        className={`px-2.5 py-1 rounded-xl text-xs font-black border ${
+                        className={`px-2.5 py-1.5 rounded-xl text-xs font-black border flex items-center gap-1.5 ${
                           picked
                             ? 'bg-[#5B21B6] text-white border-[#C4B5FD]'
                             : 'bg-white dark:bg-[#0F172A] text-[#64748B] border-[#E7DEC8] dark:border-[#334155]'
                         }`}
                       >
-                        {p.name}
+                        <PlayerAvatar avatarId={p.avatarId} name={p.name} size="sm" />
+                        <span>{p.name}</span>
                       </button>
                     );
                   })}
@@ -664,12 +667,26 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
         )}
 
         {/* PASS INITIAL PEEK */}
-        {phase === 'PASS_INITIAL_PEEK' && (
-          <div className="w-full rounded-3xl qada-card p-6 text-center">
-            <EyeOff className="w-12 h-12 mx-auto text-[#6D28D9] mb-3" />
-            <div className="text-xs font-extrabold text-[#64748B] mb-1">حفظ الكروت السري</div>
+        {phase === 'PASS_INITIAL_PEEK' && activePlayers[initialPeekIdx] && (
+          <div className="w-full rounded-3xl qada-card p-6 text-center flex flex-col items-center">
+            <div
+              style={{
+                borderColor: BANNER_COLOR_CLASSES[activePlayers[initialPeekIdx].color].hex,
+              }}
+              className="p-1.5 rounded-full border-4 shadow-md mb-3 bg-white dark:bg-[#0F172A]"
+            >
+              <PlayerAvatar
+                avatarId={activePlayers[initialPeekIdx].avatarId}
+                name={activePlayers[initialPeekIdx].name}
+                size="lg"
+              />
+            </div>
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-purple-100 dark:bg-purple-950/60 px-3 py-1 text-xs font-black text-[#6D28D9] dark:text-purple-200 mb-2">
+              <EyeOff className="w-3.5 h-3.5" />
+              <span>حفظ الكروت السري</span>
+            </div>
             <h2 className="text-2xl font-black text-[#1E293B] dark:text-[#F8FAFC] mb-2">
-              سلّم الموبايل لـ {activePlayers[initialPeekIdx]?.name}
+              سلّم الموبايل لـ {activePlayers[initialPeekIdx].name}
             </h2>
             <p className="text-sm font-bold text-[#64748B] dark:text-[#94A3B8] mb-5">
               هتشوف كارتين من الـ 4 بتوعك لمدة 4 ثواني بس.. ركز واحفظهم!
@@ -683,7 +700,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
               className="w-full min-h-[54px] rounded-2xl qada-btn-teal text-white text-lg font-black flex items-center justify-center gap-2"
             >
               <Eye className="w-5 h-5" />
-              <span>أنا {activePlayers[initialPeekIdx]?.name} — اكشف كروتي</span>
+              <span>أنا {activePlayers[initialPeekIdx].name} — اكشف كروتي</span>
             </button>
           </div>
         )}
@@ -718,7 +735,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
 
         {/* PASS TURN HANDOFF + OPTIONAL QUICK MATCH TRIGGER */}
         {phase === 'PASS_TURN' && currentPlayer && (
-          <div className="w-full flex flex-col gap-4">
+          <div className="w-full flex flex-col gap-3.5">
             {actionMessage && (
               <div className="w-full rounded-2xl bg-[#FEF3C7] dark:bg-amber-950/60 border border-[#F59E0B] px-3 py-2 text-center text-xs font-black text-[#92400E] dark:text-amber-200">
                 {actionMessage}
@@ -726,6 +743,19 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
             )}
 
             <div className="w-full rounded-3xl qada-card p-5 text-center flex flex-col items-center">
+              <div
+                style={{
+                  borderColor: BANNER_COLOR_CLASSES[currentPlayer.color].hex,
+                }}
+                className="p-1.5 rounded-full border-4 shadow-md mb-2 bg-white dark:bg-[#0F172A]"
+              >
+                <PlayerAvatar
+                  avatarId={currentPlayer.avatarId}
+                  name={currentPlayer.name}
+                  size="lg"
+                />
+              </div>
+
               <div className="text-xs font-black text-[#64748B] mb-2">آخر كارت على الترابيزة:</div>
               <SkrewCardView card={topDiscard} faceUp size="md" />
 
@@ -735,10 +765,10 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                 </div>
               )}
 
-              <h2 className="text-2xl font-black text-[#1E293B] dark:text-[#F8FAFC] mt-4 mb-1">
+              <h2 className="text-2xl font-black text-[#1E293B] dark:text-[#F8FAFC] mt-3 mb-1">
                 دور {currentPlayer.name}
               </h2>
-              <p className="text-xs font-bold text-[#64748B] mb-4">
+              <p className="text-xs font-bold text-[#64748B] mb-4 tabular-nums">
                 باقي الكروت في السحب: {formatNumber(deck.length)}
               </p>
 
@@ -769,9 +799,11 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                           setQuickMatchPlayerId(p.id);
                           setPhase('QUICK_MATCH_SELECT_CARD');
                         }}
-                        className="px-2.5 py-1.5 rounded-xl bg-[#FFF9F0] dark:bg-[#0F172A] border border-[#E7DEC8] dark:border-[#334155] text-xs font-black text-[#1E293B] dark:text-[#F8FAFC]"
+                        className="px-2.5 py-1.5 rounded-xl bg-[#FFF9F0] dark:bg-[#0F172A] border-2 text-xs font-black text-[#1E293B] dark:text-[#F8FAFC] flex items-center gap-1.5"
+                        style={{ borderColor: `${BANNER_COLOR_CLASSES[p.color].hex}66` }}
                       >
-                        ⚡ {p.name}
+                        <PlayerAvatar avatarId={p.avatarId} name={p.name} size="sm" />
+                        <span>⚡ {p.name}</span>
                       </button>
                     ))}
                   </div>
@@ -814,7 +846,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
           </div>
         )}
 
-        {/* PLAYER TURN / POWERS */}
+        {/* PLAYER TURN / POWERS — MULTI-SEAT ROUND TABLE LAYOUT */}
         {(phase === 'PLAYER_TURN' ||
           phase === 'DRAWN_DECISION' ||
           phase === 'POWER_OWN_PEEK' ||
@@ -826,22 +858,54 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
           phase === 'POWER_BASRA_DISCARD' ||
           phase === 'POWER_ALA_KEFAK') &&
           currentPlayer && (
-            <div className="w-full flex flex-col gap-3">
-              {/* Opponents compact strip */}
-              <div className="flex flex-wrap justify-center gap-2">
+            <div
+              className="w-full rounded-[28px] border-4 border-[#92400E]/50 bg-gradient-to-b from-[#064E3B] via-[#065F46] to-[#047857] dark:from-[#1E1B4B] dark:via-[#2E1065] dark:to-[#0F172A] p-3 shadow-xl flex flex-col gap-3"
+              style={{ touchAction: 'manipulation' }}
+            >
+              {/* Seated Opponents Around Top & Side Edges */}
+              <div
+                className={`grid gap-2 ${
+                  opponents.length === 1
+                    ? 'grid-cols-1 max-w-[260px] mx-auto w-full'
+                    : opponents.length === 2
+                      ? 'grid-cols-2'
+                      : opponents.length === 3
+                        ? 'grid-cols-3'
+                        : 'grid-cols-2 sm:grid-cols-3'
+                }`}
+              >
                 {opponents.map((opp) => {
+                  const oppTheme = BANNER_COLOR_CLASSES[opp.color];
                   const alreadyPickedKaab = kaabRevealedTargets.some(
                     (t) => t.playerId === opp.id
                   );
                   return (
                     <div
                       key={opp.id}
-                      className="rounded-2xl qada-card p-2 flex flex-col items-center gap-1"
+                      style={{ borderColor: `${oppTheme.hex}AA` }}
+                      className="rounded-2xl bg-slate-950/55 backdrop-blur-sm border-2 p-2 flex flex-col items-center gap-1.5 shadow-md"
                     >
-                      <span className="text-[11px] font-black text-[#1E293B] dark:text-[#F8FAFC]">
-                        {opp.name} ({formatNumber(hands[opp.id]?.length ?? 0)})
-                      </span>
-                      <div className="flex gap-1">
+                      <div className="flex items-center gap-1.5 w-full justify-center">
+                        <div
+                          style={{ borderColor: oppTheme.hex }}
+                          className="rounded-full border-2 shrink-0 bg-white/95"
+                        >
+                          <PlayerAvatar avatarId={opp.avatarId} name={opp.name} size="sm" />
+                        </div>
+                        <div className="min-w-0 text-right leading-tight">
+                          <div className="text-[11px] font-black text-white truncate max-w-[82px]">
+                            {opp.name}
+                          </div>
+                          <div
+                            style={{ color: oppTheme.hex }}
+                            className="text-[10px] font-black tabular-nums"
+                          >
+                            {formatNumber(hands[opp.id]?.length ?? 0)} كروت
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap justify-center gap-1">
                         {(hands[opp.id] ?? []).map((c, idx) => {
                           const isTempVisible =
                             (tempPeekTarget?.playerId === opp.id &&
@@ -902,8 +966,8 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                 })}
               </div>
 
-              {/* Center Table: Deck & Discard OR Drawn Card OR Power UI */}
-              <div className="w-full rounded-3xl qada-card p-4 text-center">
+              {/* Center Table Felt Zone: Deck & Discard OR Drawn Card OR Power UI */}
+              <div className="w-full rounded-3xl bg-white/95 dark:bg-[#0F172A]/95 border-2 border-amber-300/60 dark:border-purple-400/40 p-3.5 text-center shadow-lg">
                 {actionMessage && (
                   <p className="text-xs font-black text-[#D94E30] dark:text-[#FF8C73] mb-2">
                     {actionMessage}
@@ -926,7 +990,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                           highlighted
                           onClick={handleDrawFromDeck}
                         />
-                        <span className="text-xs font-black text-[#1E293B] dark:text-[#F8FAFC]">
+                        <span className="text-xs font-black text-[#1E293B] dark:text-[#F8FAFC] tabular-nums">
                           اسحب كارت ({formatNumber(deck.length)})
                         </span>
                       </div>
@@ -946,14 +1010,14 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                       <button
                         type="button"
                         onClick={handleCallSkrew}
-                        className="w-full min-h-[48px] rounded-2xl qada-btn-amber text-[#1E293B] text-base font-black flex items-center justify-center gap-2"
+                        className="w-full min-h-[46px] rounded-2xl qada-btn-amber text-[#1E293B] text-base font-black flex items-center justify-center gap-2"
                       >
                         <Hand className="w-5 h-5" />
                         <span>إعلان سكرو! ✋ (آخر لفة)</span>
                       </button>
                     )}
                     {topDiscard && (
-                      <p className="text-[11px] font-bold text-[#64748B]">
+                      <p className="text-[11px] font-bold text-[#64748B] dark:text-[#94A3B8]">
                         أو اضغط على أي كارت من كروتك تحت عشان تبدّله بـ ({topDiscard.label})!
                       </p>
                     )}
@@ -961,8 +1025,10 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                 )}
 
                 {phase === 'DRAWN_DECISION' && drawnCard && (
-                  <div className="flex flex-col items-center gap-3">
-                    <div className="text-xs font-black text-[#0D9488]">سحبت الكارت ده:</div>
+                  <div className="flex flex-col items-center gap-2.5">
+                    <div className="text-xs font-black text-[#0D9488] dark:text-[#2DD4BF]">
+                      سحبت الكارت ده:
+                    </div>
                     <SkrewCardView card={drawnCard} faceUp size="lg" />
                     <button
                       type="button"
@@ -973,7 +1039,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                         ? `ارميه وفعل الميزة (${drawnCard.powerText})`
                         : 'ارميه في الرمي واخلص'}
                     </button>
-                    <p className="text-[11px] font-bold text-[#64748B]">
+                    <p className="text-[11px] font-bold text-[#64748B] dark:text-[#94A3B8]">
                       أو اختار كارت من كروتك تحت عشان تبدّله معاه!
                     </p>
                   </div>
@@ -981,7 +1047,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
 
                 {phase === 'POWER_QUEEN_SWAP' && tempPeekTarget && (
                   <div className="flex flex-col items-center gap-2">
-                    <div className="text-xs font-black text-[#5B21B6]">
+                    <div className="text-xs font-black text-[#5B21B6] dark:text-purple-300">
                       اختار كارت من كروتك تحت تبدّله بالكارت اللي شفته، أو تخطي:
                     </div>
                     <button
@@ -996,8 +1062,9 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
 
                 {phase === 'POWER_KAAB_DAYER' && (
                   <div className="flex flex-col items-center gap-2">
-                    <div className="text-xs font-black text-[#5B21B6] tabular-nums">
-                      اتكشف {formatNumber(kaabRevealedTargets.length)} من {formatNumber(opponents.length)} خصوم
+                    <div className="text-xs font-black text-[#5B21B6] dark:text-purple-300 tabular-nums">
+                      اتكشف {formatNumber(kaabRevealedTargets.length)} من{' '}
+                      {formatNumber(opponents.length)} خصوم
                     </div>
                     {kaabRevealedTargets.length >= opponents.length && (
                       <button
@@ -1014,7 +1081,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
 
                 {phase === 'POWER_BASRA_DISCARD' && (
                   <div className="flex flex-col items-center gap-2">
-                    <div className="text-xs font-bold text-[#64748B]">
+                    <div className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8]">
                       اضغط على أي كارت من كروتك تحت تتخلص منه فوراً!
                     </div>
                     <button
@@ -1055,12 +1122,44 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                 )}
               </div>
 
-              {/* Current Player's Hand */}
-              <div className="w-full rounded-3xl qada-card p-3.5 text-center">
-                <div className="text-xs font-black text-[#1E293B] dark:text-[#F8FAFC] mb-2">
-                  كروتك يا {currentPlayer.name}:
+              {/* Bottom Active Player Seat with Avatar, Color Accent & Hand */}
+              <div
+                style={{
+                  borderColor: BANNER_COLOR_CLASSES[currentPlayer.color].hex,
+                }}
+                className="w-full rounded-3xl bg-slate-950/65 backdrop-blur-sm border-2 p-3 text-center shadow-lg"
+              >
+                <div className="flex items-center justify-center gap-2 mb-2.5">
+                  <div
+                    style={{
+                      borderColor: BANNER_COLOR_CLASSES[currentPlayer.color].hex,
+                    }}
+                    className="rounded-full border-2 bg-white shrink-0"
+                  >
+                    <PlayerAvatar
+                      avatarId={currentPlayer.avatarId}
+                      name={currentPlayer.name}
+                      size="sm"
+                    />
+                  </div>
+                  <div className="text-sm font-black text-white">
+                    مقعدك يا {currentPlayer.name}
+                  </div>
+                  <span
+                    style={{
+                      backgroundColor: BANNER_COLOR_CLASSES[currentPlayer.color].hex,
+                    }}
+                    className="rounded-full px-2 py-0.5 text-[10px] font-black text-white tabular-nums"
+                  >
+                    {formatNumber(hands[currentPlayer.id]?.length ?? 0)} كروت
+                  </span>
                 </div>
-                <div className="grid grid-cols-2 gap-3 justify-items-center max-w-[200px] mx-auto">
+
+                <div
+                  className={`flex flex-wrap justify-center gap-2.5 ${
+                    (hands[currentPlayer.id]?.length ?? 4) <= 4 ? 'max-w-[340px] mx-auto' : ''
+                  }`}
+                >
                   {(hands[currentPlayer.id] ?? []).map((card, idx) => {
                     const isTempOwn =
                       tempPeekTarget?.playerId === currentPlayer.id &&
@@ -1147,12 +1246,20 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
             {activePlayers.map((p) => {
               const pCards = hands[p.id] ?? [];
               const sum = pCards.reduce((a, c) => a + c.points, 0);
+              const pTheme = BANNER_COLOR_CLASSES[p.color];
               return (
-                <div key={p.id} className="rounded-2xl qada-card p-3">
+                <div
+                  key={p.id}
+                  style={{ borderRightColor: pTheme.hex }}
+                  className="rounded-2xl qada-card p-3 border-r-4"
+                >
                   <div className="flex items-center justify-between mb-2">
-                    <span className="font-black text-sm text-[#1E293B] dark:text-[#F8FAFC]">
-                      {p.name}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <PlayerAvatar avatarId={p.avatarId} name={p.name} size="sm" />
+                      <span className="font-black text-sm text-[#1E293B] dark:text-[#F8FAFC]">
+                        {p.name}
+                      </span>
+                    </div>
                     <span className="rounded-xl bg-[#FEF3C7] text-[#92400E] px-2.5 py-0.5 text-xs font-black tabular-nums">
                       المجموع: {formatNumber(sum)} نقطة
                     </span>

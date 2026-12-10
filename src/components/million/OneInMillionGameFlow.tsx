@@ -38,7 +38,7 @@ interface OneInMillionGameFlowProps {
   onTournamentFinish?: (deltas: RoundDelta[]) => void;
 }
 
-type MillionPhase = 'READY' | 'PASS_PLAYER' | 'INPUT_ANSWER' | 'REVEAL_ANSWERS' | 'LEADERBOARD';
+type MillionPhase = 'READY' | 'PASS_PLAYER' | 'INPUT_ANSWER' | 'LIVE_QUICK' | 'REVEAL_ANSWERS' | 'LEADERBOARD';
 
 interface SubmittedAnswer {
   playerId: string;
@@ -59,6 +59,7 @@ export const OneInMillionGameFlow: React.FC<OneInMillionGameFlowProps> = ({
   const guard = useTapGuard(300);
 
   const [phase, setPhase] = useState<MillionPhase>('READY');
+  const [playMode, setPlayMode] = useState<'quick_live' | 'secret_pass'>('quick_live');
   const [totalRounds, setTotalRounds] = useState<3 | 5 | 7>(3);
   const [roundNum, setRoundNum] = useState<number>(1);
   const [currentPrompt, setCurrentPrompt] = useState<OneInMillionPrompt>(ONE_IN_MILLION_PROMPTS[0]);
@@ -66,6 +67,8 @@ export const OneInMillionGameFlow: React.FC<OneInMillionGameFlowProps> = ({
   const [draftAnswer, setDraftAnswer] = useState<string>('');
   const [timeLeft, setTimeLeft] = useState<number>(INPUT_SECONDS);
   const [submissions, setSubmissions] = useState<SubmittedAnswer[]>([]);
+  const [quickScores, setQuickScores] = useState<Record<string, number>>({});
+  const [quickShowList, setQuickShowList] = useState<boolean>(false);
   const [revealedCount, setRevealedCount] = useState<number>(0);
   const [meterDisplayPct, setMeterDisplayPct] = useState<number>(100);
   const [jackpotBurst, setJackpotBurst] = useState<boolean>(false);
@@ -78,7 +81,7 @@ export const OneInMillionGameFlow: React.FC<OneInMillionGameFlowProps> = ({
   const committedTurnRef = useRef<boolean>(false);
 
   const isRoundInProgress =
-    phase === 'PASS_PLAYER' || phase === 'INPUT_ANSWER' || phase === 'REVEAL_ANSWERS';
+    phase === 'PASS_PLAYER' || phase === 'INPUT_ANSWER' || phase === 'LIVE_QUICK' || phase === 'REVEAL_ANSWERS';
   useNavigationGuard(isRoundInProgress, () => setShowExitConfirm(true));
 
   const drawNextPrompt = (): OneInMillionPrompt => {
@@ -198,12 +201,19 @@ export const OneInMillionGameFlow: React.FC<OneInMillionGameFlowProps> = ({
     }
   };
 
+  const revealAllSubmissions = () => {
+    setRevealedCount(submissions.length);
+    const hasJackpot = evaluatedSubmissions.some((s) => s.matched?.tier === 'jackpot');
+    setJackpotBurst(hasJackpot);
+    GameFX.play(hasJackpot ? 'victoryFanfare' : 'successChime');
+  };
+
   // Auto-reveal first submission on entering REVEAL_ANSWERS
   useEffect(() => {
     if (phase === 'REVEAL_ANSWERS' && revealedCount === 0 && submissions.length > 0) {
       const t = window.setTimeout(() => {
         revealNextSubmission();
-      }, 280);
+      }, 240);
       return () => window.clearTimeout(t);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -221,10 +231,12 @@ export const OneInMillionGameFlow: React.FC<OneInMillionGameFlowProps> = ({
     setRoundNum(1);
     setPlayerIdx(0);
     setSubmissions([]);
+    setQuickScores({});
+    setQuickShowList(false);
     setDraftAnswer('');
     setJackpotBurst(false);
     setCurrentPrompt(drawNextPrompt());
-    setPhase('PASS_PLAYER');
+    setPhase(playMode === 'quick_live' ? 'LIVE_QUICK' : 'PASS_PLAYER');
   });
 
   const openPlayerTurn = guard(() => {
@@ -274,6 +286,33 @@ export const OneInMillionGameFlow: React.FC<OneInMillionGameFlowProps> = ({
       return { ...s, points: 0, statusLabel: 'بره القايمة — حكم الشلة؟', rarityPct: 15 };
     });
   }, [submissions]);
+
+  const confirmQuickRoundAndContinue = guard(() => {
+    const updatedEarned = { ...earnedByPlayer };
+    players.forEach((p) => {
+      updatedEarned[p.id] = (updatedEarned[p.id] ?? 0) + (quickScores[p.id] ?? 0);
+    });
+    setEarnedByPlayer(updatedEarned);
+
+    if (roundNum < totalRounds) {
+      soundManager.play('next');
+      setRoundNum((r) => r + 1);
+      setQuickScores({});
+      setQuickShowList(false);
+      setJackpotBurst(false);
+      setCurrentPrompt(drawNextPrompt());
+      return;
+    }
+
+    const deltas: RoundDelta[] = players.map((p) => ({
+      playerId: p.id,
+      delta: updatedEarned[p.id] ?? 0,
+    }));
+    setRoundDeltas(deltas);
+    onApplyDeltas(deltas);
+    GameFX.play('victoryFanfare');
+    setPhase('LEADERBOARD');
+  });
 
   const confirmRoundAndContinue = guard(() => {
     const updatedEarned = { ...earnedByPlayer };
@@ -362,28 +401,66 @@ export const OneInMillionGameFlow: React.FC<OneInMillionGameFlowProps> = ({
               </div>
             </div>
 
-            <div className="w-full max-w-md rounded-3xl qada-card p-4 text-right">
-              <div className="text-xs font-black text-[#64748B] dark:text-[#94A3B8] mb-2">
-                عدد الجولات:
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                {([3, 5, 7] as const).map((cnt) => (
+            <div className="w-full max-w-md rounded-3xl qada-card p-4 text-right flex flex-col gap-3">
+              <div>
+                <div className="text-xs font-black text-[#64748B] dark:text-[#94A3B8] mb-2">
+                  طريقة اللعب:
+                </div>
+                <div className="grid grid-cols-2 gap-2">
                   <button
-                    key={cnt}
                     type="button"
                     onClick={() => {
                       soundManager.play('click');
-                      setTotalRounds(cnt);
+                      setPlayMode('quick_live');
                     }}
-                    className={`min-h-[42px] rounded-xl text-xs font-black border transition-all tabular-nums ${
-                      totalRounds === cnt
+                    className={`min-h-[44px] rounded-xl px-2 text-xs font-black border transition-all ${
+                      playMode === 'quick_live'
+                        ? 'qada-btn-teal text-white border-transparent'
+                        : 'bg-[#FFF9F0] dark:bg-[#0F172A] border-[#E7DEC8] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1]'
+                    }`}
+                  >
+                    ⚡ سريع جماعي (شفهي)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundManager.play('click');
+                      setPlayMode('secret_pass');
+                    }}
+                    className={`min-h-[44px] rounded-xl px-2 text-xs font-black border transition-all ${
+                      playMode === 'secret_pass'
                         ? 'bg-[#4F46E5] text-white border-[#3730A3] shadow-[0_2px_0_#312E81]'
                         : 'bg-[#FFF9F0] dark:bg-[#0F172A] border-[#E7DEC8] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1]'
                     }`}
                   >
-                    {formatNumber(cnt)} جولات
+                    🔒 كتابة سرّية بالموبايل
                   </button>
-                ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-xs font-black text-[#64748B] dark:text-[#94A3B8] mb-2">
+                  عدد الجولات:
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {([3, 5, 7] as const).map((cnt) => (
+                    <button
+                      key={cnt}
+                      type="button"
+                      onClick={() => {
+                        soundManager.play('click');
+                        setTotalRounds(cnt);
+                      }}
+                      className={`min-h-[42px] rounded-xl text-xs font-black border transition-all tabular-nums ${
+                        totalRounds === cnt
+                          ? 'bg-[#4F46E5] text-white border-[#3730A3] shadow-[0_2px_0_#312E81]'
+                          : 'bg-[#FFF9F0] dark:bg-[#0F172A] border-[#E7DEC8] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1]'
+                      }`}
+                    >
+                      {formatNumber(cnt)} جولات
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -398,7 +475,109 @@ export const OneInMillionGameFlow: React.FC<OneInMillionGameFlowProps> = ({
           </div>
         )}
 
-        {/* PHASE 2: PASS PHONE */}
+        {/* PHASE 2A: LIVE QUICK GROUP SCORING (FAST MODE) */}
+        {phase === 'LIVE_QUICK' && (
+          <div className="flex-1 flex flex-col items-center py-2 gap-3">
+            <div className="w-full max-w-md rounded-3xl qada-card p-5 text-center">
+              <div className="flex items-center justify-between text-xs font-black text-[#4F46E5] dark:text-indigo-300 mb-2 tabular-nums">
+                <span>جولة {formatNumber(roundNum)} / {formatNumber(totalRounds)}</span>
+                <span>{currentPrompt.category}</span>
+              </div>
+              <h2 className="text-2xl font-black text-[#1E293B] dark:text-white leading-snug mb-3">
+                {currentPrompt.text}
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.play('reveal');
+                  setQuickShowList((prev) => !prev);
+                }}
+                className="w-full min-h-[42px] rounded-2xl bg-[#EEF2FF] dark:bg-indigo-950/60 border border-[#C7D2FE] dark:border-indigo-700 text-[#4F46E5] dark:text-indigo-300 text-xs font-black flex items-center justify-center gap-1.5"
+              >
+                <Eye className="w-4 h-4" />
+                <span>{quickShowList ? 'إخفاء قايمة النُدرة' : 'اعرض قايمة الإجابات ومستوى النُدرة 📊'}</span>
+              </button>
+
+              {quickShowList && (
+                <div className="mt-3 pt-3 border-t border-[#E7DEC8]/60 dark:border-[#334155] flex flex-wrap gap-1.5 justify-center text-right animate-screen-in">
+                  {currentPrompt.answers.map((ans) => {
+                    const meta = RARITY_TIER_META[ans.tier];
+                    return (
+                      <span
+                        key={ans.text}
+                        className={`rounded-lg px-2 py-1 text-[11px] font-black tabular-nums ${meta.badgeBg}`}
+                      >
+                        {ans.text} (+{formatNumber(meta.points)})
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="w-full max-w-md flex flex-col gap-2">
+              {players.map((p) => {
+                const selectedPts = quickScores[p.id] ?? 0;
+                const tierButtons = [
+                  { pts: 0, label: '0', activeClass: 'bg-slate-600 text-white border-slate-700' },
+                  { pts: 1, label: '+1', activeClass: 'bg-slate-500 text-white border-slate-600' },
+                  { pts: 3, label: '+3', activeClass: 'bg-sky-500 text-white border-sky-600' },
+                  { pts: 5, label: '+5', activeClass: 'bg-violet-600 text-white border-violet-700' },
+                  { pts: 10, label: '+10 🔥', activeClass: 'bg-amber-400 text-slate-950 border-amber-500' },
+                ];
+                return (
+                  <div key={p.id} className="rounded-2xl qada-card p-3 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <PlayerAvatar avatarId={p.avatarId} name={p.name} size="sm" />
+                      <span className="text-sm font-black text-[#1E293B] dark:text-white truncate">
+                        {p.name}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {tierButtons.map((btn) => (
+                        <button
+                          key={btn.pts}
+                          type="button"
+                          onClick={() => {
+                            if (btn.pts === 10) {
+                              setJackpotBurst(true);
+                              GameFX.play('victoryFanfare');
+                            } else if (btn.pts > 0) {
+                              GameFX.play('successChime');
+                            } else {
+                              soundManager.play('click');
+                            }
+                            setQuickScores((prev) => ({ ...prev, [p.id]: btn.pts }));
+                          }}
+                          className={`min-h-[34px] px-2 rounded-xl text-[11px] font-black border tabular-nums transition-all ${
+                            selectedPts === btn.pts
+                              ? btn.activeClass
+                              : 'bg-[#FFF9F0] dark:bg-[#0F172A] border-[#E7DEC8] dark:border-[#334155] text-[#64748B] dark:text-[#94A3B8]'
+                          }`}
+                        >
+                          {btn.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={confirmQuickRoundAndContinue}
+              className="w-full max-w-[280px] min-h-[56px] rounded-2xl bakasa-btn-green text-white text-xl font-black flex items-center justify-center gap-2 transition-transform"
+            >
+              <Trophy className="w-5 h-5" />
+              <span>
+                {roundNum < totalRounds ? 'اعتماد النقط والجولة الجاية' : 'اعتماد النتيجة النهائية'}
+              </span>
+            </button>
+          </div>
+        )}
+
+        {/* PHASE 2B: PASS PHONE */}
         {phase === 'PASS_PLAYER' && activePlayer && (
           <div className="flex-1 flex flex-col items-center justify-center py-4 text-center">
             <ActiveTurnBanner
@@ -594,18 +773,28 @@ export const OneInMillionGameFlow: React.FC<OneInMillionGameFlowProps> = ({
               </div>
             )}
 
-            {/* Reveal Step Button */}
+            {/* Reveal Step Buttons (Step-by-step or 1-tap Reveal All) */}
             {!allRevealed && (
-              <button
-                type="button"
-                onClick={revealNextSubmission}
-                className="w-full max-w-md min-h-[54px] mb-3 rounded-2xl qada-btn-amber text-[#1E293B] text-lg font-black flex items-center justify-center gap-2"
-              >
-                <Eye className="w-5 h-5" />
-                <span>
-                  اكشف اللاعب التالي ({formatNumber(revealedCount)}/{formatNumber(submissions.length)})
-                </span>
-              </button>
+              <div className="w-full max-w-md grid grid-cols-5 gap-2 mb-3">
+                <button
+                  type="button"
+                  onClick={revealNextSubmission}
+                  className="col-span-3 min-h-[52px] rounded-2xl qada-btn-amber text-[#1E293B] text-base font-black flex items-center justify-center gap-1.5"
+                >
+                  <Eye className="w-5 h-5" />
+                  <span>
+                    اكشف التالي ({formatNumber(revealedCount)}/{formatNumber(submissions.length)})
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={revealAllSubmissions}
+                  className="col-span-2 min-h-[52px] rounded-2xl qada-btn-teal text-white text-sm font-black flex items-center justify-center gap-1"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>اكشف الكل</span>
+                </button>
+              </div>
             )}
 
             {/* Revealed Submissions List + Group Override Controls */}

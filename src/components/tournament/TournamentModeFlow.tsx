@@ -15,6 +15,7 @@ import { FootballGlobalSettings } from '../../data/footballData';
 import { BANNER_COLOR_CLASSES } from '../../data/gameData';
 import { useTapGuard } from '../../hooks/useAntiDoubleTap';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
+import { ARCADE_COLOR_ORDER, ArcadeDelta, ArcadePlayer } from '../../types/arcade';
 import { Player, RoundDelta } from '../../types/game';
 import { formatNumber } from '../../utils/formatNumber';
 import { getScoreboardRankMap } from '../../utils/scoreboardMood';
@@ -27,11 +28,24 @@ import { SubtleConfettiBurst } from '../SubtleConfettiBurst';
 import { TopBar } from '../TopBar';
 import { BalanceTowerGame } from '../arcade/BalanceTowerGame';
 import { BlindHitGame } from '../arcade/BlindHitGame';
+import { ChickenCatchGame } from '../arcade/ChickenCatchGame';
+import { FrogFlyCatchGame } from '../arcade/FrogFlyCatchGame';
+import { HappyBirdsGame } from '../arcade/HappyBirdsGame';
+import { KhlawisGame } from '../arcade/KhlawisGame';
+import { KnifeHitGame } from '../arcade/KnifeHitGame';
+import { PaintFightGame } from '../arcade/PaintFightGame';
+import { RacingGame } from '../arcade/RacingGame';
+import { SoccerGame } from '../arcade/SoccerGame';
+import { StickmanBattleGame } from '../arcade/StickmanBattleGame';
+import { StreetSoccerGame } from '../arcade/StreetSoccerGame';
+import { TankBattleGame } from '../arcade/TankBattleGame';
 import { YouAndYourLuckGame } from '../arcade/YouAndYourLuckGame';
 import { BankElHazzGameFlow } from '../board/BankElHazzGameFlow';
 import { BombGameFlow } from '../bomb/BombGameFlow';
+import { BuzzerQuizGameFlow } from '../buzzer/BuzzerQuizGameFlow';
 import { BasraGameFlow } from '../cards/BasraGameFlow';
 import { SkrewGameFlow } from '../cards/SkrewGameFlow';
+import { CourtGameFlow } from '../court/CourtGameFlow';
 import { DrawGameFlow } from '../draw/DrawGameFlow';
 import { ClubChainGameFlow } from '../football/ClubChainGameFlow';
 import { FootballAuctionFlow } from '../football/FootballAuctionFlow';
@@ -40,7 +54,6 @@ import { FootballPasswordFlow } from '../football/FootballPasswordFlow';
 import { FootballThreeGameFlow } from '../football/FootballThreeGameFlow';
 import { FootballTicTacToeFlow } from '../football/FootballTicTacToeFlow';
 import { PenaltyShootoutFlow } from '../football/PenaltyShootoutFlow';
-import { BuzzerQuizGameFlow } from '../buzzer/BuzzerQuizGameFlow';
 import { ForgerGameFlow } from '../forger/ForgerGameFlow';
 import { HeadsUpGameFlow } from '../headsup/HeadsUpGameFlow';
 import { OneInMillionGameFlow } from '../million/OneInMillionGameFlow';
@@ -66,6 +79,7 @@ type TournamentGameId =
   | 'general_charades'
   | 'zoom'
   | 'one_in_million'
+  | 'court'
   | 'buzzer_quiz'
   | 'skrew'
   | 'basra'
@@ -78,46 +92,87 @@ type TournamentGameId =
   | 'football_penalty'
   | 'football_auction'
   | 'football_tictactoe'
-  | 'balance'
+  | 'khlawis'
+  | 'soccer'
+  | 'street_soccer'
+  | 'stickman'
+  | 'tank'
+  | 'blind'
   | 'luck'
-  | 'blind';
+  | 'balance'
+  | 'chicken'
+  | 'frog'
+  | 'racing'
+  | 'paint'
+  | 'knife'
+  | 'birds';
 
 interface TournamentGameMeta {
   id: TournamentGameId;
   title: string;
-  section: 'ألعاب القعدة' | 'قعدة اللاعيبة ⚽' | 'تحدي 2D';
+  section: 'ألعاب القعدة' | 'كوتشينة وبورد' | 'قعدة اللاعيبة ⚽' | 'تحدي 2D';
   minPlayers?: number;
+  fourCornerCap?: boolean;
 }
 
 const TOURNAMENT_CATALOG: TournamentGameMeta[] = [
+  // General Party (12)
   { id: 'spy', title: 'الجاسوس (بره القعدة)', section: 'ألعاب القعدة' },
-  { id: 'headsup', title: 'بدون كلام 🎭', section: 'ألعاب القعدة' },
-  { id: 'bomb_questions', title: 'أسئلة القنبلة', section: 'ألعاب القعدة' },
+  { id: 'bomb_questions', title: 'أسئلة القنبلة 💣', section: 'ألعاب القعدة' },
   { id: 'bomb_classic', title: 'القنبلة', section: 'ألعاب القعدة' },
-  { id: 'draw', title: 'رسمة في 10 ثواني', section: 'ألعاب القعدة' },
-  { id: 'forger', title: 'المزور (3+)', section: 'ألعاب القعدة', minPlayers: 3 },
-  { id: 'general_three', title: 'قول 3 في العام 🎯', section: 'ألعاب القعدة' },
-  { id: 'general_charades', title: 'خمن في العام 🎙️', section: 'ألعاب القعدة' },
+  { id: 'headsup', title: 'بدون كلام 🎭', section: 'ألعاب القعدة' },
   { id: 'zoom', title: 'زووم 🔍', section: 'ألعاب القعدة' },
+  { id: 'general_charades', title: 'خمن في العام 🎙️', section: 'ألعاب القعدة' },
+  { id: 'general_three', title: 'قول 3 في العام 🎯', section: 'ألعاب القعدة' },
+  { id: 'draw', title: 'رسمة في 10 ثواني 🎨', section: 'ألعاب القعدة' },
+  { id: 'forger', title: 'المزور (3+)', section: 'ألعاب القعدة', minPlayers: 3 },
   { id: 'one_in_million', title: '١ في المليون ✨', section: 'ألعاب القعدة' },
+  { id: 'court', title: 'محكمة الصحاب ⚖️', section: 'ألعاب القعدة' },
   { id: 'buzzer_quiz', title: 'تحدي الأسئلة ⚡', section: 'ألعاب القعدة' },
-  { id: 'skrew', title: 'سكرو 👑', section: 'ألعاب القعدة' },
-  { id: 'basra', title: 'كوتشينة - بصرة 🃏', section: 'ألعاب القعدة' },
-  { id: 'bank_el_hazz', title: 'بنك الحظ 🏛️', section: 'ألعاب القعدة' },
+
+  // Cards & Board (3)
+  { id: 'skrew', title: 'سكرو 👑', section: 'كوتشينة وبورد' },
+  { id: 'basra', title: 'كوتشينة - بصرة 🃏', section: 'كوتشينة وبورد' },
+  { id: 'bank_el_hazz', title: 'بنك الحظ 🏛️', section: 'كوتشينة وبورد' },
+
+  // Football Hub (8)
   { id: 'football_spy', title: 'جاسوس الكورة', section: 'قعدة اللاعيبة ⚽' },
   { id: 'football_password', title: 'كلمة السر', section: 'قعدة اللاعيبة ⚽' },
   { id: 'football_chain', title: 'قول اسم لاعب', section: 'قعدة اللاعيبة ⚽' },
   { id: 'football_three', title: 'تحدي الـ 3 في الكورة', section: 'قعدة اللاعيبة ⚽' },
   { id: 'football_charades', title: 'خمن في الكورة', section: 'قعدة اللاعيبة ⚽' },
-  { id: 'football_penalty', title: 'ضربات الجزاء', section: 'قعدة اللاعيبة ⚽' },
-  { id: 'football_auction', title: 'تحدي المزاد', section: 'قعدة اللاعيبة ⚽' },
+  { id: 'football_penalty', title: 'ضربات الجزاء 🥅', section: 'قعدة اللاعيبة ⚽' },
+  { id: 'football_auction', title: 'تحدي المزاد 💰', section: 'قعدة اللاعيبة ⚽' },
   { id: 'football_tictactoe', title: 'إكس أو الكورة', section: 'قعدة اللاعيبة ⚽' },
-  { id: 'balance', title: 'برج التوازن 🐘', section: 'تحدي 2D' },
-  { id: 'luck', title: 'إنت ورزقك 🎲', section: 'تحدي 2D' },
+
+  // 2D Arcade (14)
+  { id: 'khlawis', title: 'خلاويص 🕵️‍♂️', section: 'تحدي 2D' },
+  { id: 'soccer', title: 'كرة القدم ⚽', section: 'تحدي 2D', fourCornerCap: true },
+  { id: 'street_soccer', title: 'كورة الشارع 🔥', section: 'تحدي 2D', fourCornerCap: true },
+  { id: 'stickman', title: 'حرب الستيك مان ⚔️', section: 'تحدي 2D', fourCornerCap: true },
+  { id: 'tank', title: 'حرب الدبابات 🛡️', section: 'تحدي 2D', fourCornerCap: true },
   { id: 'blind', title: 'الضرب العمياني 🌑', section: 'تحدي 2D' },
+  { id: 'luck', title: 'إنت ورزقك 🎲', section: 'تحدي 2D' },
+  { id: 'balance', title: 'برج التوازن 🐘', section: 'تحدي 2D' },
+  { id: 'chicken', title: 'اصطياد الدجاج 🐔', section: 'تحدي 2D', fourCornerCap: true },
+  { id: 'frog', title: 'صيد الضفادع 🐸', section: 'تحدي 2D', fourCornerCap: true },
+  { id: 'racing', title: 'سباق العربيات 🏎️', section: 'تحدي 2D', fourCornerCap: true },
+  { id: 'paint', title: 'حرب الرولات 🎨', section: 'تحدي 2D', fourCornerCap: true },
+  { id: 'knife', title: 'تحدي السكاكين 🔪', section: 'تحدي 2D', fourCornerCap: true },
+  { id: 'birds', title: 'الطيور الطائرة 🐦', section: 'تحدي 2D', fourCornerCap: true },
 ];
 
 type TournamentPhase = 'SETUP' | 'TRANSITION' | 'PLAYING' | 'FINAL_PODIUM';
+type GameCountOption = 3 | 5 | 7 | 10 | 'all';
+
+function shuffleFisherYates<T>(items: T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
 
 export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
   players,
@@ -129,14 +184,14 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
   const guard = useTapGuard(350);
 
   const [phase, setPhase] = useState<TournamentPhase>('SETUP');
-  const [gameCount, setGameCount] = useState<3 | 5 | 7>(5);
+  const [gameCount, setGameCount] = useState<GameCountOption>(5);
   const [pickMode, setPickMode] = useState<'random' | 'custom'>('random');
   const [customSelectedIds, setCustomSelectedIds] = useState<TournamentGameId[]>([
     'spy',
     'headsup',
     'bomb_questions',
     'football_auction',
-    'balance',
+    'soccer',
   ]);
 
   const [lineup, setLineup] = useState<TournamentGameId[]>([]);
@@ -148,7 +203,6 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
   const [selectedDare, setSelectedDare] = useState<string | null>(null);
   const [storyStatus, setStoryStatus] = useState<'idle' | 'sharing' | 'done'>('idle');
 
-  // Keep player list synced during setup
   useEffect(() => {
     if (phase === 'SETUP') {
       setTournamentPlayers(players.map((p) => ({ ...p, score: 0 })));
@@ -169,6 +223,23 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
     () => TOURNAMENT_CATALOG.filter((g) => (g.minPlayers ?? 2) <= players.length),
     [players.length]
   );
+
+  // Build up to 4 arcade corner players rotating smoothly by round index so everyone gets screen turns
+  const activeFourCornerPlayers: ArcadePlayer[] = useMemo(() => {
+    const count = Math.min(4, tournamentPlayers.length);
+    const offset = tournamentPlayers.length > 4 ? currentIdx % tournamentPlayers.length : 0;
+    const picked: ArcadePlayer[] = [];
+    for (let i = 0; i < count; i++) {
+      const p = tournamentPlayers[(offset + i) % tournamentPlayers.length];
+      picked.push({
+        id: p.id,
+        name: p.name,
+        colorId: ARCADE_COLOR_ORDER[i % ARCADE_COLOR_ORDER.length],
+        score: p.score,
+      });
+    }
+    return picked;
+  }, [currentIdx, tournamentPlayers]);
 
   const toggleCustomGame = (id: TournamentGameId) => {
     soundManager.play('click');
@@ -191,8 +262,9 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
 
     let finalLineup: TournamentGameId[] = [];
     if (pickMode === 'random') {
-      const shuffled = [...eligibleCatalog].sort(() => Math.random() - 0.5);
-      finalLineup = shuffled.slice(0, Math.min(gameCount, shuffled.length)).map((g) => g.id);
+      const shuffled = shuffleFisherYates(eligibleCatalog);
+      const count = gameCount === 'all' ? shuffled.length : Math.min(gameCount, shuffled.length);
+      finalLineup = shuffled.slice(0, count).map((g) => g.id);
     } else {
       const eligibleIds = customSelectedIds.filter((id) =>
         eligibleCatalog.some((g) => g.id === id)
@@ -208,7 +280,7 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
     setPhase('TRANSITION');
   });
 
-  const handleApplyGameDeltas = (deltas: RoundDelta[]) => {
+  const handleApplyGameDeltas = (deltas: RoundDelta[] | ArcadeDelta[]) => {
     const map = new Map(deltas.map((d) => [d.playerId, d.delta]));
     setTournamentPlayers((prev) =>
       prev.map((p) => ({
@@ -326,6 +398,13 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
             onTournamentFinish={handleAdvanceNextGame}
           />
         )}
+        {currentGameId === 'court' && (
+          <CourtGameFlow
+            players={tournamentPlayers}
+            onExitToHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
         {currentGameId === 'buzzer_quiz' && (
           <BuzzerQuizGameFlow
             players={tournamentPlayers}
@@ -437,8 +516,48 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
             onTournamentFinish={handleAdvanceNextGame}
           />
         )}
-        {currentGameId === 'balance' && (
-          <BalanceTowerGame
+        {currentGameId === 'khlawis' && (
+          <KhlawisGame
+            players={tournamentPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToArcadeHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
+        {currentGameId === 'soccer' && (
+          <SoccerGame
+            players={activeFourCornerPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToArcadeHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
+        {currentGameId === 'street_soccer' && (
+          <StreetSoccerGame
+            players={activeFourCornerPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToArcadeHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
+        {currentGameId === 'stickman' && (
+          <StickmanBattleGame
+            players={activeFourCornerPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToArcadeHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
+        {currentGameId === 'tank' && (
+          <TankBattleGame
+            players={activeFourCornerPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToArcadeHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
+        {currentGameId === 'blind' && (
+          <BlindHitGame
             players={tournamentPlayers}
             onApplyDeltas={handleApplyGameDeltas}
             onExitToArcadeHub={exitCurrentToConfirm}
@@ -453,9 +572,57 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
             onTournamentFinish={handleAdvanceNextGame}
           />
         )}
-        {currentGameId === 'blind' && (
-          <BlindHitGame
+        {currentGameId === 'balance' && (
+          <BalanceTowerGame
             players={tournamentPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToArcadeHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
+        {currentGameId === 'chicken' && (
+          <ChickenCatchGame
+            players={activeFourCornerPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToArcadeHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
+        {currentGameId === 'frog' && (
+          <FrogFlyCatchGame
+            players={activeFourCornerPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToArcadeHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
+        {currentGameId === 'racing' && (
+          <RacingGame
+            players={activeFourCornerPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToArcadeHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
+        {currentGameId === 'paint' && (
+          <PaintFightGame
+            players={activeFourCornerPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToArcadeHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
+        {currentGameId === 'knife' && (
+          <KnifeHitGame
+            players={activeFourCornerPlayers}
+            onApplyDeltas={handleApplyGameDeltas}
+            onExitToArcadeHub={exitCurrentToConfirm}
+            onTournamentFinish={handleAdvanceNextGame}
+          />
+        )}
+        {currentGameId === 'birds' && (
+          <HappyBirdsGame
+            players={activeFourCornerPlayers}
             onApplyDeltas={handleApplyGameDeltas}
             onExitToArcadeHub={exitCurrentToConfirm}
             onTournamentFinish={handleAdvanceNextGame}
@@ -528,15 +695,19 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
           <div className="w-full flex flex-col gap-4">
             {/* Hero Intro */}
             <div className="rounded-3xl qada-card p-4 text-right border-2 border-[#F59E0B]/45">
-              <div className="flex items-center gap-2 mb-1.5">
-                <Trophy className="w-5 h-5 text-[#F59E0B]" />
-                <h2 className="text-base sm:text-lg font-black text-[#1E293B] dark:text-[#F8FAFC]">
-                  بطولة القعدة الشاملة!
-                </h2>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <div className="flex items-center gap-2">
+                  <Trophy className="w-5 h-5 text-[#F59E0B]" />
+                  <h2 className="text-base sm:text-lg font-black text-[#1E293B] dark:text-[#F8FAFC]">
+                    بطولة القعدة الشاملة!
+                  </h2>
+                </div>
+                <span className="rounded-lg bg-amber-100 dark:bg-amber-950/60 px-2.5 py-0.5 text-[11px] font-black text-amber-800 dark:text-amber-300 tabular-nums">
+                  {formatNumber(eligibleCatalog.length)} لعبة متاحة
+                </span>
               </div>
               <p className="text-xs sm:text-sm font-bold text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
-                العبوا سلسلة ألعاب ورا بعض بنفس اللاعبين، النقط بتتجمع تلقائي، وفي الآخر نتوج بطل
-                السهرة وننفذ عقاب الأخير!
+                العبوا سلسلة عشوائية أو اختاروا ألعابكم من كل الـ {formatNumber(TOURNAMENT_CATALOG.length)} لعبة (قعدة، كوتشينة، كورة، وألعاب 2D)، والنقط بتتجمع تلقائي لبطل السهرة!
               </p>
             </div>
 
@@ -570,7 +741,7 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
               </div>
             </div>
 
-            {/* Mode Picker: Random 3/5/7 vs Custom Select */}
+            {/* Mode Picker: Random vs Custom Select */}
             <div className="rounded-3xl qada-card p-4 flex flex-col gap-3">
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -611,7 +782,7 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
                   <div className="text-xs font-black text-[#1E293B] dark:text-[#F8FAFC] mb-2">
                     عدد ألعاب السهرة:
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-3 gap-2 mb-2">
                     {([3, 5, 7] as const).map((cnt) => (
                       <button
                         key={cnt}
@@ -633,13 +804,62 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
                       </button>
                     ))}
                   </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundManager.play('click');
+                        setGameCount(10);
+                      }}
+                      className={`min-h-[44px] rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all ${
+                        gameCount === 10
+                          ? 'bg-[#FF6B4A] text-white shadow-[0_4px_0_#D94E30]'
+                          : 'bg-[#FFF9F0] dark:bg-[#0F172A] border border-[#E7DEC8] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1]'
+                      }`}
+                    >
+                      <span className="tabular-nums">10 ألعاب (سهرة طويلة)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundManager.play('click');
+                        setGameCount('all');
+                      }}
+                      className={`min-h-[44px] rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all ${
+                        gameCount === 'all'
+                          ? 'bg-[#8B5CF6] text-white shadow-[0_4px_0_#5B21B6]'
+                          : 'bg-[#FFF9F0] dark:bg-[#0F172A] border border-[#E7DEC8] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1]'
+                      }`}
+                    >
+                      <span className="tabular-nums">
+                        كل الألعاب ({formatNumber(eligibleCatalog.length)}) 🔥
+                      </span>
+                    </button>
+                  </div>
                 </div>
               ) : (
-                <div className="pt-2 border-t border-[#E7DEC8]/60 dark:border-[#334155]/70 flex flex-col gap-2 max-h-[260px] overflow-y-auto pr-1">
-                  <div className="text-xs font-black text-[#1E293B] dark:text-[#F8FAFC] tabular-nums">
-                    اختار الألعاب ({formatNumber(customSelectedIds.length)} مختارة):
+                <div className="pt-2 border-t border-[#E7DEC8]/60 dark:border-[#334155]/70 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-black text-[#1E293B] dark:text-[#F8FAFC] tabular-nums">
+                      اختار الألعاب ({formatNumber(customSelectedIds.length)} / {formatNumber(eligibleCatalog.length)}):
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundManager.play('click');
+                        if (customSelectedIds.length === eligibleCatalog.length) {
+                          setCustomSelectedIds([eligibleCatalog[0].id]);
+                        } else {
+                          setCustomSelectedIds(eligibleCatalog.map((g) => g.id));
+                        }
+                      }}
+                      className="text-[11px] font-black text-[#0D9488] dark:text-[#2DD4BF] px-2.5 py-1 rounded-lg bg-[#F0FDFA] dark:bg-teal-950/50 border border-[#99F6E4] dark:border-teal-800"
+                    >
+                      {customSelectedIds.length === eligibleCatalog.length ? 'إلغاء الكل' : 'تحديد كل الألعاب'}
+                    </button>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-2 max-h-[280px] overflow-y-auto pr-1">
                     {eligibleCatalog.map((game) => {
                       const active = customSelectedIds.includes(game.id);
                       return (
@@ -678,7 +898,7 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
         )}
 
         {phase === 'TRANSITION' && currentMeta && (
-          <div className="w-full flex flex-col gap-4">
+          <div className="w-full flex flex-col gap-4 animate-card-enter">
             <div className="rounded-3xl qada-card p-6 text-center border-2 border-[#F59E0B]/55">
               <div className="inline-flex items-center gap-1.5 rounded-xl bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 px-3 py-1 text-xs font-black text-amber-800 dark:text-amber-300 mb-3">
                 <Sparkles className="w-3.5 h-3.5" />
@@ -696,6 +916,12 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
               <p className="text-xs sm:text-sm font-bold text-[#64748B] dark:text-[#94A3B8]">
                 استعدوا! نقط اللعبة دي هتتضاف لترتيب البطولة العام.
               </p>
+
+              {currentMeta.fourCornerCap && tournamentPlayers.length > 4 && (
+                <div className="mt-3 rounded-xl bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 px-3 py-1.5 text-[11px] font-black text-sky-700 dark:text-sky-300">
+                  جولة الشاشة لـ 4 لاعبين: {activeFourCornerPlayers.map((p) => p.name).join(' · ')}
+                </div>
+              )}
             </div>
 
             {/* Live Cumulative Standings Preview */}
@@ -754,7 +980,7 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
         )}
 
         {phase === 'FINAL_PODIUM' && (
-          <div className="w-full flex flex-col items-center">
+          <div className="w-full flex flex-col items-center animate-card-enter">
             <SubtleConfettiBurst active />
 
             {champion && (

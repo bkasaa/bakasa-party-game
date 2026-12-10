@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Award, Check, Flame, Sparkles, Trophy, Users } from 'lucide-react';
+import { BANNER_COLOR_CLASSES } from '../../data/gameData';
 import { useTapGuard } from '../../hooks/useAntiDoubleTap';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 import { Player, RoundDelta } from '../../types/game';
@@ -8,6 +9,7 @@ import { GameFX } from '../../utils/gameFX';
 import { soundManager, triggerHaptic } from '../../utils/soundManager';
 import { ConfirmModal } from '../ConfirmModal';
 import { LeaderboardScreen } from '../LeaderboardScreen';
+import { PlayerAvatar } from '../PlayerAvatar';
 import { SubtleConfettiBurst } from '../SubtleConfettiBurst';
 import { TopBar } from '../TopBar';
 import { TraditionalPlayingCardSvg } from './TraditionalPlayingCard';
@@ -537,13 +539,14 @@ export const BasraGameFlow: React.FC<BasraGameFlowProps> = ({
                             return [...prev, p.id];
                           });
                         }}
-                        className={`px-2.5 py-1 rounded-xl text-xs font-black border ${
+                        className={`px-2.5 py-1.5 rounded-xl text-xs font-black border flex items-center gap-1.5 ${
                           picked
                             ? 'bg-[#10B981] text-white border-[#6EE7B7]'
                             : 'bg-white dark:bg-[#0F172A] text-[#64748B] border-[#E7DEC8] dark:border-[#334155]'
                         }`}
                       >
-                        {p.name}
+                        <PlayerAvatar avatarId={p.avatarId} name={p.name} size="sm" />
+                        <span>{p.name}</span>
                       </button>
                     );
                   })}
@@ -563,7 +566,7 @@ export const BasraGameFlow: React.FC<BasraGameFlowProps> = ({
         )}
 
         {(phase === 'PASS_TURN' || phase === 'PLAYER_TURN') && currentPlayer && (
-          <div className="w-full flex flex-col gap-3">
+          <div className="w-full flex flex-col gap-3" style={{ touchAction: 'manipulation' }}>
             {basraBanner && (
               <div className="w-full rounded-2xl bg-gradient-to-r from-[#F59E0B] to-[#EF4444] text-white px-4 py-2.5 text-center font-black text-base shadow-lg flex items-center justify-center gap-2">
                 <Flame className="w-5 h-5" />
@@ -577,25 +580,40 @@ export const BasraGameFlow: React.FC<BasraGameFlowProps> = ({
               </div>
             )}
 
-            {/* Score Strip */}
+            {/* Score Strip with Player Avatars & Saved Colors */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-              {activePlayers.map((p, idx) => (
-                <div
-                  key={p.id}
-                  className={`rounded-2xl px-2.5 py-1.5 border text-center ${
-                    idx === turnIdx % activePlayers.length
-                      ? 'bg-[#ECFDF5] dark:bg-emerald-950/60 border-[#10B981]'
-                      : 'bg-white/80 dark:bg-slate-900/70 border-[#E7DEC8] dark:border-slate-700'
-                  }`}
-                >
-                  <div className="text-[11px] font-black truncate text-[#1E293B] dark:text-[#F8FAFC]">
-                    {p.name}
+              {activePlayers.map((p, idx) => {
+                const isTurn = idx === turnIdx % activePlayers.length;
+                const pTheme = BANNER_COLOR_CLASSES[p.color];
+                return (
+                  <div
+                    key={p.id}
+                    style={{
+                      borderColor: isTurn ? pTheme.hex : `${pTheme.hex}45`,
+                    }}
+                    className={`rounded-2xl px-2 py-1.5 border-2 flex items-center gap-2 transition-all ${
+                      isTurn
+                        ? 'bg-white dark:bg-slate-900 shadow-md scale-[1.02]'
+                        : 'bg-white/75 dark:bg-slate-900/65 opacity-85'
+                    }`}
+                  >
+                    <div
+                      style={{ borderColor: pTheme.hex }}
+                      className="rounded-full border-2 bg-white shrink-0"
+                    >
+                      <PlayerAvatar avatarId={p.avatarId} name={p.name} size="sm" />
+                    </div>
+                    <div className="min-w-0 text-right leading-tight flex-1">
+                      <div className="text-[11px] font-black truncate text-[#1E293B] dark:text-[#F8FAFC]">
+                        {p.name}
+                      </div>
+                      <div className="text-[10px] font-extrabold text-[#059669] dark:text-[#34D399] tabular-nums">
+                        {formatNumber(capturedCounts[p.id] ?? 0)} ورق · {formatNumber(basraCounts[p.id] ?? 0)} بصرة
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-[10px] font-extrabold text-[#059669] tabular-nums">
-                    {formatNumber(capturedCounts[p.id] ?? 0)} ورق · {formatNumber(basraCounts[p.id] ?? 0)} بصرة
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Table Area */}
@@ -650,7 +668,19 @@ export const BasraGameFlow: React.FC<BasraGameFlowProps> = ({
 
             {/* Pass Screen OR Player Hand */}
             {phase === 'PASS_TURN' ? (
-              <div className="w-full rounded-3xl qada-card p-5 text-center">
+              <div className="w-full rounded-3xl qada-card p-5 text-center flex flex-col items-center">
+                <div
+                  style={{
+                    borderColor: BANNER_COLOR_CLASSES[currentPlayer.color].hex,
+                  }}
+                  className="p-1.5 rounded-full border-4 shadow-md mb-2 bg-white dark:bg-[#0F172A]"
+                >
+                  <PlayerAvatar
+                    avatarId={currentPlayer.avatarId}
+                    name={currentPlayer.name}
+                    size="lg"
+                  />
+                </div>
                 <h3 className="text-xl font-black text-[#1E293B] dark:text-[#F8FAFC] mb-1">
                   دور {currentPlayer.name}
                 </h3>
@@ -669,9 +699,24 @@ export const BasraGameFlow: React.FC<BasraGameFlowProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="w-full rounded-3xl qada-card p-4 text-center">
-                <div className="text-xs font-black text-[#1E293B] dark:text-[#F8FAFC] mb-3">
-                  ورقك يا {currentPlayer.name} — اختار كارت تلعبه:
+              <div
+                style={{ borderColor: BANNER_COLOR_CLASSES[currentPlayer.color].hex }}
+                className="w-full rounded-3xl qada-card border-2 p-4 text-center"
+              >
+                <div className="flex items-center justify-center gap-2 mb-3">
+                  <div
+                    style={{ borderColor: BANNER_COLOR_CLASSES[currentPlayer.color].hex }}
+                    className="rounded-full border-2 bg-white shrink-0"
+                  >
+                    <PlayerAvatar
+                      avatarId={currentPlayer.avatarId}
+                      name={currentPlayer.name}
+                      size="sm"
+                    />
+                  </div>
+                  <span className="text-xs sm:text-sm font-black text-[#1E293B] dark:text-[#F8FAFC]">
+                    ورقك يا {currentPlayer.name} — اختار كارت تلعبه:
+                  </span>
                 </div>
                 <div className="flex flex-wrap justify-center gap-2.5 mb-4">
                   {currentHand.map((c) => (
@@ -724,20 +769,25 @@ export const BasraGameFlow: React.FC<BasraGameFlowProps> = ({
                   cap === maxCap &&
                   activePlayers.filter((ap) => (capturedCounts[ap.id] ?? 0) === maxCap).length === 1;
                 const total = basras * 10 + (isMaj ? 3 : 0);
+                const pTheme = BANNER_COLOR_CLASSES[p.color];
                 return (
                   <div
                     key={p.id}
-                    className="rounded-2xl bg-[#FFF9F0] dark:bg-[#0F172A] border border-[#E7DEC8] dark:border-[#334155] p-3 flex items-center justify-between"
+                    style={{ borderRightColor: pTheme.hex }}
+                    className="rounded-2xl bg-[#FFF9F0] dark:bg-[#0F172A] border border-r-4 border-[#E7DEC8] dark:border-[#334155] p-3 flex items-center justify-between gap-2"
                   >
-                    <div>
-                      <div className="text-sm font-black text-[#1E293B] dark:text-[#F8FAFC]">
-                        {p.name}
-                      </div>
-                      <div className="text-[11px] font-bold text-[#64748B] tabular-nums">
-                        {formatNumber(cap)} كارت {isMaj ? '(أكثرية +3 🏆)' : ''} · {formatNumber(basras)} بصرة (+{formatNumber(basras * 10)})
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <PlayerAvatar avatarId={p.avatarId} name={p.name} size="sm" />
+                      <div className="min-w-0">
+                        <div className="text-sm font-black text-[#1E293B] dark:text-[#F8FAFC] truncate">
+                          {p.name}
+                        </div>
+                        <div className="text-[11px] font-bold text-[#64748B] tabular-nums">
+                          {formatNumber(cap)} كارت {isMaj ? '(أكثرية +3 🏆)' : ''} · {formatNumber(basras)} بصرة (+{formatNumber(basras * 10)})
+                        </div>
                       </div>
                     </div>
-                    <div className="text-lg font-black text-[#059669] tabular-nums">
+                    <div className="text-lg font-black text-[#059669] tabular-nums shrink-0">
                       {formatNumber(total)} ن
                     </div>
                   </div>

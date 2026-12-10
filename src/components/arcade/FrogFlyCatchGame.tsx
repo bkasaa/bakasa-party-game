@@ -24,6 +24,7 @@ interface FrogFlyCatchGameProps {
   players: ArcadePlayer[];
   onApplyDeltas: (deltas: ArcadeDelta[]) => void;
   onExitToArcadeHub: () => void;
+  onTournamentFinish?: (deltas: ArcadeDelta[]) => void;
 }
 
 type MatchPhase =
@@ -262,6 +263,7 @@ export const FrogFlyCatchGame: React.FC<FrogFlyCatchGameProps> = ({
   players,
   onApplyDeltas,
   onExitToArcadeHub,
+  onTournamentFinish,
 }) => {
   const [roundNum, setRoundNum] = useState<number>(1);
   const [totalRounds, setTotalRounds] = useState<number>(3);
@@ -974,6 +976,7 @@ export const FrogFlyCatchGame: React.FC<FrogFlyCatchGameProps> = ({
               setPhase('SETUP');
             }}
             onBackToArcadeHub={onExitToArcadeHub}
+            onTournamentNext={onTournamentFinish ? () => onTournamentFinish(finalSeriesDeltas) : undefined}
           />
         </div>
       )}

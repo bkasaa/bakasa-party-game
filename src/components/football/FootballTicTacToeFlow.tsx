@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, Grid3X3, Lightbulb, RefreshCw, SkipForward, Trophy, X } from 'lucide-react';
 import { FootballGlobalSettings } from '../../data/footballData';
 import {
   generateValidatedFootballGrid,
+  getTicTacToeGridKey,
   ValidatedTicTacToeGrid,
 } from '../../data/footballExpandedData';
 import { useTapGuard } from '../../hooks/useAntiDoubleTap';
@@ -59,9 +60,12 @@ export const FootballTicTacToeFlow: React.FC<FootballTicTacToeFlowProps> = ({
   const [playerXIdx, setPlayerXIdx] = useState<number>(0);
   const [playerOIdx, setPlayerOIdx] = useState<number>(players.length > 1 ? 1 : 0);
 
-  const [grid, setGrid] = useState<ValidatedTicTacToeGrid>(() =>
-    generateValidatedFootballGrid(initialSettings.scope)
-  );
+  const recentGridKeysRef = useRef<string[]>([]);
+  const [grid, setGrid] = useState<ValidatedTicTacToeGrid>(() => {
+    const initial = generateValidatedFootballGrid(initialSettings.scope);
+    recentGridKeysRef.current = [getTicTacToeGridKey(initial)];
+    return initial;
+  });
   const [board, setBoard] = useState<(Mark | null)[]>(Array(9).fill(null));
   const [turnMark, setTurnMark] = useState<Mark>('X');
   const [timeLeft, setTimeLeft] = useState<number>(settings.turnSeconds);
@@ -89,7 +93,10 @@ export const FootballTicTacToeFlow: React.FC<FootballTicTacToeFlowProps> = ({
   };
 
   const startFreshMatch = (scopeOverride = settings.scope) => {
-    setGrid(generateValidatedFootballGrid(scopeOverride));
+    const nextGrid = generateValidatedFootballGrid(scopeOverride, recentGridKeysRef.current);
+    const key = getTicTacToeGridKey(nextGrid);
+    recentGridKeysRef.current = [...recentGridKeysRef.current.slice(-17), key];
+    setGrid(nextGrid);
     setBoard(Array(9).fill(null));
     setTurnMark('X');
     setTimeLeft(settings.turnSeconds);
@@ -323,27 +330,33 @@ export const FootballTicTacToeFlow: React.FC<FootballTicTacToeFlowProps> = ({
               </div>
             )}
 
-            {/* 3x3 Grid with Club Columns + Condition Rows */}
-            <div className="w-full rounded-3xl qada-card p-2.5 sm:p-3">
+            {/* 3x3 Grid with Club Crests + Condition Rows */}
+            <div className="w-full rounded-3xl qada-card p-2.5 sm:p-3.5 border-2 border-[#16A34A]/20">
               <div className="grid grid-cols-4 gap-1.5 sm:gap-2 items-stretch">
                 {/* Top-Right Corner Cell */}
-                <div className="rounded-2xl bg-[#FFF9F0]/70 dark:bg-[#0F172A]/70 border border-[#E7DEC8]/70 dark:border-[#334155] flex items-center justify-center p-1 text-center">
+                <div className="rounded-2xl bg-gradient-to-br from-[#FFF9F0] to-[#F4EAD5] dark:from-[#0F172A] dark:to-[#1E293B] border border-[#E7DEC8]/80 dark:border-[#334155] flex flex-col items-center justify-center p-1.5 text-center shadow-inner">
                   <span className="text-[10px] sm:text-xs font-black text-[#64748B] dark:text-[#94A3B8]">
                     الشرط ╲ النادي
                   </span>
                 </div>
 
-                {/* 3 Club Column Headers */}
+                {/* 3 Club Column Headers with Stylized Shield Crests */}
                 {grid.cols.map((club) => (
                   <div
                     key={club.id}
                     style={{ borderColor: club.primaryHex }}
                     className="rounded-2xl bg-white dark:bg-[#0F172A] border-2 px-1.5 py-2 flex flex-col items-center justify-center text-center shadow-sm"
                   >
-                    <span
-                      className="w-3 h-3 rounded-full mb-1 shrink-0"
-                      style={{ backgroundColor: club.primaryHex }}
-                    />
+                    <svg viewBox="0 0 28 32" className="w-6 h-7 mb-1 shrink-0 drop-shadow-sm" aria-hidden="true">
+                      <path
+                        d="M14 2 L25 6 V15 C25 22 20 27 14 30 C8 27 3 22 3 15 V6 Z"
+                        fill={club.primaryHex}
+                        stroke="#0F172A"
+                        strokeWidth="1.8"
+                      />
+                      <path d="M14 5 L21 7.8 V14.5 C21 19.5 17.5 23 14 25.5 V5 Z" fill="rgba(255,255,255,0.22)" />
+                      <circle cx="14" cy="14" r="3" fill="#FFFFFF" opacity="0.9" />
+                    </svg>
                     <span className="text-[11px] sm:text-xs font-black text-[#1E293B] dark:text-[#F8FAFC] leading-tight">
                       {club.name}
                     </span>
@@ -353,7 +366,7 @@ export const FootballTicTacToeFlow: React.FC<FootballTicTacToeFlowProps> = ({
                 {/* 3 Rows: Row Header + 3 Playable Cells */}
                 {grid.rows.map((cond, rIdx) => (
                   <React.Fragment key={cond.id}>
-                    <div className="rounded-2xl bg-[#F0FDFA] dark:bg-teal-950/50 border border-[#99F6E4] dark:border-teal-800 px-1.5 py-2 flex items-center justify-center text-center">
+                    <div className="rounded-2xl bg-gradient-to-br from-[#F0FDFA] to-[#CCFBF1] dark:from-teal-950/60 dark:to-teal-900/40 border border-[#5EEAD4] dark:border-teal-800 px-1.5 py-2 flex items-center justify-center text-center shadow-sm">
                       <span className="text-[11px] sm:text-xs font-black text-[#0F766E] dark:text-[#5EEAD4] leading-tight">
                         {cond.label}
                       </span>
@@ -375,24 +388,40 @@ export const FootballTicTacToeFlow: React.FC<FootballTicTacToeFlowProps> = ({
                             setSelectedCell(idx);
                             setShowExamples(false);
                           }}
-                          className={`aspect-square rounded-2xl border-2 flex items-center justify-center text-3xl sm:text-4xl font-black transition-all ${
+                          className={`aspect-square rounded-2xl border-2 flex items-center justify-center transition-all ${
                             isWinningCell
-                              ? 'bg-amber-300 dark:bg-amber-500/40 border-amber-500 scale-105 shadow-lg'
+                              ? 'bg-gradient-to-br from-amber-300 to-amber-400 dark:from-amber-500/50 dark:to-amber-600/50 border-amber-500 scale-105 shadow-lg animate-score-pop'
                               : isSelected
-                                ? 'bg-emerald-50 dark:bg-emerald-950/60 border-[#16A34A] ring-2 ring-[#16A34A]/50'
+                                ? 'bg-emerald-50 dark:bg-emerald-950/60 border-[#16A34A] ring-2 ring-[#16A34A]/50 shadow-sm'
                                 : mark === 'X'
-                                  ? 'bg-[#FFF5F2] dark:bg-rose-950/50 border-[#FF6B4A] text-[#FF6B4A]'
+                                  ? 'bg-[#FFF5F2] dark:bg-rose-950/50 border-[#FF6B4A] shadow-sm'
                                   : mark === 'O'
-                                    ? 'bg-[#F0FDFA] dark:bg-teal-950/50 border-[#14B8A6] text-[#14B8A6]'
+                                    ? 'bg-[#F0FDFA] dark:bg-teal-950/50 border-[#14B8A6] shadow-sm'
                                     : 'bg-[#FFF9F0] dark:bg-[#0F172A] border-[#E7DEC8] dark:border-[#334155] hover:border-[#16A34A] active:scale-95'
                           }`}
                         >
                           {mark === 'X' ? (
-                            'X'
+                            <svg viewBox="0 0 40 40" className="w-9 h-9 sm:w-11 sm:h-11 drop-shadow-sm animate-score-pop" aria-label="X">
+                              <path
+                                d="M10 10 L30 30 M30 10 L10 30"
+                                stroke={isWinningCell ? '#9A3412' : '#FF6B4A'}
+                                strokeWidth="6.5"
+                                strokeLinecap="round"
+                              />
+                            </svg>
                           ) : mark === 'O' ? (
-                            'O'
+                            <svg viewBox="0 0 40 40" className="w-9 h-9 sm:w-11 sm:h-11 drop-shadow-sm animate-score-pop" aria-label="O">
+                              <circle
+                                cx="20"
+                                cy="20"
+                                r="11"
+                                fill="none"
+                                stroke={isWinningCell ? '#065F46' : '#14B8A6'}
+                                strokeWidth="6.5"
+                              />
+                            </svg>
                           ) : (
-                            <span className="text-xs font-extrabold text-[#CBD5E1] dark:text-[#475569]">
+                            <span className="text-sm font-black text-[#CBD5E1] dark:text-[#475569]">
                               +
                             </span>
                           )}

@@ -417,6 +417,7 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
   const [glassVisualX, setGlassVisualX] = useState<number>(0); // -1 left, 0 center, 1 right
   const [glassFallPct, setGlassFallPct] = useState<number>(0);
   const glassShardsRef = useRef<ShardParticle[]>([]);
+  const glassBestRef = useRef<{ row: number; ids: string[] }>({ row: -1, ids: [] });
   const glassTokenPosRef = useRef<{ x: number; y: number; initialized: boolean }>({
     x: 0,
     y: 0,
@@ -431,11 +432,13 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
   const memRevealUntilRef = useRef<number>(0);
   const memPlayersRef = useRef<MemPlayerState[]>([]);
   const [memCountdownLabel, setMemCountdownLabel] = useState<string>('احفظ الطريق!');
+  const lastMemLabelRef = useRef<string>('احفظ الطريق!');
 
   // =========================================================================
   // SUB-MODE 3: MAZE OF LUCK (متاهة الحظ)
   // =========================================================================
   const mazeCanvasRef = useRef<HTMLCanvasElement>(null);
+  const fogCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const mazeDataRef = useRef<{ grid: MazeCell[][]; goal: { col: number; row: number } }>({
     grid: [],
     goal: { col: 5, row: 0 },
@@ -447,6 +450,7 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
   const initRound = useCallback(() => {
     roundEndedRef.current = false;
     glassShardsRef.current = [];
+    glassBestRef.current = { row: -1, ids: [] };
     glassTokenPosRef.current = { x: 0, y: 0, initialized: false };
 
     if (subMode === 'glass_bridge') {
@@ -479,6 +483,7 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
         flashWrongUntil: 0,
         reachedGoal: false,
       }));
+      lastMemLabelRef.current = 'احفظ الطريق المنور!';
       setMemCountdownLabel('احفظ الطريق المنور!');
       GameFX.play('countdownTick');
     } else {
@@ -530,6 +535,14 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
       if (isSafe) {
         GameFX.play('click');
         triggerHaptic(18);
+        if (nextRow > glassBestRef.current.row) {
+          glassBestRef.current = { row: nextRow, ids: [activeId] };
+        } else if (
+          nextRow === glassBestRef.current.row &&
+          !glassBestRef.current.ids.includes(activeId)
+        ) {
+          glassBestRef.current.ids.push(activeId);
+        }
         setGlassRows((prev) =>
           prev.map((r, i) =>
             i === nextRow
@@ -604,9 +617,18 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
           const remaining = glassQueue.slice(1);
           setGlassFallenIds((prev) => (prev.includes(activeId) ? prev : [...prev, activeId]));
           if (remaining.length === 0) {
+            const bestIds =
+              glassBestRef.current.ids.length > 0 ? glassBestRef.current.ids : [activeId];
+            const bestRow = Math.max(0, glassBestRef.current.row);
+            const bestNames = bestIds
+              .map((id) => arcadePlayers.find((p) => p.id === id)?.name)
+              .filter(Boolean)
+              .join(' و ');
             finishRound(
-              [activeId],
-              `💥 الكل وقع! ${activePlayer?.name ?? ''} وصل لأبعد صف (${formatNumber(nextRow + 1)})!`,
+              bestIds,
+              bestIds.length > 1
+                ? `💥 الكل وقع! ${bestNames} وصلوا لأبعد صف (${formatNumber(bestRow + 1)})!`
+                : `💥 الكل وقع! ${bestNames || activePlayer?.name || ''} وصل لأبعد صف (${formatNumber(bestRow + 1)})!`,
               2
             );
           } else {
@@ -663,9 +685,9 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, cw, ch);
 
-      // Subtle glowing depth side rails
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
-      ctx.lineWidth = 2;
+      // Subtle glowing depth side rails with cross-beam supports
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.24)';
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(cw * 0.22, ch * 0.08);
       ctx.lineTo(cw * 0.11, ch * 0.86);
@@ -673,17 +695,24 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
       ctx.lineTo(cw * 0.89, ch * 0.86);
       ctx.stroke();
 
-      // Finish gold platform at top
+      // Finish gold platform at top with warm glow
       const finW = cw * 0.5;
       const finH = 24;
       const finY = 8;
-      ctx.fillStyle = '#F59E0B';
+      ctx.save();
+      ctx.shadowColor = 'rgba(245, 158, 11, 0.45)';
+      ctx.shadowBlur = 12;
+      const finGrad = ctx.createLinearGradient(0, finY, 0, finY + finH);
+      finGrad.addColorStop(0, '#FBBF24');
+      finGrad.addColorStop(1, '#D97706');
+      ctx.fillStyle = finGrad;
       ctx.strokeStyle = '#FEF08A';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.roundRect(cw / 2 - finW / 2, finY, finW, finH, 10);
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
       ctx.fillStyle = '#1E293B';
       ctx.font = 'bold 12px Cairo, sans-serif';
       ctx.textAlign = 'center';
@@ -694,14 +723,17 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
       const startDockY = ch * 0.855;
       const startDockH = Math.max(38, ch - startDockY - 6);
       const startDockW = cw * 0.84;
-      ctx.fillStyle = '#1E293B';
+      const dockGrad = ctx.createLinearGradient(0, startDockY, 0, startDockY + startDockH);
+      dockGrad.addColorStop(0, '#1E293B');
+      dockGrad.addColorStop(1, '#0F172A');
+      ctx.fillStyle = dockGrad;
       ctx.strokeStyle = '#38BDF8';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.roundRect(cw / 2 - startDockW / 2, startDockY, startDockW, startDockH, 12);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.75)';
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.85)';
       ctx.font = 'bold 10px Cairo, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
@@ -722,40 +754,61 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
         const drawPane = (side: 'left' | 'right', px: number) => {
           const st = row ? (side === 'left' ? row.leftState : row.rightState) : 'intact';
           if (st === 'broken') {
-            ctx.strokeStyle = 'rgba(244, 63, 94, 0.45)';
+            ctx.save();
+            ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)';
+            ctx.lineWidth = 1.5;
             ctx.setLineDash([4, 4]);
             ctx.strokeRect(px - paneW / 2, y - paneH / 2, paneW, paneH);
             ctx.setLineDash([]);
+            // Broken shard stubs in corners
+            ctx.fillStyle = 'rgba(244, 63, 94, 0.25)';
+            ctx.beginPath();
+            ctx.moveTo(px - paneW / 2, y - paneH / 2);
+            ctx.lineTo(px - paneW / 2 + 10 * scale, y - paneH / 2);
+            ctx.lineTo(px - paneW / 2, y - paneH / 2 + 8 * scale);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
             return;
           }
           ctx.save();
           if (st === 'safe_lit') {
-            ctx.fillStyle = 'rgba(16, 185, 129, 0.52)';
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.56)';
             ctx.strokeStyle = '#6EE7B7';
             ctx.shadowColor = '#10B981';
-            ctx.shadowBlur = 12;
+            ctx.shadowBlur = 14;
           } else if (isCurrentTargetRow) {
-            ctx.fillStyle = 'rgba(186, 230, 253, 0.36)';
+            ctx.fillStyle = 'rgba(186, 230, 253, 0.42)';
             ctx.strokeStyle = '#38BDF8';
             ctx.shadowColor = '#38BDF8';
-            ctx.shadowBlur = 8;
+            ctx.shadowBlur = 10;
           } else {
-            ctx.fillStyle = 'rgba(186, 230, 253, 0.22)';
-            ctx.strokeStyle = 'rgba(224, 242, 254, 0.72)';
+            ctx.fillStyle = 'rgba(186, 230, 253, 0.24)';
+            ctx.strokeStyle = 'rgba(224, 242, 254, 0.78)';
           }
-          ctx.lineWidth = isCurrentTargetRow ? 2.4 : 1.8;
+          ctx.lineWidth = isCurrentTargetRow ? 2.5 : 1.8;
           ctx.beginPath();
           ctx.roundRect(px - paneW / 2, y - paneH / 2, paneW, paneH, 8 * scale);
           ctx.fill();
           ctx.stroke();
 
-          // Specular diagonal glass gleam
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+          // Tempered glass rim highlight + double diagonal gleam
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
           ctx.beginPath();
-          ctx.moveTo(px - paneW * 0.38, y - paneH * 0.35);
-          ctx.lineTo(px - paneW * 0.12, y - paneH * 0.35);
-          ctx.lineTo(px - paneW * 0.32, y + paneH * 0.35);
-          ctx.lineTo(px - paneW * 0.44, y + paneH * 0.35);
+          ctx.moveTo(px - paneW * 0.36, y - paneH * 0.36);
+          ctx.lineTo(px - paneW * 0.14, y - paneH * 0.36);
+          ctx.lineTo(px - paneW * 0.32, y + paneH * 0.36);
+          ctx.lineTo(px - paneW * 0.44, y + paneH * 0.36);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+          ctx.beginPath();
+          ctx.moveTo(px - paneW * 0.04, y - paneH * 0.36);
+          ctx.lineTo(px + paneW * 0.06, y - paneH * 0.36);
+          ctx.lineTo(px - paneW * 0.1, y + paneH * 0.36);
+          ctx.lineTo(px - paneW * 0.2, y + paneH * 0.36);
           ctx.closePath();
           ctx.fill();
           ctx.restore();
@@ -1038,16 +1091,20 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
       }
 
       const revealing = now < memRevealUntilRef.current;
-      if (revealing) {
-        const rem = Math.ceil((memRevealUntilRef.current - now) / 1000);
-        setMemCountdownLabel(`احفظ الطريق: ${formatNumber(Math.max(1, rem))}ث 👀`);
-      } else {
-        setMemCountdownLabel('انطلق! دوس ع البلاطات الصح 🏃‍♂️');
+      const nextLabel = revealing
+        ? `احفظ الطريق: ${formatNumber(Math.max(1, Math.ceil((memRevealUntilRef.current - now) / 1000)))}ث 👀`
+        : 'انطلق! دوس ع البلاطات الصح 🏃‍♂️';
+      if (nextLabel !== lastMemLabelRef.current) {
+        lastMemLabelRef.current = nextLabel;
+        setMemCountdownLabel(nextLabel);
       }
 
       ctx.save();
       ctx.scale(dpr, dpr);
-      ctx.fillStyle = '#0F172A';
+      const memBg = ctx.createLinearGradient(0, 0, 0, ch);
+      memBg.addColorStop(0, '#0B1222');
+      memBg.addColorStop(1, '#111C33');
+      ctx.fillStyle = memBg;
       ctx.fillRect(0, 0, cw, ch);
 
       const pad = 10;
@@ -1065,24 +1122,35 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
           const isStart = r === MEM_ROWS - 1;
           const isGoal = r === 0 && isSafe;
 
+          ctx.save();
           if (isGoal) {
+            ctx.shadowColor = '#F59E0B';
+            ctx.shadowBlur = 10;
             ctx.fillStyle = '#F59E0B';
             ctx.strokeStyle = '#FEF08A';
           } else if (revealing && isSafe) {
+            ctx.shadowColor = '#10B981';
+            ctx.shadowBlur = 8;
             ctx.fillStyle = '#10B981';
             ctx.strokeStyle = '#A7F3D0';
           } else if (isStart) {
             ctx.fillStyle = '#1E293B';
-            ctx.strokeStyle = '#475569';
+            ctx.strokeStyle = '#64748B';
           } else {
             ctx.fillStyle = '#1E293B';
             ctx.strokeStyle = '#334155';
           }
-          ctx.lineWidth = 1.5;
+          ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.roundRect(x, y, w, h, 6);
+          ctx.roundRect(x, y, w, h, 7);
           ctx.fill();
           ctx.stroke();
+
+          // Subtle top bevel shine on tiles
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+          ctx.fillRect(x + 4, y + 2, Math.max(4, w - 8), 3);
+          ctx.restore();
 
           if (isGoal) {
             ctx.font = `${Math.round(Math.min(cellW, cellH) * 0.5)}px sans-serif`;
@@ -1162,16 +1230,30 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
 
       ctx.save();
       ctx.scale(dpr, dpr);
-      ctx.fillStyle = '#0B1120';
+      ctx.fillStyle = '#090F1E';
       ctx.fillRect(0, 0, cw, ch);
 
       const pad = 10;
       const cellW = (cw - pad * 2) / MAZE_COLS;
       const cellH = (ch - pad * 2) / MAZE_ROWS;
 
-      // Draw maze walls & traps
+      // Subtle floor tile dots
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+      for (let r = 0; r < MAZE_ROWS; r++) {
+        for (let c = 0; c < MAZE_COLS; c++) {
+          ctx.beginPath();
+          ctx.arc(pad + (c + 0.5) * cellW, pad + (r + 0.5) * cellH, 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Draw glowing cyan maze walls & traps
+      ctx.save();
       ctx.strokeStyle = '#38BDF8';
-      ctx.lineWidth = 2.5;
+      ctx.shadowColor = 'rgba(56, 189, 248, 0.45)';
+      ctx.shadowBlur = 6;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
       for (let r = 0; r < MAZE_ROWS; r++) {
         for (let c = 0; c < MAZE_COLS; c++) {
           const cell = grid[r][c];
@@ -1202,6 +1284,7 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
             ctx.stroke();
           }
           if (cell.trap && !cell.used) {
+            ctx.shadowBlur = 0;
             ctx.font = `${Math.round(Math.min(cellW, cellH) * 0.48)}px sans-serif`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -1210,9 +1293,11 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
               x + cellW / 2,
               y + cellH / 2
             );
+            ctx.shadowBlur = 6;
           }
         }
       }
+      ctx.restore();
 
       // Goal crown
       const gx = pad + (goal.col + 0.5) * cellW;
@@ -1229,11 +1314,18 @@ export const YouAndYourLuckGame: React.FC<YouAndYourLuckGameProps> = ({
       ctx.restore();
 
       // Fog of War overlay (punches torch holes around every player & faint glow at goal)
-      const fogCanvas = document.createElement('canvas');
-      fogCanvas.width = cw;
-      fogCanvas.height = ch;
+      if (!fogCanvasRef.current) {
+        fogCanvasRef.current = document.createElement('canvas');
+      }
+      const fogCanvas = fogCanvasRef.current;
+      if (fogCanvas.width !== cw || fogCanvas.height !== ch) {
+        fogCanvas.width = cw;
+        fogCanvas.height = ch;
+      }
       const fctx = fogCanvas.getContext('2d');
       if (fctx) {
+        fctx.globalCompositeOperation = 'source-over';
+        fctx.clearRect(0, 0, cw, ch);
         fctx.fillStyle = 'rgba(3, 6, 14, 0.92)';
         fctx.fillRect(0, 0, cw, ch);
         fctx.globalCompositeOperation = 'destination-out';
@@ -1644,6 +1736,7 @@ const MiniDPad: React.FC<MiniDPadProps> = ({ player, inverted = false, onStep })
 
   const trigger = (e: React.PointerEvent, dr: number, dc: number) => {
     e.preventDefault();
+    e.stopPropagation();
     const m = inverted ? -1 : 1;
     onStep(dr * m, dc * m);
   };

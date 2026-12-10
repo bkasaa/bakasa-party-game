@@ -24,6 +24,7 @@ interface HappyBirdsGameProps {
   players: ArcadePlayer[];
   onApplyDeltas: (deltas: ArcadeDelta[]) => void;
   onExitToArcadeHub: () => void;
+  onTournamentFinish?: (deltas: ArcadeDelta[]) => void;
 }
 
 type MatchPhase =
@@ -286,6 +287,7 @@ export const HappyBirdsGame: React.FC<HappyBirdsGameProps> = ({
   players,
   onApplyDeltas,
   onExitToArcadeHub,
+  onTournamentFinish,
 }) => {
   const [phase, setPhase] = useState<MatchPhase>('SETUP');
   const [totalRounds, setTotalRounds] = useState<number>(3);
@@ -988,6 +990,7 @@ export const HappyBirdsGame: React.FC<HappyBirdsGameProps> = ({
               setPhase('SETUP');
             }}
             onBackToArcadeHub={onExitToArcadeHub}
+            onTournamentNext={onTournamentFinish ? () => onTournamentFinish(finalSeriesDeltas) : undefined}
           />
         </div>
       )}

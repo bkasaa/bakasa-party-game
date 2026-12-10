@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bomb, Flame, Lock, RefreshCw, Skull } from 'lucide-react';
+import { AlertTriangle, Bomb, Check, Flame, Lock, RefreshCw, Skull } from 'lucide-react';
 import {
   BANNER_COLOR_CLASSES,
   BOMB_PROMPTS,
   BOMB_QUESTION_CATEGORIES,
   CLASSIC_BOMB_CATEGORIES,
   CLASSIC_BOMB_TOPICS,
+  WRONG_ANSWER_BOMB_CATEGORIES,
+  WRONG_ANSWER_BOMB_PROMPTS,
 } from '../../data/gameData';
 import { useTapGuard } from '../../hooks/useAntiDoubleTap';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
@@ -54,10 +56,21 @@ export const BombGameFlow: React.FC<BombGameFlowProps> = ({
   onTournamentFinish,
 }) => {
   const guard = useTapGuard(400);
-  const isClassic = mode === 'classic';
-  const gameTitle = isClassic ? 'القنبلة' : 'أسئلة القنبلة';
+  const [wrongAnswerMode, setWrongAnswerMode] = useState<boolean>(false);
+  const [explodedReason, setExplodedReason] = useState<'timer' | 'right_answer'>('timer');
+  const [suggestedLoserId, setSuggestedLoserId] = useState<string | null>(null);
+
+  const isClassic = mode === 'classic' && !wrongAnswerMode;
+  const gameTitle = wrongAnswerMode
+    ? 'القنبلة — جاوب غلط'
+    : isClassic
+      ? 'القنبلة'
+      : 'أسئلة القنبلة';
 
   const categoryBank = useMemo(() => {
+    if (wrongAnswerMode) {
+      return WRONG_ANSWER_BOMB_CATEGORIES;
+    }
     const base = isClassic ? CLASSIC_BOMB_CATEGORIES : BOMB_QUESTION_CATEGORIES;
     const custom = getCustomContent();
     const customList = isClassic ? custom.words : custom.questions;
@@ -69,7 +82,7 @@ export const BombGameFlow: React.FC<BombGameFlowProps> = ({
     };
     if (custom.mode === 'custom_only') return [customCat];
     return [customCat, ...base];
-  }, [isClassic]);
+  }, [isClassic, wrongAnswerMode]);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [phase, setPhase] = useState<BombPhase>('READY');
   const [currentPrompt, setCurrentPrompt] = useState<string>(() => {
@@ -153,17 +166,21 @@ export const BombGameFlow: React.FC<BombGameFlowProps> = ({
 
   const bucketKey = useMemo(
     () =>
-      `${isClassic ? 'bomb_classic' : 'bomb_questions'}:${
+      `${wrongAnswerMode ? 'bomb_wrong' : isClassic ? 'bomb_classic' : 'bomb_questions'}:${
         selectedCategoryIds.length === 0 ? 'all' : [...selectedCategoryIds].sort().join(',')
       }`,
-    [isClassic, selectedCategoryIds]
+    [isClassic, selectedCategoryIds, wrongAnswerMode]
   );
 
   const advancePrompt = useCallback(() => {
-    const fallback = isClassic ? CLASSIC_BOMB_TOPICS : BOMB_PROMPTS;
+    const fallback = wrongAnswerMode
+      ? WRONG_ANSWER_BOMB_PROMPTS
+      : isClassic
+        ? CLASSIC_BOMB_TOPICS
+        : BOMB_PROMPTS;
     const source = pooledItems.length > 0 ? pooledItems : fallback;
     setCurrentPrompt(pickUnseenItem(bucketKey, source));
-  }, [bucketKey, isClassic, pooledItems]);
+  }, [bucketKey, isClassic, pooledItems, wrongAnswerMode]);
 
   const handleCategoryFilterChange = useCallback(
     (nextIds: string[]) => {
@@ -184,6 +201,44 @@ export const BombGameFlow: React.FC<BombGameFlowProps> = ({
     [categoryBank, isClassic]
   );
 
+  const handleToggleWrongAnswerMode = (enableWrong: boolean) => {
+    if (wrongAnswerMode === enableWrong) return;
+    soundManager.play('click');
+    setWrongAnswerMode(enableWrong);
+    setSelectedCategoryIds([]);
+    if (!enableWrong && mode === 'classic') {
+      const custom = getCustomContent();
+      const pool =
+        custom.mode === 'custom_only' && custom.words.length > 0
+          ? custom.words
+          : [...custom.words, ...CLASSIC_BOMB_TOPICS];
+      setCurrentPrompt(pickUnseenItem('bomb_classic:all', pool));
+    }
+  };
+
+  const triggerBlastTransition = useCallback(
+    (reason: 'timer' | 'right_answer', delayMs: number, holderId: string | null) => {
+      clearBombTimers();
+      soundManager.play('explosion');
+      triggerHaptic(180);
+      setBombProgress(1);
+      setExplodedReason(reason);
+      setSuggestedLoserId(holderId);
+      setShaking(true);
+      setExplodingFlash(true);
+      shakeTimeoutRef.current = window.setTimeout(() => {
+        shakeTimeoutRef.current = null;
+        setShaking(false);
+      }, 600);
+      blastDelayTimeoutRef.current = window.setTimeout(() => {
+        blastDelayTimeoutRef.current = null;
+        setExplodingFlash(false);
+        setPhase('EXPLODED');
+      }, delayMs);
+    },
+    [clearBombTimers]
+  );
+
   const startBombRound = guard(() => {
     soundManager.unlock();
     clearBombTimers();
@@ -201,27 +256,15 @@ export const BombGameFlow: React.FC<BombGameFlowProps> = ({
     setUrgencyLevel('idle');
     setBombProgress(0);
     setExplodingFlash(false);
+    setExplodedReason('timer');
+    setSuggestedLoserId(null);
     setCurrentHolderIdx(0);
     setRoundDeltas([]);
     setLoserName('');
     setPhase('ACTIVE');
 
     explodeTimeoutRef.current = window.setTimeout(() => {
-      clearBombTimers();
-      soundManager.play('explosion');
-      triggerHaptic(180);
-      setBombProgress(1);
-      setShaking(true);
-      setExplodingFlash(true);
-      shakeTimeoutRef.current = window.setTimeout(() => {
-        shakeTimeoutRef.current = null;
-        setShaking(false);
-      }, 600);
-      blastDelayTimeoutRef.current = window.setTimeout(() => {
-        blastDelayTimeoutRef.current = null;
-        setExplodingFlash(false);
-        setPhase('EXPLODED');
-      }, 3000);
+      triggerBlastTransition('timer', 3000, null);
     }, hiddenMs);
 
     const scheduleNextTick = () => {
@@ -276,6 +319,13 @@ export const BombGameFlow: React.FC<BombGameFlowProps> = ({
     }, 180);
   });
 
+  const handleWrongModeCaughtRight = guard(() => {
+    if (phase !== 'ACTIVE' || !wrongAnswerMode) return;
+    const currentHolder =
+      players.length > 0 ? players[currentHolderIdx % players.length] : null;
+    triggerBlastTransition('right_answer', 1400, currentHolder?.id ?? null);
+  });
+
   const handleAdvanceClassicHolder = () => {
     if (players.length === 0) return;
     soundManager.play('click');
@@ -325,7 +375,12 @@ export const BombGameFlow: React.FC<BombGameFlowProps> = ({
   };
 
   const displayPrompt =
-    currentPrompt || (isClassic ? CLASSIC_BOMB_TOPICS[0] : BOMB_PROMPTS[0]);
+    currentPrompt ||
+    (wrongAnswerMode
+      ? WRONG_ANSWER_BOMB_PROMPTS[0]
+      : isClassic
+        ? CLASSIC_BOMB_TOPICS[0]
+        : BOMB_PROMPTS[0]);
 
   const bombBodyColor = lerpColor(Math.pow(bombProgress, 1.15));
   const bombScale = 1 + bombProgress * 0.14;
@@ -346,15 +401,15 @@ export const BombGameFlow: React.FC<BombGameFlowProps> = ({
         />
       )}
 
-      {/* Full-Screen Radial Blast Overlay (exactly 3 seconds) */}
+      {/* Full-Screen Radial Blast Overlay */}
       {explodingFlash && (
         <div
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-rose-600/60"
         >
           <div className="w-[340px] h-[340px] rounded-full bg-gradient-to-br from-amber-300 via-orange-500 to-rose-600 animate-blast-expand shadow-[0_0_95px_45px_rgba(249,115,22,0.85)]" />
-          <div className="absolute text-5xl sm:text-6xl font-black text-white drop-shadow-[0_6px_14px_rgba(0,0,0,0.7)] animate-boom-text-3s">
-            بوووم! 💥
+          <div className="absolute text-4xl sm:text-6xl font-black text-white text-center px-4 drop-shadow-[0_6px_14px_rgba(0,0,0,0.7)] animate-boom-text-3s">
+            {explodedReason === 'right_answer' ? 'قال الإجابة الصح! 💥' : 'بوووم! 💥'}
           </div>
         </div>
       )}
@@ -369,18 +424,66 @@ export const BombGameFlow: React.FC<BombGameFlowProps> = ({
       <main className="relative z-20 flex-1 w-full max-w-xl mx-auto px-4 pb-8 pt-2 flex flex-col">
         {/* PHASE 1: READY */}
         {phase === 'READY' && (
-          <div className="flex-1 flex flex-col items-center justify-center text-center py-4">
-            <div className="w-32 h-32 mb-5 rounded-3xl bg-gradient-to-br from-[#FF6B4A] to-[#F59E0B] border-4 border-white dark:border-[#334155] shadow-lg flex items-center justify-center">
-              {isClassic ? (
+          <div className="flex-1 flex flex-col items-center justify-center text-center py-3">
+            {/* Mode Switcher Bar at top of setup */}
+            <div className="w-full max-w-md mb-4 p-1.5 rounded-2xl bg-[#F5EBDC] dark:bg-[#0F172A] border-2 border-[#E7DEC8] dark:border-[#334155] grid grid-cols-2 gap-1.5 shadow-sm">
+              <button
+                type="button"
+                onClick={() => handleToggleWrongAnswerMode(false)}
+                className={`min-h-[46px] rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 transition-all ${
+                  !wrongAnswerMode
+                    ? 'bg-white dark:bg-[#1E293B] text-[#1E293B] dark:text-white border-2 border-[#F59E0B] shadow-sm'
+                    : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#1E293B] dark:hover:text-white'
+                }`}
+              >
+                <Bomb className="w-4 h-4 text-[#EA7A18]" />
+                <span>{mode === 'classic' ? 'الوضع الكلاسيكي' : 'أسئلة عادية'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleToggleWrongAnswerMode(true)}
+                className={`min-h-[46px] rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 transition-all ${
+                  wrongAnswerMode
+                    ? 'bg-gradient-to-r from-[#E11D48] to-[#F59E0B] text-white shadow-[0_3px_0_#9F1239] border border-rose-300/60'
+                    : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#E11D48] dark:hover:text-amber-300'
+                }`}
+              >
+                <AlertTriangle className="w-4 h-4" />
+                <span>جاوب غلط ⚠️</span>
+              </button>
+            </div>
+
+            <div
+              className={`w-28 h-28 sm:w-32 sm:h-32 mb-4 rounded-3xl border-4 border-white dark:border-[#334155] shadow-lg flex items-center justify-center ${
+                wrongAnswerMode
+                  ? 'bg-gradient-to-br from-[#E11D48] via-[#F97316] to-[#F59E0B]'
+                  : 'bg-gradient-to-br from-[#FF6B4A] to-[#F59E0B]'
+              }`}
+            >
+              {wrongAnswerMode ? (
+                <AlertTriangle className="w-14 h-14 text-white animate-bomb-idle" />
+              ) : isClassic ? (
                 <Bomb className="w-16 h-16 text-white animate-bomb-idle" />
               ) : (
                 <Flame className="w-16 h-16 text-white animate-bomb-idle" />
               )}
             </div>
 
-            <h2 className="text-2xl sm:text-3xl font-black text-[#1E293B] dark:text-white mb-2">{gameTitle}</h2>
+            <h2 className="text-2xl sm:text-3xl font-black text-[#1E293B] dark:text-white mb-2">
+              {gameTitle}
+            </h2>
 
-            {isClassic ? (
+            {wrongAnswerMode ? (
+              <div className="w-full max-w-md rounded-2xl bg-gradient-to-br from-[#FFF1F2] to-[#FFFBEB] dark:from-rose-950/75 dark:to-amber-950/60 border-2 border-[#FB7185] dark:border-rose-700 px-4 py-3.5 mb-5 text-center shadow-sm">
+                <div className="text-xs sm:text-sm font-black text-[#BE123C] dark:text-amber-300 mb-1 flex items-center justify-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>قاعدة معكوسة — ممنوع الإجابة الصح!</span>
+                </div>
+                <p className="text-xs sm:text-sm font-bold text-[#475569] dark:text-rose-100 leading-relaxed">
+                  أول ما السؤال يظهر، لازم تقول <span className="font-black text-[#BE123C] dark:text-amber-300">إجابة غلط تماماً</span> بسرعة وتباصي! لو قولت الإجابة الصح، اتهتهت، أو التايمر خلص — القنبلة بتفرقع فيك فوراً!
+                </p>
+              </div>
+            ) : isClassic ? (
               <>
                 <p className="text-sm sm:text-base font-bold text-[#64748B] dark:text-[#94A3B8] max-w-sm leading-relaxed mb-5">
                   الموضوع ده هيفضل ثابت طول الدور — مرّروا التليفون بسرعة وكل واحد يقول إجابة
@@ -425,16 +528,24 @@ export const BombGameFlow: React.FC<BombGameFlowProps> = ({
                 onChange={handleCategoryFilterChange}
                 totalAvailable={pooledItems.length}
                 unitLabel={isClassic ? 'موضوع' : 'سؤال'}
-                accentColor={isClassic ? 'amber' : 'coral'}
+                accentColor={isClassic && !wrongAnswerMode ? 'amber' : 'coral'}
               />
             </div>
 
             <button
               type="button"
               onClick={startBombRound}
-              className="w-full max-w-[270px] min-h-[58px] rounded-2xl bakasa-btn-green text-white text-xl font-black tracking-wide transition-transform"
+              className={`w-full max-w-[270px] min-h-[58px] rounded-2xl text-white text-xl font-black tracking-wide transition-transform ${
+                wrongAnswerMode
+                  ? 'bg-gradient-to-r from-[#E11D48] to-[#F59E0B] shadow-[0_5px_0_#9F1239] active:translate-y-0.5'
+                  : 'bakasa-btn-green'
+              }`}
             >
-              {isClassic ? 'ابدأ' : 'ابدأ القنبلة!'}
+              {wrongAnswerMode
+                ? 'ابدأ تحدي جاوب غلط!'
+                : isClassic
+                  ? 'ابدأ'
+                  : 'ابدأ القنبلة!'}
             </button>
           </div>
         )}
@@ -592,18 +703,37 @@ export const BombGameFlow: React.FC<BombGameFlowProps> = ({
                 </div>
               </div>
 
+              {/* Wrong-Answer Mode Rule Warning Banner */}
+              {wrongAnswerMode && (
+                <div className="w-full max-w-md mb-2.5 rounded-2xl bg-gradient-to-r from-[#E11D48] to-[#F59E0B] text-white px-3.5 py-2 text-center shadow-md border border-amber-200/70">
+                  <div className="text-xs sm:text-sm font-black flex items-center justify-center gap-1.5">
+                    <AlertTriangle className="w-4 h-4 shrink-0 animate-pulse" />
+                    <span>⚠️ ممنوع الإجابة الصح! قول أي إجابة غلط بسرعة وباصي!</span>
+                  </div>
+                </div>
+              )}
+
               {/* Prompt / Locked Topic Card */}
               <div
-                className={`w-full max-w-md rounded-3xl border-2 border-b-[6px] p-6 text-center shadow-lg transition-colors duration-150 ${
+                className={`w-full max-w-md rounded-3xl border-2 border-b-[6px] p-5 sm:p-6 text-center shadow-lg transition-colors duration-150 ${
                   passFlash
                     ? 'bg-[#ECFDF5] dark:bg-emerald-950/80 border-[#10B981] border-b-[#059669]'
-                    : isClassic
-                      ? 'bg-white dark:bg-[#1E293B] border-[#F59E0B] border-b-[#D97706]'
-                      : 'bg-white dark:bg-[#1E293B] border-[#E7DEC8] dark:border-[#334155] border-b-[#D5C7B2] dark:border-b-[#0B1120]'
+                    : wrongAnswerMode
+                      ? 'bg-white dark:bg-[#1E293B] border-[#F43F5E] border-b-[#BE123C]'
+                      : isClassic
+                        ? 'bg-white dark:bg-[#1E293B] border-[#F59E0B] border-b-[#D97706]'
+                        : 'bg-white dark:bg-[#1E293B] border-[#E7DEC8] dark:border-[#334155] border-b-[#D5C7B2] dark:border-b-[#0B1120]'
                 }`}
               >
                 <div className="text-xs font-extrabold text-[#D94E30] dark:text-[#FB7185] mb-2 flex items-center justify-center gap-1.5">
-                  {isClassic ? (
+                  {wrongAnswerMode ? (
+                    <>
+                      <AlertTriangle className="w-4 h-4 text-[#E11D48]" />
+                      <span className="text-[#BE123C] dark:text-amber-300">
+                        اعكس مخك — قول حاجة غلط فوراً!
+                      </span>
+                    </>
+                  ) : isClassic ? (
                     <>
                       <Lock className="w-4 h-4" />
                       <span>الموضوع الثابت — مرّر التليفون بسرعة!</span>
@@ -627,7 +757,7 @@ export const BombGameFlow: React.FC<BombGameFlowProps> = ({
                     soundManager.play('click');
                     advancePrompt();
                   })}
-                  className="mt-3 min-h-[40px] px-4 rounded-xl bg-white dark:bg-[#1E293B] hover:bg-[#FFF5E8] dark:hover:bg-[#334155] border-2 border-[#E7DEC8] dark:border-[#334155] text-xs font-black text-[#64748B] dark:text-[#94A3B8] hover:text-[#1E293B] dark:hover:text-white flex items-center gap-1.5 transition-colors"
+                  className="mt-2.5 min-h-[40px] px-4 rounded-xl bg-white dark:bg-[#1E293B] hover:bg-[#FFF5E8] dark:hover:bg-[#334155] border-2 border-[#E7DEC8] dark:border-[#334155] text-xs font-black text-[#64748B] dark:text-[#94A3B8] hover:text-[#1E293B] dark:hover:text-white flex items-center gap-1.5 transition-colors"
                 >
                   <RefreshCw className="w-3.5 h-3.5 text-[#FF6B4A]" />
                   <span>تغيير السؤال</span>
@@ -635,7 +765,26 @@ export const BombGameFlow: React.FC<BombGameFlowProps> = ({
               )}
             </div>
 
-            {!isClassic ? (
+            {wrongAnswerMode ? (
+              <div className="w-full max-w-md pt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={handlePassedBomb}
+                  className="w-full min-h-[64px] rounded-2xl bakasa-btn-green text-white text-lg sm:text-xl font-black flex items-center justify-center gap-2 transition-transform active:scale-95"
+                >
+                  <Check className="w-6 h-6 shrink-0" />
+                  <span>إجابة غلط (مرّر)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleWrongModeCaughtRight}
+                  className="w-full min-h-[64px] rounded-2xl bakasa-btn-red text-white text-lg sm:text-xl font-black flex items-center justify-center gap-2 transition-transform active:scale-95"
+                >
+                  <Skull className="w-5 h-5 shrink-0" />
+                  <span>قال صح / فرقعت! 💥</span>
+                </button>
+              </div>
+            ) : !isClassic ? (
               <div className="w-full max-w-md pt-3">
                 <button
                   type="button"
@@ -669,27 +818,41 @@ export const BombGameFlow: React.FC<BombGameFlowProps> = ({
               <div className="w-16 h-16 mx-auto mb-3 rounded-2xl bg-[#FFE4E6] dark:bg-rose-900/70 border-2 border-[#FDA4AF] dark:border-rose-700 flex items-center justify-center text-[#E11D48] dark:text-rose-200">
                 <Skull className="w-9 h-9" />
               </div>
-              <h2 className="text-3xl font-black text-[#BE123C] dark:text-rose-200 mb-1">بوووم! انفجرت!</h2>
+              <h2 className="text-3xl font-black text-[#BE123C] dark:text-rose-200 mb-1">
+                {explodedReason === 'right_answer' ? 'اتقفش بالإجابة الصح! 💥' : 'بوووم! انفجرت!'}
+              </h2>
               <p className="text-sm sm:text-base font-bold text-[#475569] dark:text-rose-100 tabular-nums">
-                التليفون كان في إيد مين لما انفجرت؟ (يتخصم منه 100 نقطة)
+                {explodedReason === 'right_answer'
+                  ? 'أكد على اللاعب اللي قال الإجابة الصح أو اتأخر (يتخصم منه 100 نقطة):'
+                  : 'التليفون كان في إيد مين لما انفجرت؟ (يتخصم منه 100 نقطة)'}
               </p>
             </div>
 
             <div className="w-full max-w-md flex flex-col gap-3.5">
               {players.map((player) => {
                 const style = BANNER_COLOR_CLASSES[player.color];
+                const isSuggested = suggestedLoserId === player.id;
                 return (
                   <button
                     key={player.id}
                     type="button"
                     onClick={() => handleSelectLoser(player)}
-                    className={`w-full min-h-[64px] rounded-2xl ${style.bg} ${style.shadow} border ${style.border} px-4 py-2 flex items-center justify-between gap-3 text-right transition-transform active:scale-95 hover:brightness-105`}
+                    className={`w-full min-h-[64px] rounded-2xl ${style.bg} ${style.shadow} border ${style.border} px-4 py-2 flex items-center justify-between gap-3 text-right transition-transform active:scale-95 hover:brightness-105 ${
+                      isSuggested ? 'ring-4 ring-amber-300 dark:ring-amber-400' : ''
+                    }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <PlayerAvatar avatarId={player.avatarId} name={player.name} size="md" />
-                      <span className="text-lg font-black text-white truncate">
-                        {player.name}
-                      </span>
+                      <div className="min-w-0">
+                        <span className="text-lg font-black text-white truncate block">
+                          {player.name}
+                        </span>
+                        {isSuggested && (
+                          <span className="text-[11px] font-black text-amber-100">
+                            كان ماسك الموبايل دلوقتي 👆
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <span className="shrink-0 rounded-xl bg-white/95 px-3 py-1 text-xs font-black text-[#BE123C] tabular-nums shadow-sm">
                       -100 نقطة

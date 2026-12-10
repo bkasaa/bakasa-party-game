@@ -3,6 +3,7 @@ import {
   Ban,
   Check,
   Clock,
+  Lightbulb,
   Mic,
   Shuffle,
   SkipForward,
@@ -57,6 +58,7 @@ interface CharadesDisplayCard {
   word: string;
   kind: string;
   forbidden: string[];
+  clues?: string[];
 }
 
 export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
@@ -111,6 +113,7 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
   );
   const [turnCorrectWords, setTurnCorrectWords] = useState<string[]>([]);
   const [turnSkippedCount, setTurnSkippedCount] = useState<number>(0);
+  const [showClue, setShowClue] = useState<boolean>(false);
   const [secondsLeft, setSecondsLeft] = useState<number>(settings.turnSeconds);
   const [msLeft, setMsLeft] = useState<number>(settings.turnSeconds * 1000);
   const [teamScores, setTeamScores] = useState<Record<TeamId, number>>({ red: 0, blue: 0 });
@@ -295,6 +298,7 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
     soundManager.play('reveal');
     setTurnCorrectWords([]);
     setTurnSkippedCount(0);
+    setShowClue(false);
     setCurrentCard(drawNextCard());
     deadlineRef.current = Date.now() + settings.turnSeconds * 1000;
     lastTickSecRef.current = settings.turnSeconds;
@@ -307,6 +311,7 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
     if (phase !== 'ACTIVE_TURN') return;
     soundManager.play('catch');
     triggerHaptic(22);
+    setShowClue(false);
     setTurnCorrectWords((prev) => [...prev, currentCard.word]);
     setCurrentCard(drawNextCard());
   };
@@ -314,6 +319,7 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
   const handleSkipCard = () => {
     if (phase !== 'ACTIVE_TURN') return;
     soundManager.play('click');
+    setShowClue(false);
     setTurnSkippedCount((prev) => prev + 1);
     setCurrentCard(drawNextCard());
   };
@@ -736,6 +742,27 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
               ) : (
                 <div className="rounded-2xl bg-[#F0FDFA]/90 dark:bg-teal-950/40 border border-[#99F6E4] dark:border-teal-800/70 p-3 text-xs font-black text-[#0F766E] dark:text-teal-300">
                   كلمة من كلماتك الخاصة — اوصفها لفريقك من غير ما تقول الاسم!
+                </div>
+              )}
+
+              {currentCard.clues && currentCard.clues.length > 0 && (
+                <div className="mt-2.5 text-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundManager.play('click');
+                      setShowClue((s) => !s);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-black bg-[#FEF3C7] dark:bg-amber-950/50 border border-[#FDE68A] dark:border-amber-800 text-[#B45309] dark:text-amber-300"
+                  >
+                    <Lightbulb className="w-3.5 h-3.5" />
+                    <span>{showClue ? 'إخفاء التلميح' : 'تلميح سريع للواصف 💡'}</span>
+                  </button>
+                  {showClue && (
+                    <div className="mt-2 rounded-xl bg-[#FFFBEB] dark:bg-amber-950/40 border border-[#FDE68A] dark:border-amber-800/70 px-3 py-2 text-xs font-bold text-[#92400E] dark:text-amber-200 leading-relaxed">
+                      {currentCard.clues.join(' · ')}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

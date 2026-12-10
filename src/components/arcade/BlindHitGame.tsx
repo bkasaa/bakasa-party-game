@@ -168,15 +168,23 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
   const particlesRef = useRef<BurstParticle[]>([]);
   const roundStartRef = useRef<number>(0);
   const roundEndedRef = useRef<boolean>(false);
+  const finishScheduledRef = useRef<boolean>(false);
+  const prevAliveCountRef = useRef<number>(arcadePlayers.length);
+  const darkCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const globalFlashUntilRef = useRef<number>(0);
   const seriesScoresRef = useRef<Record<string, number>>({});
   seriesScoresRef.current = seriesScores;
   const timerRef = useRef<number | null>(null);
+  const finishDelayTimerRef = useRef<number | null>(null);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
+    }
+    if (finishDelayTimerRef.current !== null) {
+      window.clearTimeout(finishDelayTimerRef.current);
+      finishDelayTimerRef.current = null;
     }
   }, []);
 
@@ -242,6 +250,11 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
   useEffect(() => {
     if (phase !== 'PLAYING') return;
     roundEndedRef.current = false;
+    finishScheduledRef.current = false;
+    if (finishDelayTimerRef.current !== null) {
+      window.clearTimeout(finishDelayTimerRef.current);
+      finishDelayTimerRef.current = null;
+    }
     roundStartRef.current = performance.now();
     globalFlashUntilRef.current = 0;
     joyVecRef.current = {};
@@ -268,6 +281,7 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
         lastRippleAt: 0,
       };
     });
+    prevAliveCountRef.current = arcadePlayers.length;
     setAliveCountUi(arcadePlayers.length);
   }, [arcadePlayers, currentRound, phase]);
 
@@ -402,10 +416,17 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
         }
 
         const alive = fightersRef.current.filter((f) => f.alive);
-        setAliveCountUi(alive.length);
-        if (alive.length <= 1) {
+        if (alive.length !== prevAliveCountRef.current) {
+          prevAliveCountRef.current = alive.length;
+          setAliveCountUi(alive.length);
+        }
+        if (alive.length <= 1 && !finishScheduledRef.current) {
+          finishScheduledRef.current = true;
           const winnerId = alive[0]?.playerId ?? null;
-          window.setTimeout(() => finishRound(winnerId), 700);
+          finishDelayTimerRef.current = window.setTimeout(() => {
+            finishDelayTimerRef.current = null;
+            finishRound(winnerId);
+          }, 700);
         }
       }
 
@@ -428,19 +449,37 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.save();
-          // Floor
-          ctx.fillStyle = '#0F172A';
+          // Cyber-Dojo Arena Floor with subtle radial spotlight
+          const arenaGrad = ctx.createRadialGradient(
+            ARENA_W / 2,
+            ARENA_H / 2,
+            25,
+            ARENA_W / 2,
+            ARENA_H / 2,
+            ARENA_H * 0.72
+          );
+          arenaGrad.addColorStop(0, '#17223B');
+          arenaGrad.addColorStop(1, '#090E1C');
+          ctx.fillStyle = arenaGrad;
           ctx.fillRect(0, 0, ARENA_W, ARENA_H);
 
           // Shrinking danger zone outside laser boundary
-          ctx.fillStyle = 'rgba(225, 29, 72, 0.22)';
+          ctx.fillStyle = 'rgba(225, 29, 72, 0.24)';
           ctx.fillRect(0, 0, ARENA_W, safeTop);
           ctx.fillRect(0, safeBottom, ARENA_W, ARENA_H - safeBottom);
           ctx.fillRect(0, safeTop, safeLeft, safeBottom - safeTop);
           ctx.fillRect(safeRight, safeTop, ARENA_W - safeRight, safeBottom - safeTop);
 
-          // Subtle floor grid inside safe area
-          ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+          // Concentric tactical radar rings & floor grid
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+          ctx.lineWidth = 1.5;
+          for (const r of [60, 115, 170]) {
+            ctx.beginPath();
+            ctx.arc(ARENA_W / 2, ARENA_H / 2, r, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.07)';
           ctx.lineWidth = 1;
           for (let x = 40; x < ARENA_W; x += 40) {
             ctx.beginPath();
@@ -470,6 +509,12 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
 
             ctx.save();
             ctx.translate(f.x, f.y);
+
+            // Ground shadow
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+            ctx.beginPath();
+            ctx.arc(2, 4, PLAYER_RADIUS + 1, 0, Math.PI * 2);
+            ctx.fill();
 
             // Visual Dash-Strike Cooldown Ring around fighter after releasing
             if (f.dashCooldownUntil > now) {
@@ -518,32 +563,44 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
               ctx.fillStyle = 'rgba(250, 204, 21, 0.45)';
               ctx.beginPath();
               ctx.moveTo(10, 0);
-              ctx.lineTo(42, -18);
-              ctx.lineTo(42, 18);
+              ctx.lineTo(44, -19);
+              ctx.lineTo(44, 19);
               ctx.closePath();
               ctx.fill();
             }
 
+            // Fighter body with metallic collar + tactical visor
             ctx.fillStyle = theme.hex;
             ctx.strokeStyle = '#FFFFFF';
-            ctx.lineWidth = 2.5;
+            ctx.lineWidth = 2.6;
             ctx.beginPath();
             ctx.arc(0, 0, PLAYER_RADIUS, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
 
-            // Boxing glove / pointer
-            ctx.fillStyle = '#FEF08A';
+            // Helmet visor slit
+            ctx.fillStyle = '#0F172A';
             ctx.beginPath();
-            ctx.arc(PLAYER_RADIUS + 4, 0, 6.5, 0, Math.PI * 2);
+            ctx.roundRect(4, -7, 7, 14, 3.5);
             ctx.fill();
+            ctx.fillStyle = '#38BDF8';
+            ctx.fillRect(6, -5, 3.5, 10);
+
+            // Shock boxing glove / striker
+            ctx.fillStyle = '#FEF08A';
+            ctx.strokeStyle = '#B45309';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(PLAYER_RADIUS + 4, 0, 6.8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
             ctx.restore();
 
             // Name tag
             ctx.fillStyle = '#FFFFFF';
             ctx.font = 'bold 11px Cairo, sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText(ap.name.slice(0, 6), f.x, f.y - PLAYER_RADIUS - 7);
+            ctx.fillText(ap.name.slice(0, 6), f.x, f.y - PLAYER_RADIUS - 8);
           }
 
           // KO Particles
@@ -556,11 +613,17 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
 
           // Pitch Darkness Shroud unless lights ON or flicker or global KO flash
           if (!isLightsOn && !isMidFlicker && !globalFlash) {
-            const darkCanvas = document.createElement('canvas');
-            darkCanvas.width = ARENA_W;
-            darkCanvas.height = ARENA_H;
+            if (!darkCanvasRef.current) {
+              const c = document.createElement('canvas');
+              c.width = ARENA_W;
+              c.height = ARENA_H;
+              darkCanvasRef.current = c;
+            }
+            const darkCanvas = darkCanvasRef.current;
             const dctx = darkCanvas.getContext('2d');
             if (dctx) {
+              dctx.globalCompositeOperation = 'source-over';
+              dctx.clearRect(0, 0, ARENA_W, ARENA_H);
               dctx.fillStyle = '#05070E';
               dctx.fillRect(0, 0, ARENA_W, ARENA_H);
               dctx.globalCompositeOperation = 'destination-out';
@@ -581,10 +644,25 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
             }
           }
 
-          // Always render shrinking red laser fence faintly & footstep ripples ON TOP of darkness!
-          ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)';
+          // Always render shrinking red laser fence & pulsing corner emitters ON TOP of darkness!
+          ctx.save();
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.62)';
+          ctx.shadowColor = '#F43F5E';
+          ctx.shadowBlur = 10;
           ctx.lineWidth = 2.5;
           ctx.strokeRect(safeLeft, safeTop, safeRight - safeLeft, safeBottom - safeTop);
+          ctx.fillStyle = '#FDA4AF';
+          for (const [cx, cy] of [
+            [safeLeft, safeTop],
+            [safeRight, safeTop],
+            [safeLeft, safeBottom],
+            [safeRight, safeBottom],
+          ]) {
+            ctx.beginPath();
+            ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
 
           for (const rp of ripplesRef.current) {
             ctx.save();
@@ -833,21 +911,39 @@ const StealthController: React.FC<StealthControllerProps> = ({
 }) => {
   const theme = ARCADE_COLORS[player.colorId];
   const stickRef = useRef<HTMLDivElement>(null);
+  const knobElRef = useRef<HTMLDivElement>(null);
   const pointerIdRef = useRef<number | null>(null);
   const maxPullRef = useRef<number>(0);
-  const [knob, setKnob] = useState<{ x: number; y: number; active: boolean }>({
-    x: 0,
-    y: 0,
-    active: false,
-  });
+  const rectCacheRef = useRef<{ cx: number; cy: number; maxR: number } | null>(null);
+
+  const applyKnobDom = (x: number, y: number, active: boolean) => {
+    const knobEl = knobElRef.current;
+    if (knobEl) {
+      knobEl.style.transition = active ? 'none' : 'transform 150ms ease';
+      knobEl.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${active ? 1.08 : 1})`;
+    }
+    const baseEl = stickRef.current;
+    if (baseEl) {
+      baseEl.style.backgroundColor = active
+        ? 'rgba(15, 23, 42, 0.9)'
+        : 'rgba(2, 6, 23, 0.75)';
+    }
+  };
 
   const updateStick = (clientX: number, clientY: number) => {
-    const el = stickRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const maxR = rect.width * 0.38;
+    let cached = rectCacheRef.current;
+    if (!cached) {
+      const el = stickRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      cached = {
+        cx: rect.left + rect.width / 2,
+        cy: rect.top + rect.height / 2,
+        maxR: rect.width * 0.38,
+      };
+      rectCacheRef.current = cached;
+    }
+    const { cx, cy, maxR } = cached;
     let dx = clientX - cx;
     let dy = clientY - cy;
     const d = Math.hypot(dx, dy);
@@ -857,17 +953,27 @@ const StealthController: React.FC<StealthControllerProps> = ({
       dx = (dx / d) * maxR;
       dy = (dy / d) * maxR;
     }
-    setKnob({ x: dx, y: dy, active: true });
+    applyKnobDom(dx, dy, true);
     onMove(dx / maxR, dy / maxR, true, pull);
   };
 
-  const releaseStick = (shouldStrike: boolean) => {
+  const releaseStick = (shouldStrike: boolean, el?: HTMLDivElement | null, pid?: number) => {
     if (shouldStrike && maxPullRef.current >= 0.24) {
       onStrike();
     }
+    if (el && pid !== undefined) {
+      try {
+        if (el.hasPointerCapture(pid)) {
+          el.releasePointerCapture(pid);
+        }
+      } catch {
+        // ignore
+      }
+    }
     pointerIdRef.current = null;
     maxPullRef.current = 0;
-    setKnob({ x: 0, y: 0, active: false });
+    rectCacheRef.current = null;
+    applyKnobDom(0, 0, false);
     onMove(0, 0, false, 0);
   };
 
@@ -882,9 +988,16 @@ const StealthController: React.FC<StealthControllerProps> = ({
         onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {
           e.preventDefault();
+          e.stopPropagation();
           if (pointerIdRef.current !== null) return;
           pointerIdRef.current = e.pointerId;
           maxPullRef.current = 0;
+          const rect = e.currentTarget.getBoundingClientRect();
+          rectCacheRef.current = {
+            cx: rect.left + rect.width / 2,
+            cy: rect.top + rect.height / 2,
+            maxR: rect.width * 0.38,
+          };
           try {
             e.currentTarget.setPointerCapture(e.pointerId);
           } catch {
@@ -895,23 +1008,29 @@ const StealthController: React.FC<StealthControllerProps> = ({
         onPointerMove={(e) => {
           if (pointerIdRef.current !== e.pointerId) return;
           e.preventDefault();
+          e.stopPropagation();
           updateStick(e.clientX, e.clientY);
         }}
         onPointerUp={(e) => {
           if (pointerIdRef.current !== e.pointerId) return;
           e.preventDefault();
-          releaseStick(true);
+          e.stopPropagation();
+          releaseStick(true, e.currentTarget, e.pointerId);
         }}
         onPointerCancel={(e) => {
-          if (pointerIdRef.current === e.pointerId) releaseStick(false);
+          if (pointerIdRef.current === e.pointerId) {
+            releaseStick(false, e.currentTarget, e.pointerId);
+          }
         }}
         onLostPointerCapture={() => {
           if (pointerIdRef.current !== null) releaseStick(false);
         }}
-        style={{ borderColor: theme.hex, touchAction: 'none' }}
-        className={`relative w-[78px] h-[78px] rounded-full border-[3px] shadow-[0_4px_0_rgba(0,0,0,0.4)] flex items-center justify-center shrink-0 transition-colors ${
-          knob.active ? 'bg-slate-900/90' : 'bg-slate-950/75'
-        }`}
+        style={{
+          borderColor: theme.hex,
+          backgroundColor: 'rgba(2, 6, 23, 0.75)',
+          touchAction: 'none',
+        }}
+        className="relative w-[78px] h-[78px] rounded-full border-[3px] shadow-[0_4px_0_rgba(0,0,0,0.4)] flex items-center justify-center shrink-0 transition-colors"
       >
         <span
           style={{ backgroundColor: theme.hex, color: theme.textOnColor }}
@@ -923,13 +1042,12 @@ const StealthController: React.FC<StealthControllerProps> = ({
         </span>
 
         <div
+          ref={knobElRef}
           style={{
             backgroundColor: theme.hex,
-            transform: `translate3d(${knob.x}px, ${knob.y}px, 0) scale(${knob.active ? 1.08 : 1})`,
+            transform: 'translate3d(0px, 0px, 0) scale(1)',
           }}
-          className={`w-8 h-8 rounded-full border-[2.5px] border-white shadow-md pointer-events-none ${
-            knob.active ? '' : 'transition-transform duration-150'
-          }`}
+          className="w-8 h-8 rounded-full border-[2.5px] border-white shadow-md pointer-events-none"
         />
       </div>
     </div>

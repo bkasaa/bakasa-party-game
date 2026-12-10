@@ -1210,9 +1210,26 @@ export const ZoomIllustration: React.FC<ZoomIllustrationProps> = ({
           <stop offset="0%" stopColor={item.bgFrom} />
           <stop offset="100%" stopColor={item.bgTo} />
         </linearGradient>
+        <radialGradient id={`${uid}-glow`} cx="35%" cy="28%" r="72%">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.45" />
+          <stop offset="65%" stopColor="#FFFFFF" stopOpacity="0.06" />
+          <stop offset="100%" stopColor="#0F172A" stopOpacity="0.14" />
+        </radialGradient>
+        <pattern id={`${uid}-dots`} width="16" height="16" patternUnits="userSpaceOnUse">
+          <circle cx="4" cy="4" r="1.1" fill="#0F172A" opacity="0.045" />
+          <circle cx="12" cy="12" r="1.1" fill="#FFFFFF" opacity="0.09" />
+        </pattern>
+        <filter id={`${uid}-shadow`} x="-10%" y="-10%" width="120%" height="125%">
+          <feDropShadow dx="0" dy="3" stdDeviation="2.5" floodColor="#0F172A" floodOpacity="0.22" />
+        </filter>
       </defs>
       <rect width="240" height="240" fill={`url(#${uid}-bg)`} />
-      {renderArtwork()}
+      <rect width="240" height="240" fill={`url(#${uid}-dots)`} />
+      <circle cx="120" cy="120" r="102" fill="#FFFFFF" opacity="0.14" />
+      <g filter={`url(#${uid}-shadow)`}>
+        {renderArtwork()}
+      </g>
+      <rect width="240" height="240" fill={`url(#${uid}-glow)`} pointerEvents="none" />
     </svg>
   );
 };

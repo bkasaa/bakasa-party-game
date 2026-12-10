@@ -520,12 +520,18 @@ export const CardWatermark: React.FC<CardWatermarkProps> = ({ kind, className = 
         </>
       )}
 
-      {kind === 'soccer' && (
+      {(kind === 'soccer' || kind === 'street_soccer') && (
         <>
           <line x1="120" y1="0" x2="120" y2="90" stroke="white" strokeWidth="2" />
           <circle cx="120" cy="45" r="24" fill="none" stroke="white" strokeWidth="2" />
           <rect x="0" y="20" width="24" height="50" fill="none" stroke="white" strokeWidth="2" />
           <rect x="216" y="20" width="24" height="50" fill="none" stroke="white" strokeWidth="2" />
+          {kind === 'street_soccer' && (
+            <>
+              <circle cx="120" cy="15" r="6" fill="none" stroke="white" strokeWidth="2" />
+              <circle cx="120" cy="75" r="6" fill="none" stroke="white" strokeWidth="2" />
+            </>
+          )}
         </>
       )}
 

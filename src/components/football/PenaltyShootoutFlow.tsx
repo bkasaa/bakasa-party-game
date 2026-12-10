@@ -272,17 +272,33 @@ export const PenaltyShootoutFlow: React.FC<PenaltyShootoutFlowProps> = ({
         {phase === 'READY' && (
           <div className="flex-1 flex flex-col items-center justify-center py-4 text-center">
             <div className="w-full max-w-md rounded-3xl qada-card p-5 mb-5">
-              <div className="w-16 h-16 mx-auto mb-3 rounded-2xl bg-[#ECFDF5] dark:bg-emerald-950/50 border-2 border-[#A7F3D0] dark:border-emerald-700 flex items-center justify-center text-[#059669] dark:text-emerald-400">
+              <div className="w-16 h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-[#10B981] to-[#059669] border-2 border-[#A7F3D0] shadow-md flex items-center justify-center text-white">
                 <Goal className="w-9 h-9" />
               </div>
 
-              <h2 className="text-2xl font-black text-[#1E293B] dark:text-white mb-1.5">
+              <h2 className="text-2xl font-black text-[#1E293B] dark:text-white mb-1">
                 مواجهة ضربات الجزاء ({totalRounds} جولات)
               </h2>
               <p className="text-xs sm:text-sm font-bold text-[#64748B] dark:text-[#94A3B8] leading-relaxed mb-4">
-                اللاعب اللي بيشوط بيختار الزاوية سرّي (يمين / نص / شمال)، وبعدين الحارس يختار
-                هيرمي فين! الفائز في الـ {totalRounds} جولات يكسب +100 نقطة.
+                المسدد يختار زاوية التسديد سرّي، وبعدين الحارس يختار هيطير فين! الفائز في الـ {totalRounds} جولات يكسب +100 نقطة.
               </p>
+
+              {/* Live Matchup VS Banner */}
+              {playerA && playerB && (
+                <div className="mb-4 rounded-2xl bg-gradient-to-r from-[#0F5132] via-[#15803D] to-[#0D9488] p-3 text-white flex items-center justify-between gap-2 shadow-inner border border-white/20">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <PlayerAvatar avatarId={playerA.avatarId} name={playerA.name} size="sm" />
+                    <span className="text-xs font-black truncate">{playerA.name}</span>
+                  </div>
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-black shrink-0">
+                    VS ⚽
+                  </span>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-xs font-black truncate">{playerB.name}</span>
+                    <PlayerAvatar avatarId={playerB.avatarId} name={playerB.name} size="sm" />
+                  </div>
+                </div>
+              )}
 
               {/* Customizable Rounds Selector */}
               <div className="mb-4 rounded-2xl bg-[#FFF9F0]/90 dark:bg-[#0F172A]/90 border border-[#E7DEC8] dark:border-[#334155] p-3 text-right">
@@ -440,18 +456,28 @@ export const PenaltyShootoutFlow: React.FC<PenaltyShootoutFlowProps> = ({
               {/* Spatial Goal Target Picker (LTR so Left=شمال, Center=نص, Right=يمين) */}
               <div
                 dir="ltr"
-                className="relative rounded-2xl bg-gradient-to-b from-[#0F5132] to-[#15803D] border-4 border-white/85 p-4 pt-6 shadow-inner"
+                className="relative rounded-2xl bg-gradient-to-b from-[#064E3B] via-[#0F5132] to-[#15803D] border-4 border-white/90 p-3.5 pt-5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.45)] overflow-hidden"
               >
-                <div className="grid grid-cols-3 gap-2.5">
+                <div
+                  className="pointer-events-none absolute inset-0 opacity-15"
+                  style={{
+                    backgroundImage:
+                      'repeating-linear-gradient(0deg, #fff 0, #fff 1px, transparent 1px, transparent 14px), repeating-linear-gradient(90deg, #fff 0, #fff 1px, transparent 1px, transparent 14px)',
+                  }}
+                />
+                <div className="relative grid grid-cols-3 gap-2.5">
                   {(['left', 'center', 'right'] as Zone[]).map((zone) => (
                     <button
                       key={zone}
                       type="button"
                       onClick={() => handleKickerPick(zone)}
-                      className="min-h-[120px] rounded-2xl bg-white/15 hover:bg-white/25 active:scale-95 border-2 border-dashed border-white/60 text-white font-black text-lg flex flex-col items-center justify-center gap-2 transition-all"
+                      className="min-h-[126px] rounded-2xl bg-white/15 hover:bg-white/25 active:scale-95 border-2 border-dashed border-white/75 text-white font-black text-lg flex flex-col items-center justify-center gap-2 transition-all shadow-md"
                     >
-                      <span className="text-3xl">⚽</span>
-                      <span>{ZONE_LABEL[zone]}</span>
+                      <span className="text-3xl drop-shadow">⚽</span>
+                      <span className="text-sm sm:text-base">{ZONE_LABEL[zone]}</span>
+                      <span className="text-[10px] font-bold text-emerald-200/90">
+                        {zone === 'left' ? 'الزاوية اليسرى' : zone === 'right' ? 'الزاوية اليمنى' : 'قلب المرمى'}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -480,18 +506,28 @@ export const PenaltyShootoutFlow: React.FC<PenaltyShootoutFlowProps> = ({
 
               <div
                 dir="ltr"
-                className="relative rounded-2xl bg-gradient-to-b from-[#0D9488] to-[#0F766E] border-4 border-white/85 p-4 pt-6 shadow-inner"
+                className="relative rounded-2xl bg-gradient-to-b from-[#115E59] via-[#0F766E] to-[#0D9488] border-4 border-white/90 p-3.5 pt-5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.45)] overflow-hidden"
               >
-                <div className="grid grid-cols-3 gap-2.5">
+                <div
+                  className="pointer-events-none absolute inset-0 opacity-15"
+                  style={{
+                    backgroundImage:
+                      'repeating-linear-gradient(0deg, #fff 0, #fff 1px, transparent 1px, transparent 14px), repeating-linear-gradient(90deg, #fff 0, #fff 1px, transparent 1px, transparent 14px)',
+                  }}
+                />
+                <div className="relative grid grid-cols-3 gap-2.5">
                   {(['left', 'center', 'right'] as Zone[]).map((zone) => (
                     <button
                       key={zone}
                       type="button"
                       onClick={() => handleKeeperPick(zone)}
-                      className="min-h-[120px] rounded-2xl bg-white/15 hover:bg-white/25 active:scale-95 border-2 border-dashed border-white/60 text-white font-black text-lg flex flex-col items-center justify-center gap-2 transition-all"
+                      className="min-h-[126px] rounded-2xl bg-white/15 hover:bg-white/25 active:scale-95 border-2 border-dashed border-white/75 text-white font-black text-lg flex flex-col items-center justify-center gap-2 transition-all shadow-md"
                     >
-                      <span className="text-3xl">🧤</span>
-                      <span>{ZONE_LABEL[zone]}</span>
+                      <span className="text-3xl drop-shadow">🧤</span>
+                      <span className="text-sm sm:text-base">{ZONE_LABEL[zone]}</span>
+                      <span className="text-[10px] font-bold text-teal-100/90">
+                        {zone === 'left' ? 'ارتمي شمال' : zone === 'right' ? 'ارتمي يمين' : 'اثبت في النص'}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -500,7 +536,7 @@ export const PenaltyShootoutFlow: React.FC<PenaltyShootoutFlowProps> = ({
           </div>
         )}
 
-        {/* PHASE 4: 2-SECOND ANIMATED PITCH SHOOTOUT */}
+        {/* PHASE 4: 2-SECOND ANIMATED STADIUM SHOOTOUT */}
         {phase === 'ANIMATING' && kicker && keeper && (
           <div className="flex-1 flex flex-col items-center py-1">
             <div className="w-full max-w-md rounded-3xl qada-card p-4 relative overflow-hidden">
@@ -508,120 +544,206 @@ export const PenaltyShootoutFlow: React.FC<PenaltyShootoutFlowProps> = ({
                 {kicker.name} ⚽ ضد {keeper.name} 🧤
               </div>
 
-              <div className="relative rounded-2xl overflow-hidden border-2 border-white/40 bg-[#14532D]">
-                <svg viewBox="0 0 360 230" className="w-full h-auto block">
-                  {/* Stadium Crowd Top Strip */}
-                  <rect x="0" y="0" width="360" height="44" fill="#0F172A" />
-                  <rect x="0" y="42" width="360" height="6" fill="#F59E0B" />
+              <div className="relative rounded-2xl overflow-hidden border-2 border-white/50 bg-[#0F172A] shadow-xl">
+                <svg viewBox="0 0 360 245" className="w-full h-auto block">
+                  <defs>
+                    <linearGradient id="pen-sky" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#090F1E" />
+                      <stop offset="100%" stopColor="#1E293B" />
+                    </linearGradient>
+                    <linearGradient id="pen-turf" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#15803D" />
+                      <stop offset="100%" stopColor="#14532D" />
+                    </linearGradient>
+                    <linearGradient id="pen-flood" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.22" />
+                      <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
 
-                  {/* Lush Striped Grass */}
-                  <rect x="0" y="48" width="360" height="182" fill="#15803D" />
-                  <rect x="0" y="48" width="360" height="30" fill="#16A34A" opacity="0.5" />
-                  <rect x="0" y="108" width="360" height="30" fill="#16A34A" opacity="0.5" />
-                  <rect x="0" y="168" width="360" height="30" fill="#16A34A" opacity="0.5" />
+                  {/* Night Sky & Stadium Crowd Stands */}
+                  <rect x="0" y="0" width="360" height="58" fill="url(#pen-sky)" />
+                  {/* Floodlight beams */}
+                  <polygon points="36,4 0,68 92,68" fill="url(#pen-flood)" />
+                  <polygon points="324,4 268,68 360,68" fill="url(#pen-flood)" />
+                  <circle cx="36" cy="8" r="5" fill="#FEF08A" />
+                  <circle cx="324" cy="8" r="5" fill="#FEF08A" />
 
-                  {/* Penalty Box Lines */}
-                  <rect
-                    x="36"
-                    y="120"
-                    width="288"
-                    height="96"
+                  {/* Stylized Crowd Dots */}
+                  {Array.from({ length: 24 }).map((_, i) => (
+                    <circle
+                      key={i}
+                      cx={12 + i * 14.5}
+                      cy={24 + (i % 2) * 8}
+                      r="3.2"
+                      fill={['#F97316', '#38BDF8', '#FACC15', '#E11D48', '#A855F7'][i % 5]}
+                      opacity="0.72"
+                    />
+                  ))}
+                  {/* Stadium Advertising Board */}
+                  <rect x="0" y="42" width="360" height="10" fill="#0F172A" />
+                  <rect x="0" y="42" width="360" height="3" fill="#F59E0B" />
+                  <rect x="0" y="50" width="360" height="3" fill="#10B981" />
+
+                  {/* Lush Perspective Grass Stripes */}
+                  <rect x="0" y="53" width="360" height="192" fill="url(#pen-turf)" />
+                  {[62, 102, 146, 192].map((y, idx) => (
+                    <rect
+                      key={idx}
+                      x="0"
+                      y={y}
+                      width="360"
+                      height="22"
+                      fill="#16A34A"
+                      opacity="0.38"
+                    />
+                  ))}
+
+                  {/* 18-Yard Box & Penalty Arc */}
+                  <polygon
+                    points="52,126 308,126 346,242 14,242"
                     fill="none"
-                    stroke="rgba(255,255,255,0.45)"
+                    stroke="rgba(255,255,255,0.48)"
                     strokeWidth="2.5"
                   />
-                  <circle cx="180" cy="196" r="4" fill="#FFFFFF" />
+                  <line x1="20" y1="126" x2="340" y2="126" stroke="rgba(255,255,255,0.55)" strokeWidth="2.5" />
+                  <ellipse cx="180" cy="204" rx="5.5" ry="2.5" fill="#FFFFFF" />
 
-                  {/* Goal Net Backdrop */}
+                  {/* 3D Perspective Goal Net Frame */}
                   <g
                     style={{
                       transform:
-                        animResultVisible && lastKickIsGoal ? 'scale(1.03)' : 'scale(1)',
+                        animResultVisible && lastKickIsGoal ? 'scale(1.035)' : 'scale(1)',
                       transformOrigin: '180px 80px',
                       transformBox: 'view-box',
-                      transition: 'transform 220ms ease-out',
+                      transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
                     }}
                   >
-                    <rect
-                      x="46"
-                      y="32"
-                      width="268"
-                      height="90"
-                      fill="rgba(255,255,255,0.12)"
-                      stroke="#FFFFFF"
-                      strokeWidth="5"
-                      rx="4"
-                    />
+                    {/* Back depth walls */}
+                    <polygon points="48,36 62,48 62,126 48,126" fill="rgba(255,255,255,0.14)" />
+                    <polygon points="312,36 298,48 298,126 312,126" fill="rgba(255,255,255,0.14)" />
+                    <rect x="62" y="48" width="236" height="78" fill="rgba(15,23,42,0.28)" />
+
                     {/* Net Grid */}
-                    {[76, 106, 136, 166, 196, 226, 256, 286].map((nx) => (
+                    {[78, 102, 126, 150, 174, 198, 222, 246, 270, 294].map((nx) => (
                       <line
                         key={nx}
                         x1={nx}
-                        y1="34"
+                        y1="38"
                         x2={nx}
-                        y2="120"
-                        stroke="rgba(255,255,255,0.28)"
+                        y2="125"
+                        stroke="rgba(255,255,255,0.26)"
                         strokeWidth="1.2"
                       />
                     ))}
-                    {[52, 72, 92, 110].map((ny) => (
+                    {[54, 72, 90, 108].map((ny) => (
                       <line
                         key={ny}
-                        x1="48"
+                        x1="50"
                         y1={ny}
-                        x2="312"
+                        x2="310"
                         y2={ny}
-                        stroke="rgba(255,255,255,0.28)"
+                        stroke="rgba(255,255,255,0.26)"
                         strokeWidth="1.2"
                       />
                     ))}
+
+                    {/* Outer Posts & Crossbar */}
+                    <path
+                      d="M48 126 V36 H312 V126"
+                      fill="none"
+                      stroke="#FFFFFF"
+                      strokeWidth="6.5"
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                    />
                   </g>
 
                   {/* Animated Goalkeeper */}
                   <g
                     style={{
                       transform: animLaunched
-                        ? `translate(${keeperTargetX - 180}px, ${keeperChoice === 'center' ? -8 : 4}px) rotate(${keeperTilt}deg)`
+                        ? `translate(${keeperTargetX - 180}px, ${keeperChoice === 'center' ? -10 : 6}px) rotate(${keeperTilt}deg)`
                         : 'translate(0px, 0px) rotate(0deg)',
-                      transformOrigin: '180px 104px',
+                      transformOrigin: '180px 106px',
                       transformBox: 'view-box',
                       transition: 'transform 700ms cubic-bezier(0.22, 1, 0.36, 1)',
                     }}
                   >
+                    {/* Keeper Shadow */}
+                    <ellipse cx="180" cy="128" rx="18" ry="4" fill="rgba(0,0,0,0.35)" />
+                    {/* Shorts & Legs */}
+                    <rect x="169" y="114" width="9" height="14" rx="3" fill="#0F172A" />
+                    <rect x="182" y="114" width="9" height="14" rx="3" fill="#0F172A" />
                     {/* Keeper Jersey */}
-                    <rect x="166" y="88" width="28" height="32" rx="8" fill="#F59E0B" stroke="#0F172A" strokeWidth="2" />
+                    <rect x="165" y="86" width="30" height="31" rx="8" fill="#F59E0B" stroke="#0F172A" strokeWidth="2.2" />
+                    <line x1="180" y1="88" x2="180" y2="115" stroke="#B45309" strokeWidth="2" />
                     {/* Keeper Head */}
-                    <circle cx="180" cy="76" r="10" fill="#FDE68A" stroke="#0F172A" strokeWidth="2" />
+                    <circle cx="180" cy="75" r="10.5" fill="#FDE68A" stroke="#0F172A" strokeWidth="2.2" />
+                    <path d="M170 72 C172 64 188 64 190 72" fill="#0F172A" />
                     {/* Keeper Gloves Outstretched */}
-                    <line x1="166" y1="96" x2="146" y2="86" stroke="#F59E0B" strokeWidth="6" strokeLinecap="round" />
-                    <line x1="194" y1="96" x2="214" y2="86" stroke="#F59E0B" strokeWidth="6" strokeLinecap="round" />
-                    <circle cx="144" cy="84" r="7" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2" />
-                    <circle cx="216" cy="84" r="7" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2" />
+                    <line x1="166" y1="93" x2="142" y2="82" stroke="#F59E0B" strokeWidth="6" strokeLinecap="round" />
+                    <line x1="194" y1="93" x2="218" y2="82" stroke="#F59E0B" strokeWidth="6" strokeLinecap="round" />
+                    <circle cx="140" cy="80" r="7.5" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2.2" />
+                    <circle cx="220" cy="80" r="7.5" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2.2" />
+                  </g>
+
+                  {/* Motion Streak Trail behind Shot */}
+                  {animLaunched && (
+                    <line
+                      x1="180"
+                      y1="204"
+                      x2={ballFinalX}
+                      y2={ballFinalY}
+                      stroke={lastKickIsGoal ? '#FDE047' : '#38BDF8'}
+                      strokeWidth="4"
+                      strokeDasharray="6 6"
+                      opacity="0.45"
+                    />
+                  )}
+
+                  {/* Kicker Silhouette at bottom executing run-up */}
+                  <g
+                    style={{
+                      transform: animLaunched ? 'translate(10px, -8px) scale(0.95)' : 'translate(-12px, 6px)',
+                      transformOrigin: '154px 218px',
+                      transformBox: 'view-box',
+                      transition: 'transform 320ms ease-out',
+                    }}
+                  >
+                    <ellipse cx="154" cy="236" rx="14" ry="3.5" fill="rgba(0,0,0,0.35)" />
+                    <rect x="144" y="198" width="20" height="24" rx="6" fill="#E11D48" stroke="#0F172A" strokeWidth="2" />
+                    <circle cx="154" cy="189" r="8" fill="#FDE68A" stroke="#0F172A" strokeWidth="2" />
+                    <line x1="150" y1="221" x2="146" y2="235" stroke="#0F172A" strokeWidth="5" strokeLinecap="round" />
+                    <line x1="159" y1="221" x2="168" y2="229" stroke="#0F172A" strokeWidth="5" strokeLinecap="round" />
                   </g>
 
                   {/* Animated Soccer Ball */}
                   <g
                     style={{
                       transform: animLaunched
-                        ? `translate(${ballFinalX - 180}px, ${ballFinalY - 196}px) scale(0.72) rotate(540deg)`
+                        ? `translate(${ballFinalX - 180}px, ${ballFinalY - 204}px) scale(0.68) rotate(540deg)`
                         : 'translate(0px, 0px) scale(1) rotate(0deg)',
-                      transformOrigin: '180px 196px',
+                      transformOrigin: '180px 204px',
                       transformBox: 'view-box',
                       transition: animResultVisible && !lastKickIsGoal
                         ? 'transform 450ms cubic-bezier(0.22, 1, 0.36, 1)'
                         : 'transform 760ms cubic-bezier(0.16, 1, 0.3, 1)',
                     }}
                   >
-                    <circle cx="180" cy="196" r="14" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2.5" />
-                    <polygon points="180,189 186,193 184,201 176,201 174,193" fill="#0F172A" />
+                    <circle cx="180" cy="204" r="14" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2.5" />
+                    <polygon points="180,197 186,201 184,209 176,209 174,201" fill="#0F172A" />
+                    <line x1="180" y1="190" x2="180" y2="197" stroke="#0F172A" strokeWidth="1.8" />
+                    <line x1="167" y1="201" x2="174" y2="201" stroke="#0F172A" strokeWidth="1.8" />
+                    <line x1="193" y1="201" x2="186" y2="201" stroke="#0F172A" strokeWidth="1.8" />
                   </g>
                 </svg>
 
                 {/* Outcome Overlay Banner */}
                 {animResultVisible && (
-                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30">
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35">
                     <div
-                      className={`animate-goal-pop rounded-2xl px-6 py-3 border-2 border-white shadow-2xl text-white text-2xl sm:text-3xl font-black ${
+                      className={`animate-score-pop rounded-2xl px-6 py-3 border-2 border-white shadow-2xl text-white text-2xl sm:text-3xl font-black ${
                         lastKickIsGoal ? 'bg-[#10B981]' : 'bg-[#E11D48]'
                       }`}
                     >

@@ -23,11 +23,16 @@ import { TopBar } from '../TopBar';
 interface CourtGameFlowProps {
   players: Player[];
   onExitToHub: () => void;
+  onTournamentFinish?: () => void;
 }
 
 type TurnOrderMode = 'sequential' | 'random';
 
-export const CourtGameFlow: React.FC<CourtGameFlowProps> = ({ players, onExitToHub }) => {
+export const CourtGameFlow: React.FC<CourtGameFlowProps> = ({
+  players,
+  onExitToHub,
+  onTournamentFinish,
+}) => {
   const guard = useTapGuard(260);
   const [turnMode, setTurnMode] = useState<TurnOrderMode>('sequential');
   const [currentPlayerIdx, setCurrentPlayerIdx] = useState<number>(0);
@@ -233,14 +238,29 @@ export const CourtGameFlow: React.FC<CourtGameFlowProps> = ({ players, onExitToH
         </div>
 
         {/* Next Player Primary Action */}
-        <button
-          type="button"
-          onClick={handleNextPlayer}
-          className="w-full min-h-[58px] rounded-2xl bakasa-btn-green text-white text-xl font-black flex items-center justify-center gap-2.5 transition-transform active:scale-95"
-        >
-          <span>التالي (اللاعب اللي بعده)</span>
-          <ArrowLeft className="w-6 h-6" />
-        </button>
+        <div className="flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={handleNextPlayer}
+            className="w-full min-h-[58px] rounded-2xl bakasa-btn-green text-white text-xl font-black flex items-center justify-center gap-2.5 transition-transform active:scale-95"
+          >
+            <span>التالي (اللاعب اللي بعده)</span>
+            <ArrowLeft className="w-6 h-6" />
+          </button>
+
+          {onTournamentFinish && (
+            <button
+              type="button"
+              onClick={guard(() => {
+                soundManager.play('victory');
+                onTournamentFinish();
+              })}
+              className="w-full min-h-[48px] rounded-2xl qada-btn-amber text-[#1E293B] text-base font-black flex items-center justify-center gap-2 transition-transform active:scale-95"
+            >
+              <span>إنهاء المحكمة والانتقال للعبة الجاية 🏆</span>
+            </button>
+          )}
+        </div>
       </main>
     </div>
   );

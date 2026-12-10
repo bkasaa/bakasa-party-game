@@ -25,6 +25,7 @@ interface RacingGameProps {
   players: ArcadePlayer[];
   onApplyDeltas: (deltas: ArcadeDelta[]) => void;
   onExitToArcadeHub: () => void;
+  onTournamentFinish?: (deltas: ArcadeDelta[]) => void;
 }
 
 type MatchPhase =
@@ -104,12 +105,6 @@ interface JoyInput {
   dx: number;
   dy: number;
   mag: number;
-}
-
-interface JoyVisual {
-  kx: number;
-  ky: number;
-  active: boolean;
 }
 
 interface TreeObstacle {
@@ -422,6 +417,7 @@ export const RacingGame: React.FC<RacingGameProps> = ({
   players,
   onApplyDeltas,
   onExitToArcadeHub,
+  onTournamentFinish,
 }) => {
   const [phase, setPhase] = useState<MatchPhase>('SETUP');
   const [selectedTrack, setSelectedTrack] = useState<TrackThemeId>('classic');
@@ -432,9 +428,6 @@ export const RacingGame: React.FC<RacingGameProps> = ({
   const [countdownNum, setCountdownNum] = useState<number>(3);
   const [secondsLeft, setSecondsLeft] = useState<number>(ROUND_SAFETY_SECONDS);
   const [carLaps, setCarLaps] = useState<number[]>(() => players.map(() => 1));
-  const [joyVisuals, setJoyVisuals] = useState<JoyVisual[]>(() =>
-    players.map(() => ({ kx: 0, ky: 0, active: false }))
-  );
   const [activeStates, setActiveStates] = useState<
     Array<{ turbo: boolean; frozen: boolean }>
   >(() => players.map(() => ({ turbo: false, frozen: false })));
@@ -463,6 +456,7 @@ export const RacingGame: React.FC<RacingGameProps> = ({
   const snowflakesRef = useRef<SnowflakeParticle[]>([]);
   const popupsRef = useRef<FloatingPopup[]>([]);
   const joyInputsRef = useRef<JoyInput[]>(players.map(() => ({ dx: 0, dy: 0, mag: 0 })));
+  const joyKnobRefs = useRef<Array<HTMLDivElement | null>>([]);
   const wheelPointersRef = useRef<Map<number, { playerIdx: number; cx: number; cy: number }>>(
     new Map()
   );
@@ -754,7 +748,13 @@ export const RacingGame: React.FC<RacingGameProps> = ({
     joyInputsRef.current = players.map(() => ({ dx: 0, dy: 0, mag: 0 }));
     wheelPointersRef.current.clear();
     finishedRef.current = false;
-    setJoyVisuals(players.map(() => ({ kx: 0, ky: 0, active: false })));
+    players.forEach((_, i) => {
+      const knobEl = joyKnobRefs.current[i];
+      if (knobEl) {
+        knobEl.style.transition = 'transform 150ms ease';
+        knobEl.style.transform = 'translate3d(0px, 0px, 0) scale(1)';
+      }
+    });
     setCarLaps(players.map(() => 1));
     setActiveStates(players.map(() => ({ turbo: false, frozen: false })));
   }, [buildTrackBuffer, currentRound, players, selectedTrack, syncArenaSize]);
@@ -1395,6 +1395,14 @@ export const RacingGame: React.FC<RacingGameProps> = ({
   }, [phase, targetLaps, selectedTrack, drawScene, finishRound]);
 
   // Zero-Deadzone 360-Degree Corner Arcade Joystick Multi-Touch Handlers
+  const applyWheelDom = (playerIdx: number, kx: number, ky: number, active: boolean) => {
+    const knobEl = joyKnobRefs.current[playerIdx];
+    if (knobEl) {
+      knobEl.style.transition = active ? 'none' : 'transform 150ms ease';
+      knobEl.style.transform = `translate3d(${kx}px, ${ky}px, 0) scale(${active ? 1.12 : 1})`;
+    }
+  };
+
   const updateJoystick360 = (playerIdx: number, clientX: number, clientY: number, cx: number, cy: number) => {
     const vx = clientX - cx;
     const vy = clientY - cy;
@@ -1402,9 +1410,7 @@ export const RacingGame: React.FC<RacingGameProps> = ({
 
     if (dist < 0.5) {
       joyInputsRef.current[playerIdx] = { dx: 0, dy: 0, mag: 0 };
-      setJoyVisuals((prev) =>
-        prev.map((v, i) => (i === playerIdx ? { kx: 0, ky: 0, active: true } : v))
-      );
+      applyWheelDom(playerIdx, 0, 0, true);
       return;
     }
 
@@ -1416,9 +1422,7 @@ export const RacingGame: React.FC<RacingGameProps> = ({
     const ky = ny * clamped;
 
     joyInputsRef.current[playerIdx] = { dx: nx, dy: ny, mag };
-    setJoyVisuals((prev) =>
-      prev.map((v, i) => (i === playerIdx ? { kx, ky, active: true } : v))
-    );
+    applyWheelDom(playerIdx, kx, ky, true);
 
     const ang = Math.atan2(ny, nx);
     const sector = mag > 0.35 ? Math.floor(((ang + Math.PI) / (Math.PI * 2)) * 4) % 4 : -1;
@@ -1432,6 +1436,8 @@ export const RacingGame: React.FC<RacingGameProps> = ({
   };
 
   const handleWheelDown = (e: React.PointerEvent<HTMLDivElement>, playerIdx: number) => {
+    e.preventDefault();
+    e.stopPropagation();
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -1450,17 +1456,26 @@ export const RacingGame: React.FC<RacingGameProps> = ({
   const handleWheelMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const entry = wheelPointersRef.current.get(e.pointerId);
     if (!entry) return;
+    e.preventDefault();
+    e.stopPropagation();
     updateJoystick360(entry.playerIdx, e.clientX, e.clientY, entry.cx, entry.cy);
   };
 
   const handleWheelUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const entry = wheelPointersRef.current.get(e.pointerId);
     if (!entry) return;
+    e.preventDefault();
+    e.stopPropagation();
     wheelPointersRef.current.delete(e.pointerId);
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore release errors
+    }
     joyInputsRef.current[entry.playerIdx] = { dx: 0, dy: 0, mag: 0 };
-    setJoyVisuals((prev) =>
-      prev.map((v, i) => (i === entry.playerIdx ? { kx: 0, ky: 0, active: false } : v))
-    );
+    applyWheelDom(entry.playerIdx, 0, 0, false);
   };
 
   return (
@@ -1588,7 +1603,6 @@ export const RacingGame: React.FC<RacingGameProps> = ({
             const theme = ARCADE_COLORS[player.colorId];
             if (!placement) return null;
 
-            const joy = joyVisuals[idx] ?? { kx: 0, ky: 0, active: false };
             const lap = carLaps[idx] ?? 1;
             const st = activeStates[idx] ?? { turbo: false, frozen: false };
 
@@ -1627,13 +1641,14 @@ export const RacingGame: React.FC<RacingGameProps> = ({
 
                   {/* Responsive Thumb Knob */}
                   <div
+                    ref={(el) => {
+                      joyKnobRefs.current[idx] = el;
+                    }}
                     style={{
-                      transform: `translate(${joy.kx}px, ${joy.ky}px) scale(${joy.active ? 1.12 : 1})`,
+                      transform: 'translate3d(0px, 0px, 0) scale(1)',
                       backgroundColor: st.frozen ? '#bae6fd' : st.turbo ? '#fb923c' : theme.hex,
                     }}
-                    className={`relative z-10 w-12 h-12 rounded-full border-[3px] border-white shadow-lg flex items-center justify-center ${
-                      joy.active ? 'transition-none' : 'transition-transform duration-150'
-                    }`}
+                    className="relative z-10 w-12 h-12 rounded-full border-[3px] border-white shadow-lg flex items-center justify-center"
                   >
                     <span className="w-3.5 h-3.5 rounded-full bg-white/45" />
                   </div>
@@ -1692,6 +1707,7 @@ export const RacingGame: React.FC<RacingGameProps> = ({
               setPhase('SETUP');
             }}
             onBackToArcadeHub={onExitToArcadeHub}
+            onTournamentNext={onTournamentFinish ? () => onTournamentFinish(finalSeriesDeltas) : undefined}
           />
         </div>
       )}

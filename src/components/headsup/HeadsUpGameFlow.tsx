@@ -67,6 +67,7 @@ export const HeadsUpGameFlow: React.FC<HeadsUpGameFlowProps> = ({
   const cardAreaRef = useRef<HTMLDivElement | null>(null);
   const baselineSamplesRef = useRef<number[]>([]);
   const baselineAngleRef = useRef<number | null>(null);
+  const smoothedPitchRef = useRef<number | null>(null);
   const lastTiltActionAtRef = useRef<number>(0);
   const tiltNeutralReadyRef = useRef<boolean>(true);
   const flashTimerRef = useRef<number | null>(null);
@@ -225,8 +226,9 @@ export const HeadsUpGameFlow: React.FC<HeadsUpGameFlowProps> = ({
     setFlashState('none');
     baselineSamplesRef.current = [];
     baselineAngleRef.current = null;
+    smoothedPitchRef.current = null;
     tiltNeutralReadyRef.current = true;
-    lastTiltActionAtRef.current = Date.now() + 650;
+    lastTiltActionAtRef.current = Date.now() + 700;
     setPhase('ACTIVE_FOREHEAD');
   });
 
@@ -305,12 +307,23 @@ export const HeadsUpGameFlow: React.FC<HeadsUpGameFlowProps> = ({
     };
 
     const handleOrientation = (e: DeviceOrientationEvent) => {
-      if (e.beta === null || e.gamma === null) return;
-      const pitchDeg = computePitchDeg(e.beta, e.gamma);
+      if (
+        e.beta === null ||
+        e.gamma === null ||
+        !Number.isFinite(e.beta) ||
+        !Number.isFinite(e.gamma)
+      ) {
+        return;
+      }
+      const rawPitch = computePitchDeg(e.beta, e.gamma);
+      const prevSmoothed = smoothedPitchRef.current;
+      const pitchDeg =
+        prevSmoothed === null ? rawPitch : prevSmoothed * 0.65 + rawPitch * 0.35;
+      smoothedPitchRef.current = pitchDeg;
 
       if (baselineAngleRef.current === null) {
         baselineSamplesRef.current.push(pitchDeg);
-        if (baselineSamplesRef.current.length >= 3) {
+        if (baselineSamplesRef.current.length >= 5) {
           const avg =
             baselineSamplesRef.current.reduce((s, v) => s + v, 0) /
             baselineSamplesRef.current.length;
@@ -322,22 +335,21 @@ export const HeadsUpGameFlow: React.FC<HeadsUpGameFlowProps> = ({
       const delta = pitchDeg - baselineAngleRef.current;
       const now = Date.now();
 
-      if (Math.abs(delta) < 10) {
+      if (Math.abs(delta) < 9) {
         tiltNeutralReadyRef.current = true;
         return;
       }
 
-      if (!tiltNeutralReadyRef.current || now - lastTiltActionAtRef.current < 750) {
+      if (!tiltNeutralReadyRef.current || now - lastTiltActionAtRef.current < 800) {
         return;
       }
 
-      // Forward/downward nod (nz becomes negative -> delta < -22°) -> correct
-      // Upward/backward nod (nz becomes positive -> delta > +22°) -> skip
-      if (delta <= -22) {
+      // Forward/downward nod (delta <= -20°) -> correct; Upward/backward nod (delta >= +20°) -> skip
+      if (delta <= -20) {
         tiltNeutralReadyRef.current = false;
         lastTiltActionAtRef.current = now;
         advanceCard('correct');
-      } else if (delta >= 22) {
+      } else if (delta >= 20) {
         tiltNeutralReadyRef.current = false;
         lastTiltActionAtRef.current = now;
         advanceCard('skip');
@@ -347,6 +359,7 @@ export const HeadsUpGameFlow: React.FC<HeadsUpGameFlowProps> = ({
     const resetCalibration = () => {
       baselineSamplesRef.current = [];
       baselineAngleRef.current = null;
+      smoothedPitchRef.current = null;
     };
 
     window.addEventListener('deviceorientation', handleOrientation);
@@ -538,28 +551,30 @@ export const HeadsUpGameFlow: React.FC<HeadsUpGameFlowProps> = ({
                       : 'w-full h-full flex flex-row items-stretch gap-2.5 sm:gap-4'
                   }
                 >
-                  {/* Skip Button (Right side in RTL) */}
+                  {/* Skip Oversized Edge Tap Zone (Right side in RTL) */}
                   <button
                     type="button"
                     onClick={() => advanceCard('skip')}
                     className={`${
                       useRotatedLandscape
-                        ? 'w-[25%] min-w-[118px] text-xl'
-                        : 'w-26 sm:w-44 text-base sm:text-xl'
-                    } h-full min-h-[120px] rounded-3xl bg-amber-500/95 hover:bg-amber-400 active:scale-95 border-2 border-amber-200/80 shadow-xl flex flex-col items-center justify-center gap-2.5 px-3 py-4 text-slate-950 font-black transition-transform shrink-0`}
+                        ? 'w-[28%] min-w-[132px] text-2xl'
+                        : 'w-[28%] min-w-[96px] sm:w-48 text-lg sm:text-2xl'
+                    } h-full min-h-[140px] rounded-3xl bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 active:scale-[0.97] border-4 border-amber-100/90 shadow-2xl flex flex-col items-center justify-center gap-3 px-2 py-4 text-slate-950 font-black transition-transform shrink-0`}
                   >
-                    <SkipForward className={useRotatedLandscape ? 'w-10 h-10' : 'w-7 h-7 sm:w-9 sm:h-9'} />
+                    <SkipForward className={useRotatedLandscape ? 'w-12 h-12' : 'w-9 h-9 sm:w-11 sm:h-11'} />
                     <span>تخطي ⏭️</span>
                   </button>
 
                   {/* Giant Secret Word Display */}
-                  <div className="flex-1 h-full rounded-3xl bg-slate-900/75 border-2 border-white/30 shadow-2xl flex flex-col items-center justify-center p-4 sm:p-6 text-center min-w-0">
+                  <div className="flex-1 h-full rounded-3xl bg-slate-900/80 border-2 border-white/30 shadow-2xl flex flex-col items-center justify-center p-3 sm:p-6 text-center min-w-0">
                     {flashState === 'correct' ? (
-                      <div className="text-4xl sm:text-6xl font-black text-white animate-bounce">
+                      <div className="animate-score-pop text-4xl sm:text-6xl font-black text-white">
                         صح! ✅ +{POINTS_PER_CORRECT}
                       </div>
                     ) : flashState === 'skip' ? (
-                      <div className="text-4xl sm:text-6xl font-black text-white">تخطي ⏭️</div>
+                      <div className="animate-hit-flash text-4xl sm:text-6xl font-black text-white">
+                        تخطي ⏭️
+                      </div>
                     ) : (
                       <>
                         <span className="text-xs sm:text-sm font-extrabold text-white/75 mb-2">
@@ -574,24 +589,24 @@ export const HeadsUpGameFlow: React.FC<HeadsUpGameFlowProps> = ({
                         </div>
                         {gyroSupported && gyroPermissionState === 'granted' && gyroEnabled && (
                           <span className="mt-4 text-[11px] font-bold text-white/70">
-                            ميل لتحت = صح ✅ · لفوق = تخطي ⏭️ (أو اضغط الزراير الجانبية)
+                            ميل لتحت = صح ✅ · لفوق = تخطي ⏭️ (أو المس الجنبين)
                           </span>
                         )}
                       </>
                     )}
                   </div>
 
-                  {/* Correct Button (Left side in RTL) */}
+                  {/* Correct Oversized Edge Tap Zone (Left side in RTL) */}
                   <button
                     type="button"
                     onClick={() => advanceCard('correct')}
                     className={`${
                       useRotatedLandscape
-                        ? 'w-[25%] min-w-[118px] text-xl'
-                        : 'w-26 sm:w-44 text-base sm:text-xl'
-                    } h-full min-h-[120px] rounded-3xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 border-2 border-emerald-200/80 shadow-xl flex flex-col items-center justify-center gap-2.5 px-3 py-4 text-white font-black transition-transform shrink-0`}
+                        ? 'w-[28%] min-w-[132px] text-2xl'
+                        : 'w-[28%] min-w-[96px] sm:w-48 text-lg sm:text-2xl'
+                    } h-full min-h-[140px] rounded-3xl bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-300 hover:to-emerald-500 active:scale-[0.97] border-4 border-emerald-100/90 shadow-2xl flex flex-col items-center justify-center gap-3 px-2 py-4 text-white font-black transition-transform shrink-0`}
                   >
-                    <Check className={useRotatedLandscape ? 'w-11 h-11' : 'w-8 h-8 sm:w-10 sm:h-10'} />
+                    <Check className={useRotatedLandscape ? 'w-12 h-12' : 'w-9 h-9 sm:w-11 sm:h-11'} />
                     <span>صح! ✅</span>
                   </button>
                 </div>

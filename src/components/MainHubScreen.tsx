@@ -232,8 +232,8 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                   onClick={() => handleCardTap(game.id, game.active, game.title)}
                   className={`group relative overflow-hidden w-full h-full ${
                     isFeatured
-                      ? 'min-h-[90px] px-4 py-3.5 flex items-center justify-between gap-3'
-                      : 'min-h-[156px] p-3.5 sm:p-4 flex flex-col justify-between gap-2.5'
+                      ? 'min-h-[92px] px-4 py-3.5 flex items-center justify-between gap-3'
+                      : 'min-h-[164px] p-3.5 sm:p-4 flex flex-col justify-between gap-2.5'
                   } rounded-3xl ${style.bg} ${style.shadow} border ${style.border} qada-spring-card text-right ${
                     !game.active ? 'opacity-80' : 'hover:brightness-105'
                   } ${

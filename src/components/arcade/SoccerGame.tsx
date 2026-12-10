@@ -11,6 +11,13 @@ import {
   CornerSlot,
   getCornerPlacements,
 } from '../../types/arcade';
+import {
+  getLoadedSprite,
+  getSoccerMapTheme,
+  preloadSpriteCache,
+  SOCCER_MAPS,
+  SoccerMapId,
+} from '../../utils/assetManifest';
 import { recordArcadeWin, recordSoccerGoal } from '../../utils/sessionStats';
 import { soundManager, triggerHaptic } from '../../utils/soundManager';
 import { ConfirmModal } from '../ConfirmModal';
@@ -24,6 +31,7 @@ interface SoccerGameProps {
   players: ArcadePlayer[];
   onApplyDeltas: (deltas: ArcadeDelta[]) => void;
   onExitToArcadeHub: () => void;
+  onTournamentFinish?: (deltas: ArcadeDelta[]) => void;
 }
 
 type MatchPhase =
@@ -59,6 +67,9 @@ interface SoccerPlayerEntity {
   slideVy: number;
   tackleCooldownUntil: number;
   grabCooldownUntil: number;
+  gkInBox: boolean;
+  gkCatchUntil: number;
+  gkRecatchCooldownUntil: number;
 }
 
 interface BallState {
@@ -141,6 +152,18 @@ function getPitchBounds(w: number, h: number): PitchBounds {
   };
 }
 
+function getPenaltyBoxBounds(pb: PitchBounds, cy: number, teamIdx: 0 | 1) {
+  const pitchW = pb.right - pb.left;
+  const pitchH = pb.bottom - pb.top;
+  const boxW = Math.min(pitchW * 0.14, 96);
+  const boxH = Math.min(pitchH * 0.56, pb.goalHalfH * 2.55);
+  const top = cy - boxH / 2;
+  const bottom = cy + boxH / 2;
+  return teamIdx === 0
+    ? { left: pb.left, right: pb.left + boxW, top, bottom }
+    : { left: pb.right - boxW, right: pb.right, top, bottom };
+}
+
 function drawSoccerPlayer(
   ctx: CanvasRenderingContext2D,
   p: SoccerPlayerEntity,
@@ -150,9 +173,27 @@ function drawSoccerPlayer(
 ) {
   const isSliding = p.slideUntil > now;
   const stunned = p.grabCooldownUntil > now && !hasBall;
+  const holdingGkCatch = hasBall && p.gkCatchUntil > now;
 
   ctx.save();
   ctx.translate(p.x, p.y);
+
+  // 3-second Goalkeeper Catch radial countdown aura
+  if (holdingGkCatch) {
+    const frac = Math.max(0, Math.min(1, (p.gkCatchUntil - now) / 3000));
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, PLAYER_R + 10, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, 0, PLAYER_R + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+    ctx.stroke();
+  }
+
   ctx.rotate(p.angle);
 
   // Matching Team Ring
@@ -174,6 +215,22 @@ function drawSoccerPlayer(
     ctx.beginPath();
     ctx.roundRect(8, -5, 13, 10, 4);
     ctx.fill();
+  }
+
+  // Goalkeeper Gloves (جونتي) visible whenever player is inside own penalty box
+  if (p.gkInBox) {
+    for (const sideY of [-13.5, 13.5]) {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = '#0F172A';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(4, sideY - 4, 11, 8, 3.5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = teamRingHex;
+      ctx.fillRect(4.5, sideY - 2.5, 3, 5);
+    }
   }
 
   // Body
@@ -200,6 +257,20 @@ function drawSoccerPlayer(
   ctx.fill();
 
   ctx.restore();
+
+  if (holdingGkCatch) {
+    ctx.save();
+    ctx.font = '900 11px Cairo, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 3;
+    const remSec = Math.max(1, Math.ceil((p.gkCatchUntil - now) / 1000));
+    const txt = `🧤 حارس (${remSec})`;
+    ctx.strokeText(txt, p.x, p.y - PLAYER_R - 14);
+    ctx.fillStyle = '#FACC15';
+    ctx.fillText(txt, p.x, p.y - PLAYER_R - 14);
+    ctx.restore();
+  }
 }
 
 function drawSoccerBall(ctx: CanvasRenderingContext2D, ball: BallState) {
@@ -214,7 +285,14 @@ function drawSoccerBall(ctx: CanvasRenderingContext2D, ball: BallState) {
 
   ctx.rotate(ball.spin);
 
-  // White ball sphere
+  const cachedBall = getLoadedSprite('soccerBall');
+  if (cachedBall) {
+    ctx.drawImage(cachedBall, -BALL_R, -BALL_R, BALL_R * 2, BALL_R * 2);
+    ctx.restore();
+    return;
+  }
+
+  // Fallback crisp canvas soccer ball
   ctx.fillStyle = '#ffffff';
   ctx.strokeStyle = '#111827';
   ctx.lineWidth = 2.2;
@@ -223,7 +301,6 @@ function drawSoccerBall(ctx: CanvasRenderingContext2D, ball: BallState) {
   ctx.fill();
   ctx.stroke();
 
-  // Classic pentagon patches
   ctx.fillStyle = '#111827';
   ctx.beginPath();
   ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
@@ -243,21 +320,24 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
   players,
   onApplyDeltas,
   onExitToArcadeHub,
+  onTournamentFinish,
 }) => {
   const [phase, setPhase] = useState<MatchPhase>('SETUP');
   const [totalRounds, setTotalRounds] = useState<number>(3);
+  const [selectedMapId, setSelectedMapId] = useState<SoccerMapId>('classic');
   const [winMode, setWinMode] = useState<SoccerWinMode>('goals');
   const [targetGoals, setTargetGoals] = useState<number>(3);
   const [matchSeconds, setMatchSeconds] = useState<number>(90);
+
+  useEffect(() => {
+    preloadSpriteCache();
+  }, []);
   const [currentRound, setCurrentRound] = useState<number>(1);
   const [seriesScores, setSeriesScores] = useState<Record<string, number>>({});
   const [countdownNum, setCountdownNum] = useState<number>(3);
   const [secondsLeft, setSecondsLeft] = useState<number>(90);
   const [scores, setScores] = useState<[number, number]>([0, 0]);
   const [roundWins, setRoundWins] = useState<[number, number]>([0, 0]);
-  const [joyVisuals, setJoyVisuals] = useState<
-    Array<{ kx: number; ky: number; active: boolean; x: number | null; y: number | null }>
-  >(() => players.map(() => ({ kx: 0, ky: 0, active: false, x: null, y: null })));
   const [finalSeriesDeltas, setFinalSeriesDeltas] = useState<ArcadeDelta[]>([]);
   const [seriesWinners, setSeriesWinners] = useState<ArcadePlayer[]>([]);
   const [summaryText, setSummaryText] = useState<string>('');
@@ -293,6 +373,8 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
   const joyPointersRef = useRef<
     Map<number, { playerIdx: number; cx: number; cy: number; x: number; y: number; rect: DOMRect }>
   >(new Map());
+  const joyRingRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const joyKnobRefs = useRef<Array<HTMLDivElement | null>>([]);
   const joysRef = useRef<JoystickState[]>(
     players.map(() => ({
       dx: 0,
@@ -385,6 +467,9 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
       ent.slideVy = 0;
       ent.tackleCooldownUntil = 0;
       ent.grabCooldownUntil = 0;
+      ent.gkInBox = false;
+      ent.gkCatchUntil = 0;
+      ent.gkRecatchCooldownUntil = 0;
     });
 
     team1.forEach((ent) => {
@@ -400,6 +485,9 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
       ent.slideVy = 0;
       ent.tackleCooldownUntil = 0;
       ent.grabCooldownUntil = 0;
+      ent.gkInBox = false;
+      ent.gkCatchUntil = 0;
+      ent.gkRecatchCooldownUntil = 0;
     });
 
     ballRef.current = {
@@ -440,6 +528,9 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
         slideVy: 0,
         tackleCooldownUntil: 0,
         grabCooldownUntil: 0,
+        gkInBox: false,
+        gkCatchUntil: 0,
+        gkRecatchCooldownUntil: 0,
       };
     });
 
@@ -495,7 +586,17 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
     });
     lastWallSoundTimeRef.current = 0;
     finishedRef.current = false;
-    setJoyVisuals(players.map(() => ({ kx: 0, ky: 0, active: false, x: null, y: null })));
+    players.forEach((_, i) => {
+      const knobEl = joyKnobRefs.current[i];
+      if (knobEl) {
+        knobEl.style.transition = 'transform 150ms ease';
+        knobEl.style.transform = 'translate3d(0px, 0px, 0) scale(1)';
+      }
+      const ringEl = joyRingRefs.current[i];
+      if (ringEl) {
+        ringEl.style.backgroundColor = 'rgba(15, 23, 42, 0.52)';
+      }
+    });
   }, [placeKickoffPositions, players, syncArenaSize]);
 
   const finishRound = useCallback(() => {
@@ -584,8 +685,10 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
       ctx.save();
       ctx.scale(dpr, dpr);
 
-      // Outer stadium turf
-      ctx.fillStyle = '#0f6a29';
+      const mapTheme = getSoccerMapTheme(selectedMapId);
+
+      // Outer stadium surface
+      ctx.fillStyle = mapTheme.outerBg;
       ctx.fillRect(0, 0, w, h);
 
       // Animated sideline stadium spectator crowd
@@ -608,16 +711,24 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
         ctx.stroke();
       }
 
-      // Vertical mowed grass stripes for horizontal pitch
+      // Vertical pitch stripes matching selected map theme
       const stripeCount = 12;
       const stripeW = pitchW / stripeCount;
       for (let s = 0; s < stripeCount; s++) {
-        ctx.fillStyle = s % 2 === 0 ? '#1ea346' : '#188f3b';
+        ctx.fillStyle = s % 2 === 0 ? mapTheme.stripeA : mapTheme.stripeB;
         ctx.fillRect(pb.left + s * stripeW, pb.top, stripeW + 0.6, pitchH);
       }
 
-      // White pitch boundary lines
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      if (mapTheme.centerGlow) {
+        const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(pitchW, pitchH) * 0.55);
+        grad.addColorStop(0, mapTheme.centerGlow);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(pb.left, pb.top, pitchW, pitchH);
+      }
+
+      // Pitch boundary lines
+      ctx.strokeStyle = mapTheme.lineColor;
       ctx.lineWidth = 3;
       ctx.strokeRect(pb.left, pb.top, pitchW, pitchH);
 
@@ -631,7 +742,7 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
       ctx.arc(cx, cy, Math.min(pitchW, pitchH) * 0.175, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = mapTheme.lineColor;
       ctx.beginPath();
       ctx.arc(cx, cy, 4, 0, Math.PI * 2);
       ctx.fill();
@@ -650,9 +761,9 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
         accent: string,
         postX: number
       ) => {
-        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fillStyle = mapTheme.goalNetBg;
         ctx.fillRect(gx, gy, gw, gh);
-        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        ctx.strokeStyle = mapTheme.goalNetGrid;
         ctx.lineWidth = 1.4;
         for (let nx = gx + 6; nx < gx + gw; nx += 7) {
           ctx.beginPath();
@@ -779,7 +890,7 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
 
       ctx.restore();
     },
-    [leftTeamTheme.hex, rightTeamTheme.hex]
+    [leftTeamTheme.hex, rightTeamTheme.hex, selectedMapId]
   );
 
   useEffect(() => {
@@ -955,11 +1066,14 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
               Math.hypot(p.x - ball.x, p.y - ball.y) <= PLAYER_R + BALL_R + 3;
 
             if (touchedBall && ball.possessorIdx !== i) {
-              if (ball.possessorIdx !== null) {
-                const prevHolder = entitiesRef.current[ball.possessorIdx];
-                if (prevHolder) {
-                  prevHolder.grabCooldownUntil = now + 420;
-                }
+              const prevHolder =
+                ball.possessorIdx !== null ? entitiesRef.current[ball.possessorIdx] : null;
+              // Do not steal out of a goalkeeper's protected 3-second catch!
+              if (prevHolder && prevHolder.gkCatchUntil > now) {
+                continue;
+              }
+              if (prevHolder) {
+                prevHolder.grabCooldownUntil = now + 420;
                 popupsRef.current.push({
                   x: ball.x,
                   y: ball.y - 18,
@@ -971,6 +1085,16 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
               ball.possessorIdx = i;
               ball.lastTouchIdx = i;
               p.slideUntil = 0;
+              if (p.gkInBox && now >= p.gkRecatchCooldownUntil) {
+                p.gkCatchUntil = now + 3000;
+                popupsRef.current.push({
+                  x: p.x,
+                  y: p.y - 24,
+                  text: '🧤 تصدي الحارس!',
+                  color: '#FACC15',
+                  life: 1,
+                });
+              }
               soundManager.play('hit');
               triggerHaptic(25);
             }
@@ -997,6 +1121,21 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
           // Clamp players comfortably within pitch perimeter
           p.x = Math.max(pb.left + 8, Math.min(pb.right - 8, p.x));
           p.y = Math.max(pb.top + 8, Math.min(pb.bottom - 8, p.y));
+
+          // Update goalkeeper box zone & check 3-second catch expiration or box exit
+          const pbox = getPenaltyBoxBounds(pb, cy, p.teamIdx);
+          p.gkInBox =
+            p.x >= pbox.left && p.x <= pbox.right && p.y >= pbox.top && p.y <= pbox.bottom;
+
+          if (ball.possessorIdx === i && p.gkCatchUntil > 0 && (!p.gkInBox || now >= p.gkCatchUntil)) {
+            ball.possessorIdx = null;
+            ball.vx = Math.cos(p.angle) * 260;
+            ball.vy = Math.sin(p.angle) * 260;
+            p.gkCatchUntil = 0;
+            p.gkRecatchCooldownUntil = now + 900;
+            p.grabCooldownUntil = now + 260;
+            soundManager.play('tick');
+          }
         }
 
         // Player-to-player soft bump (never steals ball!)
@@ -1023,6 +1162,9 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
           if (holder) {
             ball.x = holder.x + Math.cos(holder.angle) * (PLAYER_R + 7);
             ball.y = holder.y + Math.sin(holder.angle) * (PLAYER_R + 7);
+            if (holder.gkCatchUntil > now) {
+              ball.x = Math.max(pb.left + BALL_R + 2, Math.min(pb.right - BALL_R - 2, ball.x));
+            }
             ball.vx = 0;
             ball.vy = 0;
             ball.spin += 6 * dt;
@@ -1038,14 +1180,27 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
           ball.vy *= friction;
           ball.spin += Math.hypot(ball.vx, ball.vy) * 0.04 * dt;
 
-          // Auto-dribble attach when a player touches free ball
+          // Auto-dribble attach or Goalkeeper 3s catch inside own box
           for (let i = 0; i < entitiesRef.current.length; i++) {
             const p = entitiesRef.current[i];
             if (p.grabCooldownUntil > now) continue;
             if (Math.hypot(p.x - ball.x, p.y - ball.y) <= PLAYER_R + BALL_R + 3) {
               ball.possessorIdx = i;
               ball.lastTouchIdx = i;
-              soundManager.play('tick');
+              if (p.gkInBox && now >= p.gkRecatchCooldownUntil) {
+                p.gkCatchUntil = now + 3000;
+                popupsRef.current.push({
+                  x: p.x,
+                  y: p.y - 24,
+                  text: '🧤 تصدي الحارس!',
+                  color: '#FACC15',
+                  life: 1,
+                });
+                soundManager.play('hit');
+                triggerHaptic(22);
+              } else {
+                soundManager.play('tick');
+              }
               break;
             }
           }
@@ -1169,14 +1324,22 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
     placeKickoffPositions,
   ]);
 
-  // Ultra-Responsive Floating Multi-Touch Joystick Handlers
-  const updateJoy = (
-    playerIdx: number,
-    rawDx: number,
-    rawDy: number,
-    spawnX: number,
-    spawnY: number
-  ) => {
+  // Ultra-Responsive Zero-Re-Render Floating Multi-Touch Joystick Handlers
+  const applyJoyDom = (playerIdx: number, nx: number, ny: number, active: boolean) => {
+    const knobEl = joyKnobRefs.current[playerIdx];
+    if (knobEl) {
+      knobEl.style.transition = active ? 'none' : 'transform 150ms ease';
+      knobEl.style.transform = `translate3d(${nx * JOYSTICK_MAX_R}px, ${ny * JOYSTICK_MAX_R}px, 0) scale(${active ? 1.08 : 1})`;
+    }
+    const ringEl = joyRingRefs.current[playerIdx];
+    if (ringEl) {
+      ringEl.style.backgroundColor = active
+        ? 'rgba(15, 23, 42, 0.72)'
+        : 'rgba(15, 23, 42, 0.52)';
+    }
+  };
+
+  const updateJoy = (playerIdx: number, rawDx: number, rawDy: number) => {
     const dist = Math.hypot(rawDx, rawDy);
     const active = dist > 0.5;
     const clampedDist = Math.min(JOYSTICK_MAX_R, dist);
@@ -1212,11 +1375,7 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
       }
     }
 
-    setJoyVisuals((prev) =>
-      prev.map((item, idx) =>
-        idx === playerIdx ? { kx: nx, ky: ny, active: true, x: null, y: null } : item
-      )
-    );
+    applyJoyDom(playerIdx, nx, ny, true);
   };
 
   const handleJoyDown = (e: React.PointerEvent<HTMLDivElement>, playerIdx: number) => {
@@ -1251,24 +1410,27 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
       angle: Math.hypot(rawDx, rawDy) > 1 ? Math.atan2(rawDy, rawDx) : 0,
       time: performance.now(),
     };
-    updateJoy(playerIdx, rawDx, rawDy, rect.width / 2, rect.height / 2);
+    updateJoy(playerIdx, rawDx, rawDy);
   };
 
   const handleJoyMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const entry = joyPointersRef.current.get(e.pointerId);
     if (!entry) return;
     e.preventDefault();
+    e.stopPropagation();
     const { dx, dy } = mapScreenDeltaToLandscape(
       e.clientX - entry.cx,
       e.clientY - entry.cy,
       isRotatedPortrait
     );
-    updateJoy(entry.playerIdx, dx, dy, entry.x, entry.y);
+    updateJoy(entry.playerIdx, dx, dy);
   };
 
   const handleJoyUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const entry = joyPointersRef.current.get(e.pointerId);
     if (!entry) return;
+    e.preventDefault();
+    e.stopPropagation();
     joyPointersRef.current.delete(e.pointerId);
     try {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
@@ -1296,12 +1458,16 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
       const pullPower = Math.max(0.25, j.lastValidPull);
 
       if (ball.possessorIdx === idx) {
-        // Release joystick -> KICK / PASS in aimed direction!
-        const kickSpeed = 420 + pullPower * 460;
+        // Release joystick -> KICK / PASS (or keeper clearance) in aimed direction!
+        const kickSpeed = p.gkCatchUntil > now ? 480 + pullPower * 440 : 420 + pullPower * 460;
         ball.possessorIdx = null;
         ball.lastTouchIdx = idx;
         ball.vx = ax * kickSpeed;
         ball.vy = ay * kickSpeed;
+        if (p.gkCatchUntil > 0 || p.gkInBox) {
+          p.gkCatchUntil = 0;
+          p.gkRecatchCooldownUntil = now + 900;
+        }
         p.grabCooldownUntil = now + 260;
         soundManager.play('hit');
       } else if (j.lastValidPull >= 0.34 && now >= p.tackleCooldownUntil) {
@@ -1320,11 +1486,7 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
     j.kx = 0;
     j.ky = 0;
     j.active = false;
-    setJoyVisuals((prev) =>
-      prev.map((item, i) =>
-        i === idx ? { kx: 0, ky: 0, active: false, x: null, y: null } : item
-      )
-    );
+    applyJoyDom(idx, 0, 0, false);
   };
 
   // Top floating scoreboard string (Left Team : Right Team)
@@ -1436,6 +1598,41 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
                     })}
                   </div>
                 )}
+
+                {/* Selectable Soccer Maps */}
+                <div className="pt-3 border-t border-[#F1E8DA] dark:border-[#334155]">
+                  <div className="text-xs sm:text-sm font-extrabold text-[#1E293B] dark:text-[#F8FAFC] mb-2">
+                    ماب الملعب (أرضية اللعب):
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {SOCCER_MAPS.map((m) => {
+                      const active = selectedMapId === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            soundManager.play('click');
+                            setSelectedMapId(m.id);
+                          }}
+                          className={`min-h-[46px] px-2.5 py-2 rounded-xl border-2 text-right flex items-center gap-2 transition-all ${
+                            active
+                              ? 'border-[#10B981] bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#065F46] dark:text-emerald-200 shadow-sm'
+                              : 'bg-[#FFF9F0] dark:bg-[#0F172A] border-[#E7DEC8] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1]'
+                          }`}
+                        >
+                          <span
+                            className="w-5 h-5 rounded-md border border-white/60 shrink-0 flex items-center justify-center text-xs"
+                            style={{ background: `linear-gradient(135deg, ${m.stripeA}, ${m.stripeB})` }}
+                          >
+                            {m.emoji}
+                          </span>
+                          <span className="text-xs font-black truncate">{m.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             }
             onStartSeries={(rounds) => {
@@ -1471,7 +1668,7 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
           }
           className={
             isRotatedPortrait
-              ? 'overflow-hidden bg-[#0f6a29] z-10'
+              ? 'overflow-hidden z-10'
               : 'relative w-full h-full overflow-hidden'
           }
         >
@@ -1564,7 +1761,6 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
             const def = cornerDefs[idx];
             const theme = ARCADE_COLORS[player.colorId];
             if (!def) return null;
-            const jv = joyVisuals[idx] ?? { kx: 0, ky: 0, active: false, x: null, y: null };
             const teamHex = def.teamIdx === 0 ? leftTeamTheme.hex : rightTeamTheme.hex;
 
             return (
@@ -1579,11 +1775,12 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
                 className={`absolute ${SLOT_CORNER_POS[def.slot]} z-20 w-[106px] h-[106px] rounded-full cursor-pointer select-none flex items-center justify-center`}
               >
                 <div
+                  ref={(el) => {
+                    joyRingRefs.current[idx] = el;
+                  }}
                   style={{
                     borderColor: teamHex,
-                    backgroundColor: jv.active
-                      ? 'rgba(15, 23, 42, 0.72)'
-                      : 'rgba(15, 23, 42, 0.52)',
+                    backgroundColor: 'rgba(15, 23, 42, 0.52)',
                   }}
                   className="pointer-events-none relative w-full h-full rounded-full border-[3.5px] shadow-[0_4px_0_rgba(0,0,0,0.35)] flex items-center justify-center"
                 >
@@ -1600,14 +1797,15 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
                   </span>
 
                   <div
+                    ref={(el) => {
+                      joyKnobRefs.current[idx] = el;
+                    }}
                     style={{
                       backgroundColor: theme.hex,
                       borderColor: teamHex,
-                      transform: `translate3d(${jv.kx * JOYSTICK_MAX_R}px, ${jv.ky * JOYSTICK_MAX_R}px, 0) scale(${jv.active ? 1.08 : 1})`,
+                      transform: 'translate3d(0px, 0px, 0) scale(1)',
                     }}
-                    className={`pointer-events-none w-10 h-10 rounded-full border-[3px] shadow-[0_3px_0_#111827] ${
-                      jv.active ? '' : 'transition-transform duration-150'
-                    }`}
+                    className="pointer-events-none w-10 h-10 rounded-full border-[3px] shadow-[0_3px_0_#111827]"
                   />
                 </div>
               </div>
@@ -1656,6 +1854,7 @@ export const SoccerGame: React.FC<SoccerGameProps> = ({
               setPhase('SETUP');
             }}
             onBackToArcadeHub={onExitToArcadeHub}
+            onTournamentNext={onTournamentFinish ? () => onTournamentFinish(finalSeriesDeltas) : undefined}
           />
         </div>
       )}

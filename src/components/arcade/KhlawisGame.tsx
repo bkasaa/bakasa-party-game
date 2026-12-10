@@ -415,7 +415,7 @@ function drawExpressiveCharacter(
     ctx.fillRect(21, -20, 4, 8);
   }
 
-  // Colored shirt/torso
+  // Colored shirt/torso with subtle shoulder highlight
   ctx.fillStyle = bodyHex;
   ctx.strokeStyle = '#111827';
   ctx.lineWidth = 2.6;
@@ -423,16 +423,23 @@ function drawExpressiveCharacter(
   ctx.ellipse(-1, 0, 14, 17, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.ellipse(-2, 0, 10, 13, 0, -Math.PI * 0.7, Math.PI * 0.7);
+  ctx.stroke();
 
   // Head
   ctx.fillStyle = options?.isZombie ? '#84CC16' : '#FCD34D';
+  ctx.strokeStyle = '#111827';
+  ctx.lineWidth = 2.4;
   ctx.beginPath();
   ctx.arc(4, 0, 11.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
   // Expressive eyes
-  ctx.fillStyle = options?.isZombie ? '#DC2626' : '#FFFFFF';
+  ctx.fillStyle = options?.isZombie ? '#EF4444' : '#FFFFFF';
   ctx.beginPath();
   ctx.arc(10, -4.2, 3.2, 0, Math.PI * 2);
   ctx.arc(10, 4.2, 3.2, 0, Math.PI * 2);
@@ -887,12 +894,6 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
   const [roundDeltas, setRoundDeltas] = useState<RoundDelta[]>([]);
   const [winnerPlayers, setWinnerPlayers] = useState<ArcadePlayer[]>([]);
   const [summaryHeadline, setSummaryHeadline] = useState<string>('');
-  const [joyVisuals, setJoyVisuals] = useState<Array<{ kx: number; ky: number; active: boolean }>>([
-    { kx: 0, ky: 0, active: false },
-    { kx: 0, ky: 0, active: false },
-    { kx: 0, ky: 0, active: false },
-    { kx: 0, ky: 0, active: false },
-  ]);
 
   const activeMap = useMemo<MazeMapDefinition>(() => KHLAWIS_MAPS[selectedMapId], [selectedMapId]);
   const occluderSegments = useMemo<Segment[]>(() => buildOccluderSegments(activeMap), [activeMap]);
@@ -926,6 +927,9 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
     { pointerId: null, touchId: null, cx: 0, cy: 0, dx: 0, dy: 0, active: false },
     { pointerId: null, touchId: null, cx: 0, cy: 0, dx: 0, dy: 0, active: false },
   ]);
+
+  const joyRingRefs = useRef<Array<HTMLDivElement | null>>([null, null, null, null]);
+  const joyKnobRefs = useRef<Array<HTMLDivElement | null>>([null, null, null, null]);
 
   const secondsLeftRef = useRef<number>(secondsLeft);
   const roundEndedRef = useRef<boolean>(false);
@@ -994,12 +998,17 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
       slot.active = false;
     });
     activeButtonPointersRef.current.clear();
-    setJoyVisuals([
-      { kx: 0, ky: 0, active: false },
-      { kx: 0, ky: 0, active: false },
-      { kx: 0, ky: 0, active: false },
-      { kx: 0, ky: 0, active: false },
-    ]);
+    for (let i = 0; i < 4; i++) {
+      const knobEl = joyKnobRefs.current[i];
+      if (knobEl) {
+        knobEl.style.transition = 'transform 150ms ease';
+        knobEl.style.transform = 'translate3d(0px, 0px, 0) scale(1)';
+      }
+      const ringEl = joyRingRefs.current[i];
+      if (ringEl) {
+        ringEl.style.backgroundColor = 'rgba(15, 23, 42, 0.52)';
+      }
+    }
   }, []);
 
   // Reset stale pointer/touch locks whenever viewports dynamically split (e.g. 1 -> 2 hunters)
@@ -1717,7 +1726,7 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
         );
       });
 
-      // 4. Crisp 2.5D Maze Walls with Baseboard Trims
+      // 4. Crisp 2.5D Maze Walls with Baseboard Trims & Top Bevel Highlight
       activeMap.walls.forEach((w) => {
         if (
           w.x + w.w < camX - 30 ||
@@ -1727,13 +1736,15 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
         ) {
           return;
         }
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
         ctx.fillRect(w.x + 6, w.y + 8, w.w, w.h);
         ctx.fillStyle = activeMap.wallMainColor;
         ctx.fillRect(w.x, w.y, w.w, w.h);
         ctx.fillStyle = activeMap.wallTopColor;
         ctx.fillRect(w.x + 3, w.y + 3, Math.max(2, w.w - 6), Math.max(2, w.h - 6));
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.fillRect(w.x + 3, w.y + 3, Math.max(2, w.w - 6), Math.min(4, Math.max(2, w.h - 6)));
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
         ctx.lineWidth = 1.5;
         ctx.strokeRect(w.x + 3, w.y + 3, Math.max(2, w.w - 6), Math.max(2, w.h - 6));
       });
@@ -1837,12 +1848,24 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
           ctx.fill();
           ctx.restore();
         } else {
-          // Normal / Zombie Mode: Forward sight cone + unobstructed LOS unhidden hiders ONLY
+          // Normal / Zombie Mode: Gradient forward sight cone + unobstructed LOS unhidden hiders ONLY
           ctx.save();
-          ctx.fillStyle =
+          const coneGrad = ctx.createRadialGradient(
+            viewerHunter.x,
+            viewerHunter.y,
+            10,
+            viewerHunter.x,
+            viewerHunter.y,
+            270
+          );
+          coneGrad.addColorStop(
+            0,
             viewerHunter.role === 'zombie'
-              ? 'rgba(163, 230, 53, 0.16)'
-              : 'rgba(254, 240, 138, 0.16)';
+              ? 'rgba(163, 230, 53, 0.28)'
+              : 'rgba(254, 240, 138, 0.28)'
+          );
+          coneGrad.addColorStop(1, 'rgba(254, 240, 138, 0.03)');
+          ctx.fillStyle = coneGrad;
           ctx.beginPath();
           ctx.moveTo(viewerHunter.x, viewerHunter.y);
           for (let r = 0; r <= 20; r++) {
@@ -2158,6 +2181,20 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
   // Strictly Fixed Virtual Multi-Touch Joystick Handlers (up to 4 simultaneous corners)
   const getJoyMaxR = () => (phase === 'SEEK_ACTIVE' && activeHunterCount > 1 ? 30 : 38);
 
+  const applyJoyDom = (slotIdx: number, kx: number, ky: number, active: boolean, maxR: number) => {
+    const knobEl = joyKnobRefs.current[slotIdx];
+    if (knobEl) {
+      knobEl.style.transition = active ? 'none' : 'transform 150ms ease';
+      knobEl.style.transform = `translate3d(${kx * maxR}px, ${ky * maxR}px, 0) scale(${active ? 1.08 : 1})`;
+    }
+    const ringEl = joyRingRefs.current[slotIdx];
+    if (ringEl) {
+      ringEl.style.backgroundColor = active
+        ? 'rgba(15, 23, 42, 0.72)'
+        : 'rgba(15, 23, 42, 0.52)';
+    }
+  };
+
   const updateJoyFromClient = (slotIdx: number, clientX: number, clientY: number) => {
     const slot = hunterJoysRef.current[slotIdx];
     if (!slot) return;
@@ -2172,9 +2209,7 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
     slot.dx = kx;
     slot.dy = ky;
     slot.active = dist > 0.5;
-    setJoyVisuals((prev) =>
-      prev.map((item, idx) => (idx === slotIdx ? { kx, ky, active: true } : item))
-    );
+    applyJoyDom(slotIdx, kx, ky, true, maxR);
   };
 
   const resetJoySlot = (slotIdx: number) => {
@@ -2185,9 +2220,7 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
     slot.dx = 0;
     slot.dy = 0;
     slot.active = false;
-    setJoyVisuals((prev) =>
-      prev.map((item, idx) => (idx === slotIdx ? { kx: 0, ky: 0, active: false } : item))
-    );
+    applyJoyDom(slotIdx, 0, 0, false, getJoyMaxR());
   };
 
   // Unified zero-lag multi-touch Pointer Event handlers (touch, pen, and mouse via pointerId)
@@ -2652,11 +2685,12 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
               className="absolute bottom-5 left-5 z-40 w-[114px] h-[114px] rounded-full cursor-pointer select-none flex items-center justify-center"
             >
               <div
+                ref={(el) => {
+                  joyRingRefs.current[0] = el;
+                }}
                 style={{
                   borderColor: activeHex,
-                  backgroundColor: joyVisuals[0]?.active
-                    ? 'rgba(15, 23, 42, 0.72)'
-                    : 'rgba(15, 23, 42, 0.52)',
+                  backgroundColor: 'rgba(15, 23, 42, 0.52)',
                 }}
                 className="pointer-events-none relative w-full h-full rounded-full border-[3.5px] shadow-[0_4px_0_rgba(0,0,0,0.4)] flex items-center justify-center"
               >
@@ -2664,13 +2698,14 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
                   {isCurrentHidden && phase === 'HIDE_ACTIVE' ? '🫣 مستخبي جوه' : 'حرّك هنا'}
                 </span>
                 <div
+                  ref={(el) => {
+                    joyKnobRefs.current[0] = el;
+                  }}
                   style={{
                     backgroundColor: activeHex,
-                    transform: `translate3d(${(joyVisuals[0]?.kx ?? 0) * 38}px, ${(joyVisuals[0]?.ky ?? 0) * 38}px, 0) scale(${joyVisuals[0]?.active ? 1.08 : 1})`,
+                    transform: 'translate3d(0px, 0px, 0) scale(1)',
                   }}
-                  className={`pointer-events-none w-11 h-11 rounded-full border-[3px] border-white shadow-lg ${
-                    joyVisuals[0]?.active ? '' : 'transition-transform duration-150'
-                  }`}
+                  className="pointer-events-none w-11 h-11 rounded-full border-[3px] border-white shadow-lg"
                 />
               </div>
             </div>
@@ -2681,7 +2716,6 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
             activeHunterCount > 1 &&
             Array.from({ length: Math.min(4, activeHunterCount) }, (_, slotIdx) => {
               const badge = hunterBadges[slotIdx];
-              const jVis = joyVisuals[slotIdx] ?? { kx: 0, ky: 0, active: false };
               const nearFurnForSlot = hunterNearbyFurns[slotIdx];
               const hex = badge?.hex ?? (slotIdx === 0 ? playerHexes[seekerPlayerIdx] : '#84CC16');
 
@@ -2740,11 +2774,12 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
                     className={`absolute ${joyPosClass} z-40 w-[92px] h-[92px] rounded-full cursor-pointer select-none flex items-center justify-center`}
                   >
                     <div
+                      ref={(el) => {
+                        joyRingRefs.current[slotIdx] = el;
+                      }}
                       style={{
                         borderColor: hex,
-                        backgroundColor: jVis.active
-                          ? 'rgba(15, 23, 42, 0.72)'
-                          : 'rgba(15, 23, 42, 0.54)',
+                        backgroundColor: 'rgba(15, 23, 42, 0.54)',
                       }}
                       className="pointer-events-none relative w-full h-full rounded-full border-[3px] shadow-[0_3px_0_rgba(0,0,0,0.4)] flex items-center justify-center"
                     >
@@ -2757,13 +2792,14 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
                         {badge?.role === 'zombie' ? '🧟' : '🕵️‍♂️'} {badge?.name ?? ''}
                       </span>
                       <div
+                        ref={(el) => {
+                          joyKnobRefs.current[slotIdx] = el;
+                        }}
                         style={{
                           backgroundColor: hex,
-                          transform: `translate3d(${jVis.kx * 30}px, ${jVis.ky * 30}px, 0) scale(${jVis.active ? 1.08 : 1})`,
+                          transform: 'translate3d(0px, 0px, 0) scale(1)',
                         }}
-                        className={`pointer-events-none w-9 h-9 rounded-full border-[2.5px] border-white shadow-lg ${
-                          jVis.active ? '' : 'transition-transform duration-150'
-                        }`}
+                        className="pointer-events-none w-9 h-9 rounded-full border-[2.5px] border-white shadow-lg"
                       />
                     </div>
                   </div>

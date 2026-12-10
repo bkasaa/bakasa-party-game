@@ -38,68 +38,8 @@ export const ARCADE_GAMES: ArcadeGameCard[] = [
     thumbGradient: 'from-[#312e81] via-[#6d28d9] to-[#f59e0b]',
   },
   {
-    id: 'paint',
-    title: 'حرب الرولات',
-    subtitle: 'لوّن أكبر مساحة من الشاشة برولتك في 30 ثانية!',
-    badgeText: '30 ثانية · مساحة اللون',
-    bgClass: 'bg-[#FF6B4A]',
-    borderClass: 'border-[#FF9278]/50',
-    shadowClass: 'shadow-[0_6px_0_#D94E30,0_10px_20px_rgba(217,78,48,0.18)]',
-    thumbGradient: 'from-[#991b1b] to-[#f97316]',
-  },
-  {
-    id: 'knife',
-    title: 'تحدي السكاكين',
-    subtitle: 'ارمي سكاكينك في الخشبة الدوارة من غير ما تخبط غيرك!',
-    badgeText: 'أول 7 سكاكين · أو 30 ثانية',
-    bgClass: 'bg-[#EC4899]',
-    borderClass: 'border-[#F472B6]/50',
-    shadowClass: 'shadow-[0_6px_0_#BE185D,0_10px_20px_rgba(190,24,93,0.18)]',
-    thumbGradient: 'from-[#4c1d95] to-[#ec4899]',
-  },
-  {
-    id: 'frog',
-    title: 'صيد الضفادع',
-    subtitle: 'اطلع بلسان الضفدع واصطاد الدبان والذهبيات قبل صحابك!',
-    badgeText: 'أول 15 نقطة · جولات متتالية',
-    bgClass: 'bg-[#3B82F6]',
-    borderClass: 'border-[#93C5FD]/50',
-    shadowClass: 'shadow-[0_6px_0_#1D4ED8,0_10px_20px_rgba(29,78,216,0.18)]',
-    thumbGradient: 'from-[#0369a1] to-[#10b981]',
-  },
-  {
-    id: 'birds',
-    title: 'الطيور الطائرة',
-    subtitle: 'رفرف واجمع النجوم (+10) وابعد عن أشواك الحيطان!',
-    badgeText: 'رفرفة سريعة · عودة بعد 3ث',
-    bgClass: 'bg-[#14B8A6]',
-    borderClass: 'border-[#5EEAD4]/50',
-    shadowClass: 'shadow-[0_6px_0_#0D9488,0_10px_20px_rgba(13,148,136,0.18)]',
-    thumbGradient: 'from-[#0284c7] to-[#38bdf8]',
-  },
-  {
-    id: 'racing',
-    title: 'سباق العربيات',
-    subtitle: 'حرك الجويستيك 360° في الحلبات واجمع التيربو والتجميد!',
-    badgeText: 'لفات سريعة · جويستيك 360° وقوى',
-    bgClass: 'bg-[#F59E0B]',
-    borderClass: 'border-[#FDE68A]/60',
-    shadowClass: 'shadow-[0_6px_0_#B45309,0_10px_20px_rgba(180,83,9,0.18)]',
-    thumbGradient: 'from-[#dc2626] to-[#f59e0b]',
-  },
-  {
-    id: 'chicken',
-    title: 'اصطياد الدجاج',
-    subtitle: 'امسك الدجاج الهربان وارجع بيه لحوشك قبل صحابك!',
-    badgeText: 'جويستيك 360° · 20 دجاجة',
-    bgClass: 'bg-[#65A30D]',
-    borderClass: 'border-[#BEF264]/50',
-    shadowClass: 'shadow-[0_6px_0_#3F6212,0_10px_20px_rgba(63,98,18,0.18)]',
-    thumbGradient: 'from-[#4d7c0f] to-[#eab308]',
-  },
-  {
     id: 'soccer',
-    title: 'كرة القدم',
+    title: 'كرة القدم ⚽',
     subtitle: 'مراوغة، شوت، وزحلقة على الكورة بمهارة الجويستيك!',
     badgeText: '1 ضد 1 / 2 ضد 2 · أهداف أو وقت',
     bgClass: 'bg-[#10B981]',
@@ -108,34 +48,34 @@ export const ARCADE_GAMES: ArcadeGameCard[] = [
     thumbGradient: 'from-[#15803d] to-[#0ea5e9]',
   },
   {
-    id: 'balance',
-    title: 'برج التوازن',
-    subtitle: 'دوّر وأسقط الحيوانات بفيزياء واقعية على المنصة من غير ما تقع!',
-    badgeText: '2 - 20 لاعب · تدوير وكاميرا صاعدة',
-    bgClass: 'bg-[#0EA5E9]',
-    borderClass: 'border-[#7DD3FC]/50',
-    shadowClass: 'shadow-[0_6px_0_#0369A1,0_10px_20px_rgba(3,105,161,0.2)]',
-    thumbGradient: 'from-[#0284c7] to-[#10b981]',
+    id: 'street_soccer',
+    title: 'كورة الشارع 🔥',
+    subtitle: 'أسفلت ومطبات وحواجز وقوى مؤقتة (شوتة نار، تجميد، سرعة توربو)!',
+    badgeText: 'اسحب وصوّب وسيب · نقط ×2 في آخر 15ث',
+    bgClass: 'bg-[#EA580C]',
+    borderClass: 'border-[#FDBA74]/60',
+    shadowClass: 'shadow-[0_6px_0_#9A3412,0_10px_20px_rgba(154,52,18,0.22)]',
+    thumbGradient: 'from-[#f97316] via-[#dc2626] to-[#1e293b]',
   },
   {
     id: 'stickman',
-    title: 'حرب الستيك مان',
-    subtitle: 'قتال فيزيائي مجنون بـ 5 خرائط وأسلحة ليزر عشوائية!',
-    badgeText: '2 - 4 لاعبين · راجدول وأسلحة',
+    title: 'حرب الستيك مان ⚔️',
+    subtitle: 'قتال فيزيائي مرن بـ 5 خرائط وأسلحة ودروع دفاعية!',
+    badgeText: '2 - 4 لاعبين · حركة سلسة وأسلحة',
     bgClass: 'bg-[#6366F1]',
     borderClass: 'border-[#A5B4FC]/50',
     shadowClass: 'shadow-[0_6px_0_#4338CA,0_10px_20px_rgba(67,56,202,0.22)]',
     thumbGradient: 'from-[#0284c7] via-[#4f46e5] to-[#f97316]',
   },
   {
-    id: 'luck',
-    title: 'إنت ورزقك 🎲',
-    subtitle: '3 تحديات حظ وتركيز: جسر الأزاز، طريق الذاكرة، ومتاهة الضباب!',
-    badgeText: '2 - 6 لاعبين · 3 أوضاع بالدور',
-    bgClass: 'bg-[#D97706]',
-    borderClass: 'border-[#FDE68A]/55',
-    shadowClass: 'shadow-[0_6px_0_#92400E,0_10px_20px_rgba(146,64,14,0.22)]',
-    thumbGradient: 'from-[#b45309] via-[#f59e0b] to-[#ec4899]',
+    id: 'tank',
+    title: 'حرب الدبابات 🛡️',
+    subtitle: 'ارمي قذائف بترتد مرتين من الحيطان واجمع الدرع والتريبل!',
+    badgeText: '2 - 4 لاعبين · 3 أرواح أو ضربة واحدة',
+    bgClass: 'bg-[#059669]',
+    borderClass: 'border-[#6EE7B7]/50',
+    shadowClass: 'shadow-[0_6px_0_#065F46,0_10px_20px_rgba(6,95,70,0.22)]',
+    thumbGradient: 'from-[#065f46] via-[#10b981] to-[#3b82f6]',
   },
   {
     id: 'blind',
@@ -148,14 +88,84 @@ export const ARCADE_GAMES: ArcadeGameCard[] = [
     thumbGradient: 'from-[#1e1b4b] via-[#4f46e5] to-[#e11d48]',
   },
   {
-    id: 'tank',
-    title: 'حرب الدبابات 🛡️',
-    subtitle: 'ارمي قذائف بترتد مرتين من الحيطان الفولاذ واجمع الدرع والتريبل!',
-    badgeText: '2 - 4 لاعبين · 3 أرواح أو ضربة واحدة',
-    bgClass: 'bg-[#059669]',
-    borderClass: 'border-[#6EE7B7]/50',
-    shadowClass: 'shadow-[0_6px_0_#065F46,0_10px_20px_rgba(6,95,70,0.22)]',
-    thumbGradient: 'from-[#065f46] via-[#10b981] to-[#3b82f6]',
+    id: 'luck',
+    title: 'إنت ورزقك 🎲',
+    subtitle: '3 تحديات حظ وتركيز: جسر الأزاز، طريق الذاكرة، ومتاهة الضباب!',
+    badgeText: '2 - 6 لاعبين · 3 أوضاع بالدور',
+    bgClass: 'bg-[#D97706]',
+    borderClass: 'border-[#FDE68A]/55',
+    shadowClass: 'shadow-[0_6px_0_#92400E,0_10px_20px_rgba(146,64,14,0.22)]',
+    thumbGradient: 'from-[#b45309] via-[#f59e0b] to-[#ec4899]',
+  },
+  {
+    id: 'balance',
+    title: 'برج التوازن ⚖️',
+    subtitle: 'دوّر وأسقط الحيوانات بفيزياء واقعية على المنصة من غير ما تقع!',
+    badgeText: '2 - 20 لاعب · تدوير وكاميرا صاعدة',
+    bgClass: 'bg-[#0EA5E9]',
+    borderClass: 'border-[#7DD3FC]/50',
+    shadowClass: 'shadow-[0_6px_0_#0369A1,0_10px_20px_rgba(3,105,161,0.2)]',
+    thumbGradient: 'from-[#0284c7] to-[#10b981]',
+  },
+  {
+    id: 'chicken',
+    title: 'اصطياد الدجاج 🐔',
+    subtitle: 'امسك الدجاج الهربان واخطف من صحابك لحوشك قبل الوقت!',
+    badgeText: 'جويستيك 360° · 20 دجاجة',
+    bgClass: 'bg-[#65A30D]',
+    borderClass: 'border-[#BEF264]/50',
+    shadowClass: 'shadow-[0_6px_0_#3F6212,0_10px_20px_rgba(63,98,18,0.18)]',
+    thumbGradient: 'from-[#4d7c0f] to-[#eab308]',
+  },
+  {
+    id: 'frog',
+    title: 'صيد الضفادع 🐸',
+    subtitle: 'اطلع بلسان الضفدع واصطاد الدبان والذهبيات قبل صحابك!',
+    badgeText: 'أول 15 نقطة · جولات متتالية',
+    bgClass: 'bg-[#3B82F6]',
+    borderClass: 'border-[#93C5FD]/50',
+    shadowClass: 'shadow-[0_6px_0_#1D4ED8,0_10px_20px_rgba(29,78,216,0.18)]',
+    thumbGradient: 'from-[#0369a1] to-[#10b981]',
+  },
+  {
+    id: 'racing',
+    title: 'سباق العربيات 🏎️',
+    subtitle: 'حرك الجويستيك 360° في الحلبات واجمع التيربو والتجميد!',
+    badgeText: 'لفات سريعة · جويستيك 360° وقوى',
+    bgClass: 'bg-[#F59E0B]',
+    borderClass: 'border-[#FDE68A]/60',
+    shadowClass: 'shadow-[0_6px_0_#B45309,0_10px_20px_rgba(180,83,9,0.18)]',
+    thumbGradient: 'from-[#dc2626] to-[#f59e0b]',
+  },
+  {
+    id: 'paint',
+    title: 'حرب الرولات 🎨',
+    subtitle: 'لوّن أكبر مساحة من الشاشة برولتك في 30 ثانية!',
+    badgeText: '30 ثانية · مساحة اللون',
+    bgClass: 'bg-[#FF6B4A]',
+    borderClass: 'border-[#FF9278]/50',
+    shadowClass: 'shadow-[0_6px_0_#D94E30,0_10px_20px_rgba(217,78,48,0.18)]',
+    thumbGradient: 'from-[#991b1b] to-[#f97316]',
+  },
+  {
+    id: 'knife',
+    title: 'تحدي السكاكين 🔪',
+    subtitle: 'ارمي سكاكينك في الخشبة الدوارة من غير ما تخبط غيرك!',
+    badgeText: 'أول 7 سكاكين · أو 30 ثانية',
+    bgClass: 'bg-[#EC4899]',
+    borderClass: 'border-[#F472B6]/50',
+    shadowClass: 'shadow-[0_6px_0_#BE185D,0_10px_20px_rgba(190,24,93,0.18)]',
+    thumbGradient: 'from-[#4c1d95] to-[#ec4899]',
+  },
+  {
+    id: 'birds',
+    title: 'الطيور الطائرة 🐦',
+    subtitle: 'رفرف واجمع النجوم (+10) وابعد عن أشواك الحيطان!',
+    badgeText: 'رفرفة سريعة · عودة بعد 3ث',
+    bgClass: 'bg-[#14B8A6]',
+    borderClass: 'border-[#5EEAD4]/50',
+    shadowClass: 'shadow-[0_6px_0_#0D9488,0_10px_20px_rgba(13,148,136,0.18)]',
+    thumbGradient: 'from-[#0284c7] to-[#38bdf8]',
   },
 ];
 
@@ -311,7 +321,7 @@ export const ArcadeHubScreen: React.FC<ArcadeHubScreenProps> = ({
         <div className="grid grid-cols-2 gap-3.5">
           {ARCADE_GAMES.map((game, idx) => {
             const isHighlighted = rouletteId === game.id;
-            const isFeatured = game.id === 'khlawis' || game.id === 'stickman' || game.id === 'tank';
+            const isFeatured = game.id === 'khlawis' || game.id === 'stickman';
             return (
               <div
                 key={game.id}
@@ -329,8 +339,8 @@ export const ArcadeHubScreen: React.FC<ArcadeHubScreenProps> = ({
                   })}
                   className={`group relative overflow-hidden w-full h-full ${
                     isFeatured
-                      ? 'min-h-[88px] px-4 py-3.5 flex items-center justify-between gap-3'
-                      : 'min-h-[164px] p-3.5 flex flex-col justify-between gap-2'
+                      ? 'min-h-[92px] px-4 py-3.5 flex items-center justify-between gap-3'
+                      : 'min-h-[168px] p-3.5 flex flex-col justify-between gap-2'
                   } rounded-3xl ${game.bgClass} ${game.shadowClass} border ${game.borderClass} qada-spring-card text-right hover:brightness-105 ${
                     isHighlighted
                       ? 'ring-4 ring-[#F59E0B] scale-[1.03] brightness-105 shadow-[0_0_28px_rgba(245,158,11,0.45)]'
@@ -347,16 +357,16 @@ export const ArcadeHubScreen: React.FC<ArcadeHubScreenProps> = ({
 
                   {isFeatured ? (
                     <>
-                      <div className="relative z-10 flex items-center gap-3.5 min-w-0">
+                      <div className="relative z-10 flex items-center gap-3.5 min-w-0 flex-1">
                         {renderArcadeThumb(game, idx)}
-                        <div className="min-w-0">
-                          <div className="text-lg sm:text-xl font-black text-white truncate">
+                        <div className="min-w-0 flex-1">
+                          <div className="text-lg sm:text-xl font-black text-white leading-snug line-clamp-2 break-words">
                             {game.title}
                           </div>
-                          <p className="text-xs sm:text-sm font-bold text-white/90 truncate mt-0.5">
+                          <p className="text-xs sm:text-sm font-bold text-white/95 line-clamp-2 leading-snug mt-0.5 break-words">
                             {game.subtitle}
                           </p>
-                          <p className="text-[11px] font-extrabold text-white/80 mt-0.5">
+                          <p className="text-[11px] font-extrabold text-white/85 mt-0.5 line-clamp-1">
                             {game.badgeText}
                           </p>
                         </div>
@@ -375,11 +385,11 @@ export const ArcadeHubScreen: React.FC<ArcadeHubScreenProps> = ({
                         </RichIconBadge>
                         <ChevronLeft className="w-5 h-5 text-white/90 shrink-0 mt-1 transition-transform group-hover:-translate-x-1" />
                       </div>
-                      <div className="relative z-10 min-w-0 mt-2">
-                        <div className="text-base sm:text-lg font-black text-white leading-tight truncate">
+                      <div className="relative z-10 w-full min-w-0 mt-2">
+                        <div className="text-[15px] sm:text-lg font-black text-white leading-snug line-clamp-2 break-words">
                           {game.title}
                         </div>
-                        <p className="text-[11px] sm:text-xs font-bold text-white/90 line-clamp-2 mt-1 leading-snug">
+                        <p className="text-[11px] sm:text-xs font-bold text-white/90 line-clamp-2 mt-1 leading-snug break-words">
                           {game.subtitle}
                         </p>
                       </div>

@@ -326,12 +326,23 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
                   <ZoomIllustration item={currentItem} className="w-full h-full" />
                 </div>
 
+                {/* Magnifying Lens Reticle Corners (shown while zooming) */}
+                {phase === 'ZOOMING' && (
+                  <div className="pointer-events-none absolute inset-3">
+                    <div className="absolute top-0 left-0 w-5 h-5 border-t-[3px] border-l-[3px] border-amber-400/80 rounded-tl-lg" />
+                    <div className="absolute top-0 right-0 w-5 h-5 border-t-[3px] border-r-[3px] border-amber-400/80 rounded-tr-lg" />
+                    <div className="absolute bottom-0 left-0 w-5 h-5 border-b-[3px] border-l-[3px] border-amber-400/80 rounded-bl-lg" />
+                    <div className="absolute bottom-0 right-0 w-5 h-5 border-b-[3px] border-r-[3px] border-amber-400/80 rounded-br-lg" />
+                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full border border-white/40" />
+                  </div>
+                )}
+
                 {/* Live Zoom Magnification Corner Readout */}
                 <div
                   dir="ltr"
-                  className="absolute top-3 left-3 rounded-xl bg-slate-950/75 text-white px-2.5 py-1 text-xs font-black tabular-nums backdrop-blur-sm"
+                  className="absolute top-3 left-3 rounded-xl bg-slate-950/80 border border-white/15 text-amber-300 px-2.5 py-1 text-xs font-black tabular-nums backdrop-blur-sm shadow"
                 >
-                  {Math.round(zoomScale * 100)}%
+                  🔍 {Math.round(zoomScale * 100)}%
                 </div>
               </div>
 
@@ -412,7 +423,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
                 <span>عِرفتها! (وقف الزووم) ✋</span>
               </button>
             ) : (
-              <div className="w-full max-w-md rounded-3xl qada-card p-4 text-center flex flex-col gap-3 animate-screen-in">
+              <div className="w-full max-w-md rounded-3xl qada-card p-4 text-center flex flex-col gap-3 animate-score-pop">
                 <div>
                   <div className="text-xs font-black text-[#0D9488] dark:text-[#2DD4BF] flex items-center justify-center gap-1 mb-0.5">
                     <Eye className="w-3.5 h-3.5" />

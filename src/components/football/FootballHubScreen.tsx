@@ -245,8 +245,8 @@ export const FootballHubScreen: React.FC<FootballHubScreenProps> = ({
                   onClick={() => handleCardTap(game.id)}
                   className={`group relative overflow-hidden w-full h-full ${
                     isFeatured
-                      ? 'min-h-[86px] px-4 py-3.5 flex items-center justify-between gap-3'
-                      : 'min-h-[154px] p-3.5 flex flex-col justify-between gap-2'
+                      ? 'min-h-[90px] px-4 py-3.5 flex items-center justify-between gap-3'
+                      : 'min-h-[162px] p-3.5 flex flex-col justify-between gap-2'
                   } rounded-3xl ${style.bg} ${style.shadow} border ${style.border} qada-spring-card text-right hover:brightness-105 ${
                     isHighlighted
                       ? 'ring-4 ring-[#F59E0B] scale-[1.03] brightness-110'
@@ -264,7 +264,7 @@ export const FootballHubScreen: React.FC<FootballHubScreenProps> = ({
 
                   {isFeatured ? (
                     <>
-                      <div className="relative flex items-center gap-3.5 min-w-0">
+                      <div className="relative flex items-center gap-3.5 min-w-0 flex-1">
                         <RichIconBadge
                           gradientClass={getFootballToneGradient(game.id)}
                           size="md"
@@ -272,16 +272,16 @@ export const FootballHubScreen: React.FC<FootballHubScreenProps> = ({
                         >
                           <RichFootballGameIcon id={game.id} className="w-8 h-8" />
                         </RichIconBadge>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-lg sm:text-xl font-black text-white truncate">
+                            <span className="text-lg sm:text-xl font-black text-white leading-snug line-clamp-2 break-words">
                               {game.title}
                             </span>
                             <span className="text-xs font-black text-white/85 tabular-nums shrink-0">
                               · {game.badgeText}
                             </span>
                           </div>
-                          <p className="text-xs sm:text-sm font-bold text-white/90 truncate mt-0.5">
+                          <p className="text-xs sm:text-sm font-bold text-white/95 line-clamp-2 leading-snug mt-0.5 break-words">
                             {game.subtitle}
                           </p>
                         </div>
@@ -300,11 +300,11 @@ export const FootballHubScreen: React.FC<FootballHubScreenProps> = ({
                         </RichIconBadge>
                         <ChevronLeft className="w-5 h-5 text-white/90 shrink-0 mt-1 transition-transform group-hover:-translate-x-1" />
                       </div>
-                      <div className="relative min-w-0">
-                        <div className="text-base sm:text-lg font-black text-white leading-tight truncate">
+                      <div className="relative w-full min-w-0">
+                        <div className="text-[15px] sm:text-lg font-black text-white leading-snug line-clamp-2 break-words">
                           {game.title}
                         </div>
-                        <p className="text-[11px] sm:text-xs font-bold text-white/90 line-clamp-2 mt-1 leading-snug">
+                        <p className="text-[11px] sm:text-xs font-bold text-white/90 line-clamp-2 mt-1 leading-snug break-words">
                           {game.subtitle}
                         </p>
                       </div>

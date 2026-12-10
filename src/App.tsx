@@ -22,6 +22,7 @@ import { KnifeHitGame } from './components/arcade/KnifeHitGame';
 import { PaintFightGame } from './components/arcade/PaintFightGame';
 import { RacingGame } from './components/arcade/RacingGame';
 import { SoccerGame } from './components/arcade/SoccerGame';
+import { StreetSoccerGame } from './components/arcade/StreetSoccerGame';
 import { StickmanBattleGame } from './components/arcade/StickmanBattleGame';
 import { TankBattleGame } from './components/arcade/TankBattleGame';
 import { YouAndYourLuckGame } from './components/arcade/YouAndYourLuckGame';
@@ -194,6 +195,13 @@ export default function App() {
     screen !== 'FOOTBALL_HUB';
   useWakeLock(isGameActive);
 
+  useEffect(() => {
+    soundManager.setAmbientEnabled(!showSplash);
+    return () => {
+      soundManager.setAmbientEnabled(false);
+    };
+  }, [showSplash]);
+
   const prevScreenRef = useRef<AppScreen>(screen);
   const navigatedViaPopRef = useRef(false);
 
@@ -254,6 +262,7 @@ export default function App() {
       case 'ARCADE_RACING':
       case 'ARCADE_CHICKEN':
       case 'ARCADE_SOCCER':
+      case 'ARCADE_STREET_SOCCER':
       case 'ARCADE_STICKMAN':
       case 'ARCADE_BALANCE':
       case 'ARCADE_KHLAWIS':
@@ -481,6 +490,7 @@ export default function App() {
     else if (gameId === 'racing') setScreen('ARCADE_RACING');
     else if (gameId === 'chicken') setScreen('ARCADE_CHICKEN');
     else if (gameId === 'soccer') setScreen('ARCADE_SOCCER');
+    else if (gameId === 'street_soccer') setScreen('ARCADE_STREET_SOCCER');
     else if (gameId === 'stickman') setScreen('ARCADE_STICKMAN');
     else if (gameId === 'balance') setScreen('ARCADE_BALANCE');
     else if (gameId === 'khlawis') setScreen('ARCADE_KHLAWIS');
@@ -763,6 +773,14 @@ export default function App() {
 
       {screen === 'ARCADE_SOCCER' && (
         <SoccerGame
+          players={activeArcadePlayers}
+          onApplyDeltas={handleApplyArcadeDeltas}
+          onExitToArcadeHub={() => setScreen('ARCADE_HUB')}
+        />
+      )}
+
+      {screen === 'ARCADE_STREET_SOCCER' && (
+        <StreetSoccerGame
           players={activeArcadePlayers}
           onApplyDeltas={handleApplyArcadeDeltas}
           onExitToArcadeHub={() => setScreen('ARCADE_HUB')}
