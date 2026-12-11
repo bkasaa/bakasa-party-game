@@ -13,6 +13,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { APP_VERSION_TAG } from '../config/appVersion';
 import { useFullscreen } from '../hooks/useFullscreen';
 import { AUDIO_BASE_FOLDER, AUDIO_DESCRIPTORS } from '../utils/audioManifest';
 import { formatNumber } from '../utils/formatNumber';
@@ -388,7 +389,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             )}
           </div>
 
-          <div className="p-4 border-t border-[#E7DEC8]/70 dark:border-white/10 bg-white/40 dark:bg-[#0F172A]/50">
+          <div className="p-4 border-t border-[#E7DEC8]/70 dark:border-white/10 bg-white/40 dark:bg-[#0F172A]/50 flex flex-col gap-2">
             <button
               type="button"
               onClick={() => {
@@ -399,6 +400,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             >
               تم
             </button>
+            <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+              <span>إصدار التطبيق:</span>
+              <span dir="ltr" className="font-mono font-black text-[#1E293B] dark:text-[#CBD5E1]">
+                {APP_VERSION_TAG}
+              </span>
+            </div>
           </div>
         </div>
       </div>

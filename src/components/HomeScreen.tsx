@@ -13,6 +13,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { APP_RELEASE_TITLE, APP_VERSION_TAG } from '../config/appVersion';
 import { FOOTBALL_GAMES } from '../data/footballData';
 import { HUB_GAMES } from '../data/gameData';
 import { useTapGuard } from '../hooks/useAntiDoubleTap';
@@ -281,7 +282,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#10B981]" />
               </span>
               <Sparkles className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
-              <span>v3.0 · التحديثات</span>
+              <span dir="ltr" className="tabular-nums">{APP_VERSION_TAG}</span>
+              <span>· التحديثات</span>
             </button>
           </div>
         </div>
@@ -513,8 +515,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       </main>
 
       <footer dir="ltr" className="w-full max-w-xl mx-auto px-4 pb-5 pt-2 text-center select-none">
-        <p className="font-extrabold text-xs sm:text-sm text-[#64748B] dark:text-[#94A3B8]">
-          Made by Ibrahim & Mina
+        <p className="font-extrabold text-xs sm:text-sm text-[#64748B] dark:text-[#94A3B8] flex items-center justify-center gap-2 whitespace-nowrap">
+          <span>Made by Ibrahim &amp; Mina</span>
+          <span aria-hidden="true" className="opacity-50">·</span>
+          <span className="font-mono font-black text-[#475569] dark:text-[#CBD5E1] tabular-nums">
+            {APP_VERSION_TAG}
+          </span>
         </p>
       </footer>
 
@@ -918,20 +924,46 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
 
             <div className="p-5 overflow-y-auto flex flex-col gap-3.5 text-right">
-              {/* v3.0 Latest */}
+              {/* Latest Release */}
               <div className="rounded-2xl bg-[#ECFDF5]/95 dark:bg-emerald-950/55 border-2 border-[#10B981] dark:border-emerald-600/80 p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <div className="flex items-center gap-2">
-                    <span dir="ltr" className="text-lg font-black text-[#065F46] dark:text-emerald-300">
-                      v3.0
+                    <span dir="ltr" className="text-lg font-black text-[#065F46] dark:text-emerald-300 tabular-nums">
+                      {APP_VERSION_TAG}
                     </span>
                     <span className="text-xs sm:text-sm font-black text-[#047857] dark:text-emerald-200">
-                      التحديث الضخم 🚀
+                      {APP_RELEASE_TITLE}
                     </span>
                   </div>
                   <span className="rounded-lg bg-[#10B981] text-white px-2.5 py-0.5 text-[11px] font-black shrink-0">
                     الأحدث
                   </span>
+                </div>
+
+                <ul className="space-y-1.5 text-xs sm:text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed list-disc pr-4">
+                  <li>
+                    <strong>نظام عقوبات رايق ولطيف 🎭:</strong> عقوبات محترمة وممتعة للجميع مع 3 مستويات (رايق وخفيف، ضحك ومواقف، حماس وتحدي) وزر <strong>«بدّل العقاب»</strong> بدون تكرار.
+                  </li>
+                  <li>
+                    <strong>تطوير كورة الشارع ⚽:</strong> ملعب بمنظور كامل داخل الشاشة، مرمى أدق وأصغر، تصادم محكم للحواجز، وسرعة 60fps ناعمة.
+                  </li>
+                  <li>
+                    <strong>ثبات اللاعبين وأماكن 2D:</strong> حفظ الأسماء والأدوار والمقاعد بدقة بين جميع الألعاب مع تحسينات الصوت، الزووم 🔍، ورقم الإصدار التلقائي.
+                  </li>
+                </ul>
+              </div>
+
+              {/* v3.0 */}
+              <div className="rounded-2xl bg-[#F0FDFA]/90 dark:bg-teal-950/40 border border-[#99F6E4] dark:border-teal-800/70 p-4 shadow-sm">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex items-center gap-2">
+                    <span dir="ltr" className="text-base font-black text-[#0F766E] dark:text-teal-300">
+                      v3.0
+                    </span>
+                    <span className="text-xs sm:text-sm font-black text-[#0D9488] dark:text-teal-200">
+                      التحديث الضخم 🚀
+                    </span>
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 mb-2.5">
