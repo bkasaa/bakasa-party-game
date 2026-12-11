@@ -8,7 +8,7 @@ import {
   ArcadeDelta,
   ArcadePlayer,
   CornerSlot,
-  getCornerPlacements,
+  resolveCornerPlacements,
 } from '../../types/arcade';
 import { recordArcadeWin } from '../../utils/sessionStats';
 import { soundManager, triggerHaptic } from '../../utils/soundManager';
@@ -25,6 +25,9 @@ interface HappyBirdsGameProps {
   onApplyDeltas: (deltas: ArcadeDelta[]) => void;
   onExitToArcadeHub: () => void;
   onTournamentFinish?: (deltas: ArcadeDelta[]) => void;
+  onUpdatePlayerName?: (id: string, name: string) => void;
+  onAssignSeat?: (playerId: string, slot: CornerSlot) => void;
+  onEditPlayers?: () => void;
 }
 
 type MatchPhase =
@@ -288,6 +291,9 @@ export const HappyBirdsGame: React.FC<HappyBirdsGameProps> = ({
   onApplyDeltas,
   onExitToArcadeHub,
   onTournamentFinish,
+  onUpdatePlayerName,
+  onAssignSeat,
+  onEditPlayers,
 }) => {
   const [phase, setPhase] = useState<MatchPhase>('SETUP');
   const [totalRounds, setTotalRounds] = useState<number>(3);
@@ -322,7 +328,7 @@ export const HappyBirdsGame: React.FC<HappyBirdsGameProps> = ({
   const lastTickSecRef = useRef<number>(DEFAULT_MATCH_SECONDS);
   const finishedRef = useRef<boolean>(false);
 
-  const placements = getCornerPlacements(players.length);
+  const placements = resolveCornerPlacements(players);
   const goHome = useGoHome();
   const isRoundActive = phase === 'COUNTDOWN' || phase === 'PLAYING';
 
@@ -850,6 +856,9 @@ export const HappyBirdsGame: React.FC<HappyBirdsGameProps> = ({
               setPhase('COUNTDOWN');
             }}
             onBack={onExitToArcadeHub}
+            onEditPlayers={onEditPlayers}
+            onUpdatePlayerName={onUpdatePlayerName}
+            onAssignSeat={onAssignSeat}
           />
         </div>
       )}

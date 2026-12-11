@@ -9,6 +9,7 @@ import { computePartyTitles } from '../utils/sessionStats';
 import { getScoreboardRankMap } from '../utils/scoreboardMood';
 import { soundManager, triggerHaptic } from '../utils/soundManager';
 import { shareStoryCardImage } from '../utils/storyCardShare';
+import { AnimatedNumber } from './AnimatedNumber';
 import { LoserPunishmentCard } from './LoserPunishmentCard';
 import { PlayerAvatar } from './PlayerAvatar';
 import { SubtleConfettiBurst } from './SubtleConfettiBurst';
@@ -98,7 +99,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
       )}
 
       <div className="w-full flex flex-col gap-3.5 mb-5">
-        {sortedPlayers.map((player) => {
+        {sortedPlayers.map((player, index) => {
           const delta = deltaMap.get(player.id) ?? 0;
           const colorKey = delta < 0 ? 'plum' : player.color;
           const style = BANNER_COLOR_CLASSES[colorKey];
@@ -110,7 +111,8 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
           return (
             <div
               key={player.id}
-              className={`w-full min-h-[68px] rounded-2xl ${style.bg} ${style.shadow} border ${style.border} px-4 py-2.5 flex items-center justify-between gap-3 transition-transform ${
+              style={{ animationDelay: `${Math.min(index, 8) * 55}ms` }}
+              className={`w-full min-h-[68px] rounded-2xl ${style.bg} ${style.shadow} border ${style.border} px-4 py-2.5 flex items-center justify-between gap-3 transition-transform animate-stagger-in ${
                 isLoser ? 'animate-hardluck-shake' : ''
               } ${isLastPlace ? 'ring-3 ring-rose-300/90 dark:ring-rose-400/80' : ''}`}
             >
@@ -158,7 +160,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
 
               <div className="shrink-0 text-center leading-tight pl-1">
                 <div className="text-xl font-black text-white tabular-nums">
-                  {formatNumber(player.score)}
+                  <AnimatedNumber value={player.score} />
                 </div>
                 <div className="text-xs font-bold text-white/90">نقطة</div>
               </div>

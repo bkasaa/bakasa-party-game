@@ -15,7 +15,13 @@ import { FootballGlobalSettings } from '../../data/footballData';
 import { BANNER_COLOR_CLASSES } from '../../data/gameData';
 import { useTapGuard } from '../../hooks/useAntiDoubleTap';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
-import { ARCADE_COLOR_ORDER, ArcadeDelta, ArcadePlayer } from '../../types/arcade';
+import {
+  ALL_CORNER_SLOTS,
+  ARCADE_COLOR_ORDER,
+  ArcadeDelta,
+  ArcadePlayer,
+  resolveStableArcadePlayers,
+} from '../../types/arcade';
 import { Player, RoundDelta } from '../../types/game';
 import { formatNumber } from '../../utils/formatNumber';
 import { getScoreboardRankMap } from '../../utils/scoreboardMood';
@@ -224,21 +230,19 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
     [players.length]
   );
 
-  // Build up to 4 arcade corner players rotating smoothly by round index so everyone gets screen turns
+  // Build up to 4 arcade corner players while keeping each player's color and seat slot bound to their ID
   const activeFourCornerPlayers: ArcadePlayer[] = useMemo(() => {
     const count = Math.min(4, tournamentPlayers.length);
     const offset = tournamentPlayers.length > 4 ? currentIdx % tournamentPlayers.length : 0;
-    const picked: ArcadePlayer[] = [];
+    const picked: Player[] = [];
     for (let i = 0; i < count; i++) {
-      const p = tournamentPlayers[(offset + i) % tournamentPlayers.length];
-      picked.push({
-        id: p.id,
-        name: p.name,
-        colorId: ARCADE_COLOR_ORDER[i % ARCADE_COLOR_ORDER.length],
-        score: p.score,
-      });
+      picked.push(tournamentPlayers[(offset + i) % tournamentPlayers.length]);
     }
-    return picked;
+    const stable = resolveStableArcadePlayers(picked, ARCADE_COLOR_ORDER);
+    return stable.map((ap, i) => ({
+      ...ap,
+      seatSlot: picked[i]?.seatSlot ?? ALL_CORNER_SLOTS[i % ALL_CORNER_SLOTS.length],
+    }));
   }, [currentIdx, tournamentPlayers]);
 
   const toggleCustomGame = (id: TournamentGameId) => {

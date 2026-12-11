@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
-import { Gamepad2, RotateCcw, Smartphone, Users } from 'lucide-react';
+import { ArrowLeftRight, Gamepad2, RotateCcw, Smartphone, Users } from 'lucide-react';
 import { useTapGuard } from '../../hooks/useAntiDoubleTap';
 import {
+  ALL_CORNER_SLOTS,
   ARCADE_COLOR_ORDER,
   ARCADE_COLORS,
   ArcadeColorId,
   ArcadePlayer,
+  CORNER_SLOT_META,
   CornerSlot,
-  getCornerPlacements,
+  resolveCornerPlacements,
 } from '../../types/arcade';
 import { formatNumber } from '../../utils/formatNumber';
 import { soundManager } from '../../utils/soundManager';
@@ -20,6 +22,7 @@ interface ArcadeSetupScreenProps {
   onChangePlayerCount: (count: 2 | 3 | 4) => void;
   onUpdatePlayerName: (id: string, name: string) => void;
   onSelectPlayerColor: (playerId: string, colorId: ArcadeColorId) => void;
+  onAssignSeat: (playerId: string, slot: CornerSlot) => void;
   onResetScores: () => void;
   onContinue: () => void;
   onBackToHome: () => void;
@@ -38,6 +41,7 @@ export const ArcadeSetupScreen: React.FC<ArcadeSetupScreenProps> = ({
   onChangePlayerCount,
   onUpdatePlayerName,
   onSelectPlayerColor,
+  onAssignSeat,
   onResetScores,
   onContinue,
   onBackToHome,
@@ -45,10 +49,37 @@ export const ArcadeSetupScreen: React.FC<ArcadeSetupScreenProps> = ({
   const guard = useTapGuard(400);
   const [errorMsg, setErrorMsg] = useState('');
   const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [selectedSeatPlayerId, setSelectedSeatPlayerId] = useState<string | null>(null);
 
   const activePlayers = players.slice(0, playerCount);
-  const placements = getCornerPlacements(playerCount);
+  const placements = resolveCornerPlacements(activePlayers);
   const hasAnyScore = players.some((p) => p.score !== 0);
+
+  const slotToPlayer = new Map<CornerSlot, { player: ArcadePlayer; idx: number }>();
+  activePlayers.forEach((p, idx) => {
+    const slot = placements[idx]?.slot;
+    if (slot) slotToPlayer.set(slot, { player: p, idx });
+  });
+
+  const handleCornerTap = (slot: CornerSlot) => {
+    soundManager.play('click');
+    const occupant = slotToPlayer.get(slot)?.player;
+
+    if (!selectedSeatPlayerId) {
+      if (occupant) {
+        setSelectedSeatPlayerId(occupant.id);
+      }
+      return;
+    }
+
+    if (occupant && occupant.id === selectedSeatPlayerId) {
+      setSelectedSeatPlayerId(null);
+      return;
+    }
+
+    onAssignSeat(selectedSeatPlayerId, slot);
+    setSelectedSeatPlayerId(null);
+  };
 
   const handleContinue = guard(() => {
     soundManager.unlock();
@@ -105,6 +136,7 @@ export const ArcadeSetupScreen: React.FC<ArcadeSetupScreenProps> = ({
                   onClick={() => {
                     soundManager.play('click');
                     setErrorMsg('');
+                    setSelectedSeatPlayerId(null);
                     onChangePlayerCount(count);
                   }}
                   className={`min-h-[48px] rounded-xl text-sm sm:text-base font-black transition-all ${
@@ -120,21 +152,26 @@ export const ArcadeSetupScreen: React.FC<ArcadeSetupScreenProps> = ({
           </div>
         </section>
 
-        {/* Live Corner Touch-Zone Preview */}
+        {/* Interactive Corner Touch-Zone Preview */}
         <section className="rounded-3xl qada-card p-4 mb-5">
-          <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
             <span className="text-xs sm:text-sm font-extrabold text-[#1E293B] dark:text-[#F8FAFC] flex items-center gap-2">
               <Smartphone className="w-4 h-4 text-[#FF6B4A]" />
-              <span>أماكن اللمس على الشاشة:</span>
+              <span>أماكن اللمس على الشاشة (2D):</span>
             </span>
-            <span className="text-[11px] font-bold text-[#64748B] dark:text-[#94A3B8]">
-              كل لاعب يمسك زاويته
+            <span className="text-[11px] font-black text-[#0D9488] dark:text-[#2DD4BF] flex items-center gap-1">
+              <ArrowLeftRight className="w-3.5 h-3.5" />
+              <span>
+                {selectedSeatPlayerId
+                  ? 'اختار الزاوية التانية للتبديل أو النقل'
+                  : 'اضغط على أي زاوية لتغيير مكانها'}
+              </span>
             </span>
           </div>
 
           <div
             dir="ltr"
-            className="relative w-full max-w-[310px] h-[170px] mx-auto rounded-2xl bg-[#FFF5E8] dark:bg-[#0F172A] border-2 border-[#D9CCB8] dark:border-[#334155] shadow-inner overflow-hidden flex items-center justify-center"
+            className="relative w-full max-w-[330px] h-[182px] mx-auto rounded-2xl bg-[#FFF5E8] dark:bg-[#0F172A] border-2 border-[#D9CCB8] dark:border-[#334155] shadow-inner overflow-hidden flex items-center justify-center"
           >
             <div className="text-center px-4 pointer-events-none">
               <Gamepad2 className="w-7 h-7 text-[#94A3B8] dark:text-[#64748B] mx-auto mb-1" />
@@ -143,25 +180,51 @@ export const ArcadeSetupScreen: React.FC<ArcadeSetupScreenProps> = ({
               </div>
             </div>
 
-            {activePlayers.map((player, idx) => {
-              const theme = ARCADE_COLORS[player.colorId];
-              const placement = placements[idx];
-              if (!placement) return null;
+            {ALL_CORNER_SLOTS.map((slot) => {
+              const meta = CORNER_SLOT_META[slot];
+              const occ = slotToPlayer.get(slot);
+              if (occ) {
+                const { player } = occ;
+                const theme = ARCADE_COLORS[player.colorId];
+                const isSelected = selectedSeatPlayerId === player.id;
+                return (
+                  <button
+                    key={slot}
+                    type="button"
+                    onClick={() => handleCornerTap(slot)}
+                    style={{
+                      backgroundColor: theme.hex,
+                      color: theme.textOnColor,
+                    }}
+                    className={`absolute ${SLOT_POSITION_CLASSES[slot]} min-w-[104px] max-w-[138px] min-h-[48px] rounded-xl border-2 px-2.5 py-1.5 shadow-md text-center transition-transform active:scale-95 ${
+                      isSelected
+                        ? 'border-[#FACC15] ring-3 ring-[#FACC15] scale-105 z-10'
+                        : 'border-white dark:border-white/90 hover:scale-[1.03]'
+                    }`}
+                  >
+                    <div className="text-xs font-black truncate">{player.name || '...'}</div>
+                    <div className="text-[10px] font-extrabold opacity-90">{meta.label}</div>
+                  </button>
+                );
+              }
 
               return (
-                <div
-                  key={player.id}
-                  style={{
-                    backgroundColor: theme.hex,
-                    color: theme.textOnColor,
-                  }}
-                  className={`absolute ${SLOT_POSITION_CLASSES[placement.slot]} min-w-[96px] max-w-[132px] rounded-xl border-2 border-white dark:border-white/90 px-2.5 py-1.5 shadow-md text-center ${
-                    placement.isTop ? 'rotate-180' : ''
+                <button
+                  key={slot}
+                  type="button"
+                  onClick={() => handleCornerTap(slot)}
+                  disabled={!selectedSeatPlayerId}
+                  className={`absolute ${SLOT_POSITION_CLASSES[slot]} min-w-[96px] min-h-[46px] rounded-xl border-2 border-dashed px-2.5 py-1.5 text-center transition-all ${
+                    selectedSeatPlayerId
+                      ? 'border-[#14B8A6] bg-[#14B8A6]/15 text-[#0F766E] dark:text-[#5EEAD4] hover:bg-[#14B8A6]/25 cursor-pointer'
+                      : 'border-[#CBD5E1] dark:border-[#334155] bg-white/40 dark:bg-slate-900/40 text-[#94A3B8] cursor-default'
                   }`}
                 >
-                  <div className="text-xs font-black truncate">{player.name || '...'}</div>
-                  <div className="text-[10px] font-extrabold opacity-85">{placement.label}</div>
-                </div>
+                  <div className="text-[10px] font-black">
+                    {selectedSeatPlayerId ? 'انقل هنا' : 'فاضية'}
+                  </div>
+                  <div className="text-[9px] font-bold opacity-80">{meta.label}</div>
+                </button>
               );
             })}
           </div>
@@ -173,7 +236,7 @@ export const ArcadeSetupScreen: React.FC<ArcadeSetupScreenProps> = ({
           </p>
         )}
 
-        {/* Active player cards (Name + Color Picker) */}
+        {/* Active player cards (Name + Seat Position + Color Picker) */}
         <div className="flex flex-col gap-3 mb-7">
           {activePlayers.map((player, idx) => {
             const theme = ARCADE_COLORS[player.colorId];
@@ -218,6 +281,40 @@ export const ArcadeSetupScreen: React.FC<ArcadeSetupScreenProps> = ({
                     >
                       نقطة
                     </div>
+                  </div>
+                </div>
+
+                {/* Seat selector */}
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-black/15 flex-wrap">
+                  <span
+                    style={{ color: theme.textOnColor }}
+                    className="text-xs font-extrabold opacity-90"
+                  >
+                    المكان:
+                  </span>
+                  <div className="grid grid-cols-4 gap-1 flex-1 max-w-[270px]">
+                    {ALL_CORNER_SLOTS.map((slot) => {
+                      const active = placement?.slot === slot;
+                      return (
+                        <button
+                          key={slot}
+                          type="button"
+                          onClick={() => {
+                            soundManager.play('click');
+                            setSelectedSeatPlayerId(null);
+                            onAssignSeat(player.id, slot);
+                          }}
+                          style={{ color: active ? '#0F172A' : theme.textOnColor }}
+                          className={`min-h-[34px] rounded-lg px-1 text-[10px] font-black transition-all truncate ${
+                            active
+                              ? 'bg-white shadow-sm'
+                              : 'bg-black/15 hover:bg-black/25 opacity-90'
+                          }`}
+                        >
+                          {CORNER_SLOT_META[slot].label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 

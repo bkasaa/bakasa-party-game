@@ -111,6 +111,7 @@ export interface Player {
   score: number;
   avatarId: number;
   color: BannerColor;
+  seatSlot?: 'bottom-right' | 'top-left' | 'bottom-left' | 'top-right';
 }
 
 export type SpyIconType =

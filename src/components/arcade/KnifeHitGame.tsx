@@ -8,7 +8,7 @@ import {
   ArcadeDelta,
   ArcadePlayer,
   CornerSlot,
-  getCornerPlacements,
+  resolveCornerPlacements,
 } from '../../types/arcade';
 import { recordArcadeWin } from '../../utils/sessionStats';
 import { soundManager, triggerHaptic } from '../../utils/soundManager';
@@ -25,6 +25,9 @@ interface KnifeHitGameProps {
   onApplyDeltas: (deltas: ArcadeDelta[]) => void;
   onExitToArcadeHub: () => void;
   onTournamentFinish?: (deltas: ArcadeDelta[]) => void;
+  onUpdatePlayerName?: (id: string, name: string) => void;
+  onAssignSeat?: (playerId: string, slot: CornerSlot) => void;
+  onEditPlayers?: () => void;
 }
 
 type MatchPhase =
@@ -344,6 +347,9 @@ export const KnifeHitGame: React.FC<KnifeHitGameProps> = ({
   onApplyDeltas,
   onExitToArcadeHub,
   onTournamentFinish,
+  onUpdatePlayerName,
+  onAssignSeat,
+  onEditPlayers,
 }) => {
   const [stage, setStage] = useState<number>(1);
   const [totalRounds, setTotalRounds] = useState<number>(3);
@@ -384,7 +390,7 @@ export const KnifeHitGame: React.FC<KnifeHitGameProps> = ({
   const lastTickSecRef = useRef<number>(DEFAULT_MATCH_SECONDS);
   const finishedRef = useRef<boolean>(false);
 
-  const placements = getCornerPlacements(players.length);
+  const placements = resolveCornerPlacements(players);
   const isRoundActive = phase === 'COUNTDOWN' || phase === 'PLAYING';
   const themeIdx = (stage - 1) % STAGE_THEMES.length;
   const goHome = useGoHome();
@@ -564,7 +570,7 @@ export const KnifeHitGame: React.FC<KnifeHitGameProps> = ({
     ctx.fillRect(0, 0, w, h);
 
     // Ready knives waiting near corners
-    const currentPlacements = getCornerPlacements(players.length);
+    const currentPlacements = resolveCornerPlacements(players);
     players.forEach((p, idx) => {
       if (eliminatedRef.current[idx]) return;
       const slot = currentPlacements[idx]?.slot ?? 'bottom-right';
@@ -991,6 +997,9 @@ export const KnifeHitGame: React.FC<KnifeHitGameProps> = ({
               setPhase('COUNTDOWN');
             }}
             onBack={onExitToArcadeHub}
+            onEditPlayers={onEditPlayers}
+            onUpdatePlayerName={onUpdatePlayerName}
+            onAssignSeat={onAssignSeat}
           />
         </div>
       )}

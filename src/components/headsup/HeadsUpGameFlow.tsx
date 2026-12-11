@@ -517,7 +517,7 @@ export const HeadsUpGameFlow: React.FC<HeadsUpGameFlowProps> = ({
           </div>
 
           {/* Countdown Progress Bar */}
-          <div className="w-full h-2.5 rounded-full bg-white/15 overflow-hidden my-2">
+          <div className={`w-full h-2.5 rounded-full bg-white/15 overflow-hidden my-2 ${timeLeft <= 8 ? 'animate-timer-urgent' : ''}`}>
             <div
               className={`h-full transition-all duration-500 ${
                 timeLeft <= 8 ? 'bg-rose-400' : 'bg-emerald-400'
@@ -576,7 +576,7 @@ export const HeadsUpGameFlow: React.FC<HeadsUpGameFlowProps> = ({
                         تخطي ⏭️
                       </div>
                     ) : (
-                      <>
+                      <div key={activeWord} className="animate-card-enter flex flex-col items-center justify-center max-w-full">
                         <span className="text-xs sm:text-sm font-extrabold text-white/75 mb-2">
                           المطلوب تمثيله أو وصفه بدون كلام:
                         </span>
@@ -592,7 +592,7 @@ export const HeadsUpGameFlow: React.FC<HeadsUpGameFlowProps> = ({
                             ميل لتحت = صح ✅ · لفوق = تخطي ⏭️ (أو المس الجنبين)
                           </span>
                         )}
-                      </>
+                      </div>
                     )}
                   </div>
 

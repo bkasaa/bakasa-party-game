@@ -9,7 +9,7 @@ import {
   ArcadeDelta,
   ArcadePlayer,
   CornerSlot,
-  getCornerPlacements,
+  resolveCornerPlacements,
 } from '../../types/arcade';
 import { recordArcadeWin, recordSoccerGoal } from '../../utils/sessionStats';
 import { soundManager, triggerHaptic } from '../../utils/soundManager';
@@ -25,6 +25,9 @@ interface StreetSoccerGameProps {
   onApplyDeltas: (deltas: ArcadeDelta[]) => void;
   onExitToArcadeHub: () => void;
   onTournamentFinish?: (deltas: ArcadeDelta[]) => void;
+  onUpdatePlayerName?: (id: string, name: string) => void;
+  onAssignSeat?: (playerId: string, slot: CornerSlot) => void;
+  onEditPlayers?: () => void;
 }
 
 type MatchPhase =
@@ -57,6 +60,9 @@ interface StreetPlayerEntity {
   frozenUntil: number;
   fireUntil: number;
   turboUntil: number;
+  kickRecoilUntil: number;
+  kickRecoilDx: number;
+  kickRecoilDy: number;
 }
 
 interface StreetBall {
@@ -116,6 +122,17 @@ interface StreetParticle {
   maxLife: number;
 }
 
+interface StreetRingEffect {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+  maxR: number;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
 interface FloatingBanner {
   x: number;
   y: number;
@@ -146,13 +163,30 @@ interface StreetPitchBounds {
   rightGoalHalfH: number;
 }
 
-const JOYSTICK_MAX_R = 36;
-const PLAYER_R = 15;
-const BALL_R = 10.5;
-const POST_R = 5.5;
-const CRATE_R = 15;
-const RUN_SPEED = 205;
-const DASH_SPEED = 470;
+interface StreetPerspectiveFrame {
+  centerX: number;
+  farY: number;
+  nearY: number;
+  farHalfW: number;
+  nearHalfW: number;
+  wallHeightPx: number;
+  curbDepthPx: number;
+  goalScreenDepth: number;
+}
+
+const WORLD_W = 800;
+const WORLD_H = 440;
+const WORLD_CX = WORLD_W / 2;
+const WORLD_CY = WORLD_H / 2;
+const WORLD_GOAL_DEPTH = 38;
+
+const JOYSTICK_MAX_R = 29;
+const PLAYER_R = 19;
+const BALL_R = 12.5;
+const POST_R = 6;
+const CRATE_R = 18;
+const RUN_SPEED = 250;
+const DASH_SPEED = 560;
 const DEFAULT_MATCH_SECONDS = 75;
 const DEFAULT_TARGET_GOALS = 3;
 
@@ -162,10 +196,10 @@ const TEAM_LABELS = {
 } as const;
 
 const SLOT_CORNER_POS: Record<CornerSlot, string> = {
-  'top-left': 'top-4 left-4',
-  'top-right': 'top-4 right-4',
-  'bottom-left': 'bottom-4 left-4',
-  'bottom-right': 'bottom-4 right-4',
+  'top-left': 'top-[46px] left-1.5',
+  'top-right': 'top-[46px] right-1.5',
+  'bottom-left': 'bottom-2.5 left-1.5',
+  'bottom-right': 'bottom-2.5 right-1.5',
 };
 
 const POWER_META: Record<
@@ -199,49 +233,279 @@ const POWER_META: Record<
 };
 
 function getStreetPitchBounds(
-  w: number,
-  h: number,
   wideLeftGoal: boolean,
   wideRightGoal: boolean
 ): StreetPitchBounds {
-  const goalDepth = Math.max(22, Math.min(28, w * 0.036));
-  const padX = goalDepth + 14;
-  const padY = Math.max(30, Math.min(52, h * 0.095));
-  const pitchH = Math.max(180, h - padY * 2);
-  const baseGoalHalfH = Math.max(28, Math.min(58, pitchH * 0.145));
-  const maxHalf = pitchH * 0.34;
+  const baseGoalHalfH = 46;
+  const wideGoalHalfH = 72;
   return {
-    left: padX,
-    right: w - padX,
-    top: padY,
-    bottom: h - padY,
-    goalDepth,
+    left: 0,
+    right: WORLD_W,
+    top: 0,
+    bottom: WORLD_H,
+    goalDepth: WORLD_GOAL_DEPTH,
     baseGoalHalfH,
-    leftGoalHalfH: wideLeftGoal ? Math.min(maxHalf, baseGoalHalfH * 1.55) : baseGoalHalfH,
-    rightGoalHalfH: wideRightGoal ? Math.min(maxHalf, baseGoalHalfH * 1.55) : baseGoalHalfH,
+    leftGoalHalfH: wideLeftGoal ? wideGoalHalfH : baseGoalHalfH,
+    rightGoalHalfH: wideRightGoal ? wideGoalHalfH : baseGoalHalfH,
   };
+}
+
+function getStreetPerspectiveFrame(w: number, h: number): StreetPerspectiveFrame {
+  const topReserve = Math.max(58, Math.min(64, h * 0.165));
+  const bottomReserve = Math.max(28, Math.min(34, h * 0.085));
+  const wallHeightPx = Math.max(18, Math.min(24, h * 0.058));
+  const curbDepthPx = Math.max(8, Math.min(12, h * 0.026));
+
+  const farY = topReserve + wallHeightPx;
+  const nearY = Math.max(farY + 140, h - bottomReserve - curbDepthPx);
+  const courtSpanY = nearY - farY;
+
+  const joyWidth = w >= 640 ? 82 : 72;
+  const sideClearance = joyWidth + 14;
+  const apronRatio = 1 + (WORLD_GOAL_DEPTH + 18) / WORLD_CX + 0.015;
+  const maxNearW = Math.max(240, (w - sideClearance * 2) / apronRatio);
+  const nearW = Math.min(maxNearW, courtSpanY * 2.22);
+  const nearHalfW = nearW / 2;
+  const farHalfW = nearHalfW * 0.87;
+
+  return {
+    centerX: w / 2,
+    farY,
+    nearY,
+    farHalfW,
+    nearHalfW,
+    wallHeightPx,
+    curbDepthPx,
+    goalScreenDepth: Math.max(20, Math.min(30, w * 0.036)),
+  };
+}
+
+function projectWorldToScreen(
+  wx: number,
+  wy: number,
+  wz: number,
+  frame: StreetPerspectiveFrame
+): { x: number; y: number; depthScale: number; unitScale: number } {
+  const ty = wy / WORLD_H;
+  const halfW = frame.farHalfW + (frame.nearHalfW - frame.farHalfW) * ty;
+  const nx = (wx - WORLD_CX) / WORLD_CX;
+  const depthScale = halfW / frame.nearHalfW;
+  const unitScale = halfW / WORLD_CX;
+  const x = frame.centerX + nx * halfW;
+  const y = frame.farY + ty * (frame.nearY - frame.farY) - wz * unitScale;
+  return { x, y, depthScale, unitScale };
 }
 
 function getStreetBumpers(pb: StreetPitchBounds): StreetBumper[] {
   const cx = (pb.left + pb.right) / 2;
   const cy = (pb.top + pb.bottom) / 2;
-  const pitchH = pb.bottom - pb.top;
-  const r = Math.max(12, Math.min(17, pitchH * 0.048));
-  const offsetY = Math.max(62, pitchH * 0.31);
+  const offsetY = 134;
   return [
-    { x: cx, y: cy - offsetY, r },
-    { x: cx, y: cy + offsetY, r },
+    { x: cx, y: cy - offsetY, r: 20 },
+    { x: cx, y: cy + offsetY, r: 20 },
   ];
 }
 
 function getStreetSpringPads(pb: StreetPitchBounds): StreetSpringPad[] {
   const cx = (pb.left + pb.right) / 2;
-  const padW = Math.max(66, Math.min(96, (pb.right - pb.left) * 0.14));
-  const padH = 11;
+  const padW = 108;
+  const padH = 14;
   return [
     { id: 'top', x: cx, y: pb.top + padH / 2, w: padW, h: padH, normalY: 1 },
     { id: 'bottom', x: cx, y: pb.bottom - padH / 2, w: padW, h: padH, normalY: -1 },
   ];
+}
+
+interface StreetAABB {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+function resolveCircleAABB(
+  x: number,
+  y: number,
+  r: number,
+  box: StreetAABB
+): { hit: boolean; x: number; y: number; nx: number; ny: number } {
+  const qx = Math.max(box.minX, Math.min(box.maxX, x));
+  const qy = Math.max(box.minY, Math.min(box.maxY, y));
+  const dx = x - qx;
+  const dy = y - qy;
+  const distSq = dx * dx + dy * dy;
+
+  if (distSq >= r * r) {
+    return { hit: false, x, y, nx: 0, ny: 0 };
+  }
+
+  if (distSq > 1e-6) {
+    const d = Math.sqrt(distSq);
+    const nx = dx / d;
+    const ny = dy / d;
+    return { hit: true, x: qx + nx * r, y: qy + ny * r, nx, ny };
+  }
+
+  // Circle center is inside AABB: push out along nearest face
+  const penLeft = x - box.minX;
+  const penRight = box.maxX - x;
+  const penTop = y - box.minY;
+  const penBot = box.maxY - y;
+  const minPen = Math.min(penLeft, penRight, penTop, penBot);
+  if (minPen === penLeft) return { hit: true, x: box.minX - r, y, nx: -1, ny: 0 };
+  if (minPen === penRight) return { hit: true, x: box.maxX + r, y, nx: 1, ny: 0 };
+  if (minPen === penTop) return { hit: true, x, y: box.minY - r, nx: 0, ny: -1 };
+  return { hit: true, x, y: box.maxY + r, nx: 0, ny: 1 };
+}
+
+function segmentIntersectsAABB(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  box: StreetAABB
+): boolean {
+  let tMin = 0;
+  let tMax = 1;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+
+  const checkAxis = (p0: number, dp: number, bMin: number, bMax: number): boolean => {
+    if (Math.abs(dp) < 1e-8) {
+      return p0 >= bMin && p0 <= bMax;
+    }
+    let t1 = (bMin - p0) / dp;
+    let t2 = (bMax - p0) / dp;
+    if (t1 > t2) {
+      const tmp = t1;
+      t1 = t2;
+      t2 = tmp;
+    }
+    tMin = Math.max(tMin, t1);
+    tMax = Math.min(tMax, t2);
+    return tMin <= tMax;
+  };
+
+  return checkAxis(x1, dx, box.minX, box.maxX) && checkAxis(y1, dy, box.minY, box.maxY);
+}
+
+function constrainPlayerToPitch(
+  p: { x: number; y: number },
+  pb: StreetPitchBounds,
+  bumpers: StreetBumper[],
+  barrierBox: StreetAABB | null
+) {
+  for (let pass = 0; pass < 2; pass++) {
+    p.x = Math.max(pb.left + PLAYER_R, Math.min(pb.right - PLAYER_R, p.x));
+    p.y = Math.max(pb.top + PLAYER_R, Math.min(pb.bottom - PLAYER_R, p.y));
+
+    for (const bm of bumpers) {
+      const dx = p.x - bm.x;
+      const dy = p.y - bm.y;
+      const dist = Math.hypot(dx, dy);
+      const minD = PLAYER_R + bm.r;
+      if (dist < minD) {
+        const nx = dist > 1e-5 ? dx / dist : 1;
+        const ny = dist > 1e-5 ? dy / dist : 0;
+        p.x = bm.x + nx * minD;
+        p.y = bm.y + ny * minD;
+      }
+    }
+
+    if (barrierBox) {
+      const res = resolveCircleAABB(p.x, p.y, PLAYER_R, barrierBox);
+      if (res.hit) {
+        p.x = res.x;
+        p.y = res.y;
+      }
+    }
+  }
+  p.x = Math.max(pb.left + PLAYER_R, Math.min(pb.right - PLAYER_R, p.x));
+  p.y = Math.max(pb.top + PLAYER_R, Math.min(pb.bottom - PLAYER_R, p.y));
+}
+
+function resolveSafeCarriedBallPos(
+  ownerX: number,
+  ownerY: number,
+  angle: number,
+  pb: StreetPitchBounds,
+  bumpers: StreetBumper[],
+  barrierBox: StreetAABB | null
+): { x: number; y: number } {
+  const dribbleDist = PLAYER_R + BALL_R - 1.5;
+  let bx = ownerX + Math.cos(angle) * dribbleDist;
+  let by = ownerY + Math.sin(angle) * dribbleDist;
+  const cy = (pb.top + pb.bottom) / 2;
+
+  // Sweep/clamp against timed mid-pitch barrier so carried ball stays strictly on owner's side
+  if (barrierBox) {
+    const expanded: StreetAABB = {
+      minX: barrierBox.minX - BALL_R * 0.85,
+      maxX: barrierBox.maxX + BALL_R * 0.85,
+      minY: barrierBox.minY - BALL_R * 0.85,
+      maxY: barrierBox.maxY + BALL_R * 0.85,
+    };
+    const res0 = resolveCircleAABB(bx, by, BALL_R, barrierBox);
+    if (res0.hit || segmentIntersectsAABB(ownerX, ownerY, bx, by, expanded)) {
+      if (ownerX <= barrierBox.minX) {
+        bx = Math.min(bx, barrierBox.minX - BALL_R - 0.5);
+      } else if (ownerX >= barrierBox.maxX) {
+        bx = Math.max(bx, barrierBox.maxX + BALL_R + 0.5);
+      } else if (ownerY <= barrierBox.minY) {
+        by = Math.min(by, barrierBox.minY - BALL_R - 0.5);
+      } else if (ownerY >= barrierBox.maxY) {
+        by = Math.max(by, barrierBox.maxY + BALL_R + 0.5);
+      }
+      const res1 = resolveCircleAABB(bx, by, BALL_R, barrierBox);
+      if (res1.hit) {
+        bx = res1.x;
+        by = res1.y;
+      }
+    }
+  }
+
+  // Keep carried ball out of tire bumpers
+  for (const bm of bumpers) {
+    const dx = bx - bm.x;
+    const dy = by - bm.y;
+    const d = Math.hypot(dx, dy);
+    const minD = BALL_R + bm.r;
+    if (d < minD) {
+      const nx = d > 1e-5 ? dx / d : ownerX >= bm.x ? 1 : -1;
+      const ny = d > 1e-5 ? dy / d : ownerY >= bm.y ? 1 : -1;
+      bx = bm.x + nx * minD;
+      by = bm.y + ny * minD;
+    }
+  }
+
+  // Keep carried ball out of goalposts
+  const posts = [
+    { x: pb.left, y: cy - pb.leftGoalHalfH },
+    { x: pb.left, y: cy + pb.leftGoalHalfH },
+    { x: pb.right, y: cy - pb.rightGoalHalfH },
+    { x: pb.right, y: cy + pb.rightGoalHalfH },
+  ];
+  for (const pt of posts) {
+    const dx = bx - pt.x;
+    const dy = by - pt.y;
+    const d = Math.hypot(dx, dy);
+    const minD = BALL_R + POST_R;
+    if (d < minD) {
+      const nx = d > 1e-5 ? dx / d : 0;
+      const ny = d > 1e-5 ? dy / d : 1;
+      bx = pt.x + nx * minD;
+      by = pt.y + ny * minD;
+    }
+  }
+
+  // Constrain carried ball to arena side/top/bottom walls (allow open goal mouths)
+  by = Math.max(pb.top + BALL_R, Math.min(pb.bottom - BALL_R, by));
+  const inLeftMouth = Math.abs(by - cy) <= pb.leftGoalHalfH - POST_R * 0.4;
+  const inRightMouth = Math.abs(by - cy) <= pb.rightGoalHalfH - POST_R * 0.4;
+  if (!inLeftMouth) bx = Math.max(pb.left + BALL_R, bx);
+  if (!inRightMouth) bx = Math.min(pb.right - BALL_R, bx);
+
+  return { x: bx, y: by };
 }
 
 const POWER_DURATIONS_MS: Record<StreetPowerType, number> = {
@@ -259,7 +523,8 @@ function drawStreetPlayer(
   aimDy: number,
   aimMag: number,
   now: number,
-  teamHex: string
+  teamHex: string,
+  frame: StreetPerspectiveFrame
 ) {
   const isDashing = p.dashUntil > now;
   const isFrozen = p.frozenUntil > now;
@@ -267,93 +532,106 @@ function drawStreetPlayer(
   const hasFire = p.fireUntil > now;
   const hasTurbo = p.turboUntil > now;
 
-  // Neon aim/slingshot guide arrow while holding joystick
+  const ground = projectWorldToScreen(p.x, p.y, 0, frame);
+  const s = ground.unitScale;
+  const pr = PLAYER_R * s;
+
+  // Ground drop shadow
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.42)';
+  ctx.beginPath();
+  ctx.ellipse(ground.x + s, ground.y + 3 * s, pr * (isDashing ? 1.1 : 0.92), pr * 0.62, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Neon aim/slingshot guide arrow projected directly onto the perspective ground
   if (aimMag > 0.22 && !isFrozen) {
-    const len = hasBall ? 28 + aimMag * 40 : 20 + aimMag * 22;
-    const tx = p.x + aimDx * len;
-    const ty = p.y + aimDy * len;
+    const startDist = PLAYER_R + 5;
+    const len = hasBall ? 40 + aimMag * 56 : 28 + aimMag * 30;
+    const p0 = projectWorldToScreen(p.x + aimDx * startDist, p.y + aimDy * startDist, 2, frame);
+    const p1 = projectWorldToScreen(p.x + aimDx * len, p.y + aimDy * len, 2, frame);
+    const ang = Math.atan2(p1.y - p0.y, p1.x - p0.x);
 
     ctx.save();
     ctx.strokeStyle = hasBall
       ? hasFire
         ? '#F97316'
         : '#FACC15'
-      : 'rgba(255,255,255,0.45)';
-    ctx.lineWidth = hasBall ? 3.5 : 2;
-    ctx.setLineDash(hasBall ? [6, 4] : [4, 4]);
+      : 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = Math.max(1.8, (hasBall ? 3.5 : 2) * s);
+    ctx.setLineDash([5, 4]);
     ctx.beginPath();
-    ctx.moveTo(p.x + aimDx * (PLAYER_R + 4), p.y + aimDy * (PLAYER_R + 4));
-    ctx.lineTo(tx, ty);
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Arrowhead
-    const ang = Math.atan2(aimDy, aimDx);
-    ctx.fillStyle = hasBall ? (hasFire ? '#F97316' : '#FACC15') : 'rgba(255,255,255,0.65)';
+    const headSz = Math.max(5, 7 * s);
+    ctx.fillStyle = hasBall ? (hasFire ? '#F97316' : '#FACC15') : 'rgba(255,255,255,0.7)';
     ctx.beginPath();
-    ctx.moveTo(tx + Math.cos(ang) * 7, ty + Math.sin(ang) * 7);
-    ctx.lineTo(tx + Math.cos(ang + 2.4) * 7, ty + Math.sin(ang + 2.4) * 7);
-    ctx.lineTo(tx + Math.cos(ang - 2.4) * 7, ty + Math.sin(ang - 2.4) * 7);
+    ctx.moveTo(p1.x + Math.cos(ang) * headSz, p1.y + Math.sin(ang) * headSz);
+    ctx.lineTo(p1.x + Math.cos(ang + 2.4) * headSz, p1.y + Math.sin(ang + 2.4) * headSz);
+    ctx.lineTo(p1.x + Math.cos(ang - 2.4) * headSz, p1.y + Math.sin(ang - 2.4) * headSz);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
   }
 
+  const recoilFrac =
+    p.kickRecoilUntil > now ? Math.max(0, Math.min(1, (p.kickRecoilUntil - now) / 130)) : 0;
+  const recoilWorldX = recoilFrac > 0 ? p.kickRecoilDx * 5.5 * recoilFrac : 0;
+  const recoilWorldY = recoilFrac > 0 ? p.kickRecoilDy * 5.5 * recoilFrac : 0;
+  const body = projectWorldToScreen(p.x + recoilWorldX, p.y + recoilWorldY, 4, frame);
+
   ctx.save();
-  ctx.translate(p.x, p.y);
+  ctx.translate(body.x, body.y);
   ctx.rotate(p.angle);
 
   // Fire / Turbo aura
   if (hasFire || hasTurbo) {
     ctx.strokeStyle = hasFire ? 'rgba(249, 115, 22, 0.85)' : 'rgba(250, 204, 21, 0.9)';
-    ctx.lineWidth = 4;
+    ctx.lineWidth = Math.max(2.2, 4 * s);
     ctx.beginPath();
-    ctx.arc(0, 0, PLAYER_R + 8.5, 0, Math.PI * 2);
+    ctx.arc(0, 0, pr + 6.5 * s, 0, Math.PI * 2);
     ctx.stroke();
   }
 
   // Team ring
   ctx.strokeStyle = isFrozen ? '#38BDF8' : teamHex;
-  ctx.lineWidth = 3;
+  ctx.lineWidth = Math.max(2, 3 * s);
   ctx.beginPath();
-  ctx.arc(0, 0, PLAYER_R + 4.5, 0, Math.PI * 2);
+  ctx.arc(0, 0, pr + 3.2 * s, 0, Math.PI * 2);
   ctx.stroke();
-
-  // Drop shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  ctx.beginPath();
-  ctx.ellipse(-1, 3, isDashing ? 18 : 13.5, 12.5, 0, 0, Math.PI * 2);
-  ctx.fill();
 
   // Dashing neon streaks
   if (isDashing) {
     ctx.fillStyle = teamHex;
     ctx.beginPath();
-    ctx.roundRect(-20, -6, 12, 12, 4);
+    ctx.roundRect(-pr * 1.35, -pr * 0.4, pr * 0.75, pr * 0.8, 3);
     ctx.fill();
   }
 
   // Street jersey body
   ctx.fillStyle = isFrozen ? '#BAE6FD' : p.hex;
   ctx.strokeStyle = '#0F172A';
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = Math.max(1.8, 2.6 * s);
   ctx.beginPath();
-  ctx.ellipse(0, 0, isDashing ? 16 : 12.5, 14, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, pr * (isDashing ? 1.05 : 0.84), pr * 0.94, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
   // Street headband / cap detail
   ctx.fillStyle = isStunned ? '#CBD5E1' : p.darkHex;
   ctx.beginPath();
-  ctx.arc(2, 0, 8, 0, Math.PI * 2);
+  ctx.arc(1.5 * s, 0, pr * 0.54, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
   // Eyes
   ctx.fillStyle = '#FFFFFF';
   ctx.beginPath();
-  ctx.arc(6.5, -3, 2, 0, Math.PI * 2);
-  ctx.arc(6.5, 3, 2, 0, Math.PI * 2);
+  ctx.arc(4.5 * s, -2.2 * s, Math.max(1.4, 2 * s), 0, Math.PI * 2);
+  ctx.arc(4.5 * s, 2.2 * s, Math.max(1.4, 2 * s), 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
@@ -361,12 +639,12 @@ function drawStreetPlayer(
   // Ice block overlay
   if (isFrozen) {
     ctx.save();
-    ctx.translate(p.x, p.y);
+    ctx.translate(body.x, body.y);
     ctx.fillStyle = 'rgba(56, 189, 248, 0.36)';
     ctx.strokeStyle = '#E0F2FE';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(-PLAYER_R - 4, -PLAYER_R - 4, (PLAYER_R + 4) * 2, (PLAYER_R + 4) * 2, 7);
+    ctx.roundRect(-pr - 3, -pr - 3, (pr + 3) * 2, (pr + 3) * 2, 6);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
@@ -374,10 +652,10 @@ function drawStreetPlayer(
 
   // Player name tag
   ctx.save();
-  ctx.font = '900 10px Cairo, sans-serif';
+  ctx.font = `900 ${Math.max(9, Math.round(11 * ground.depthScale))}px Cairo, sans-serif`;
   ctx.textAlign = 'center';
   ctx.lineWidth = 3;
-  ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
   const tagText = hasFire
     ? `🔥 ${p.name}`
     : hasTurbo
@@ -385,51 +663,62 @@ function drawStreetPlayer(
       : isFrozen
         ? `❄️ ${p.name}`
         : p.name;
-  ctx.strokeText(tagText, p.x, p.y - PLAYER_R - 11);
+  ctx.strokeText(tagText, body.x, body.y - pr - 8);
   ctx.fillStyle = hasBall ? '#FACC15' : '#F8FAFC';
-  ctx.fillText(tagText, p.x, p.y - PLAYER_R - 11);
+  ctx.fillText(tagText, body.x, body.y - pr - 8);
   ctx.restore();
 }
 
-function drawStreetBall(ctx: CanvasRenderingContext2D, b: StreetBall, now: number) {
+function drawStreetBall(
+  ctx: CanvasRenderingContext2D,
+  b: StreetBall,
+  now: number,
+  frame: StreetPerspectiveFrame
+) {
   if (!b.visible) return;
+  const ground = projectWorldToScreen(b.x, b.y, 0, frame);
+  const ballPos = projectWorldToScreen(b.x, b.y, 3, frame);
+  const br = BALL_R * ballPos.unitScale;
+
+  // Ground shadow
   ctx.save();
-  ctx.translate(b.x, b.y);
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.beginPath();
+  ctx.ellipse(ground.x + 1.5, ground.y + 2, br * 0.95, br * 0.56, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(ballPos.x, ballPos.y);
 
   // Fire glow
   if (b.isFire) {
     const pulse = 1 + Math.sin(now * 0.025) * 0.14;
     ctx.fillStyle = 'rgba(249, 115, 22, 0.36)';
     ctx.beginPath();
-    ctx.arc(0, 0, BALL_R * 1.75 * pulse, 0, Math.PI * 2);
+    ctx.arc(0, 0, br * 1.75 * pulse, 0, Math.PI * 2);
     ctx.fill();
   }
-
-  // Shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.beginPath();
-  ctx.ellipse(2, 4, BALL_R, BALL_R * 0.65, 0, 0, Math.PI * 2);
-  ctx.fill();
 
   ctx.rotate(b.spin);
 
   // Street graffiti ball (high contrast neon yellow/white panels)
   ctx.fillStyle = b.isFire ? '#FEF08A' : '#F8FAFC';
   ctx.strokeStyle = b.isFire ? '#EA580C' : '#0F172A';
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = Math.max(1.6, 2.4 * ballPos.unitScale);
   ctx.beginPath();
-  ctx.arc(0, 0, BALL_R, 0, Math.PI * 2);
+  ctx.arc(0, 0, br, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
   ctx.fillStyle = b.isFire ? '#DC2626' : '#0F172A';
   ctx.beginPath();
-  ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
+  ctx.arc(0, 0, br * 0.34, 0, Math.PI * 2);
   ctx.fill();
   for (let i = 0; i < 5; i++) {
     const ang = (i * Math.PI * 2) / 5;
     ctx.beginPath();
-    ctx.arc(Math.cos(ang) * 7.2, Math.sin(ang) * 7.2, 2.3, 0, Math.PI * 2);
+    ctx.arc(Math.cos(ang) * br * 0.68, Math.sin(ang) * br * 0.68, br * 0.22, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -441,6 +730,9 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
   onApplyDeltas,
   onExitToArcadeHub,
   onTournamentFinish,
+  onUpdatePlayerName,
+  onAssignSeat,
+  onEditPlayers,
 }) => {
   const goHome = useGoHome();
   const [phase, setPhase] = useState<MatchPhase>('SETUP');
@@ -473,10 +765,13 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
   useNavigationGuard(isRoundActive, () => setShowExitConfirm(true));
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const logicalSizeRef = useRef<{ w: number; h: number }>({ w: 680, h: 360 });
   const entitiesRef = useRef<StreetPlayerEntity[]>([]);
   const ballsRef = useRef<StreetBall[]>([]);
+  const ballTrailRef = useRef<Array<{ x: number; y: number; fire: boolean; alpha: number }>>([]);
   const cratesRef = useRef<StreetPowerCrate[]>([]);
   const particlesRef = useRef<StreetParticle[]>([]);
+  const ringEffectsRef = useRef<StreetRingEffect[]>([]);
   const bannersRef = useRef<FloatingBanner[]>([]);
 
   const scoresRef = useRef<[number, number]>([0, 0]);
@@ -491,10 +786,16 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
   const wideLeftUntilRef = useRef<number>(0);
   const wideRightUntilRef = useRef<number>(0);
   const springBounceAtRef = useRef<Record<string, number>>({});
+  const goalRippleRef = useRef<{ side: 'left' | 'right'; until: number } | null>(null);
+  const goalFlashUntilRef = useRef<number>(0);
+  const shakeUntilRef = useRef<number>(0);
+  const shakeMagRef = useRef<number>(0);
   const lastHudSyncMsRef = useRef<number>(0);
   const lastHudKeyRef = useRef<string>('');
   const nextCrateAtRef = useRef<number>(0);
   const nextCrateIdRef = useRef<number>(1);
+  const activeBarrierBoxRef = useRef<StreetAABB | null>(null);
+  const lastBounceSoundAtRef = useRef<number>(0);
 
   const joysRef = useRef<Record<number, JoystickState>>({});
   const joyRectCacheRef = useRef<Record<number, DOMRect>>({});
@@ -505,11 +806,11 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
 
   const cornerDefs = React.useMemo(
     () =>
-      getCornerPlacements(players.length).map((placement) => ({
+      resolveCornerPlacements(players).map((placement) => ({
         ...placement,
         teamIdx: (placement.slot.includes('left') ? 0 : 1) as 0 | 1,
       })),
-    [players.length]
+    [players]
   );
 
   const teamThemes = React.useMemo(() => {
@@ -576,8 +877,8 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
   }, []);
 
   const resetPositions = useCallback(
-    (w: number, h: number, keepExtras: boolean) => {
-      const pb = getStreetPitchBounds(w, h, false, false);
+    (keepExtras: boolean) => {
+      const pb = getStreetPitchBounds(false, false);
       const cx = (pb.left + pb.right) / 2;
       const cy = (pb.top + pb.bottom) / 2;
       const pitchW = pb.right - pb.left;
@@ -600,10 +901,17 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
         p.frozenUntil = 0;
         p.fireUntil = 0;
         p.turboUntil = 0;
+        p.kickRecoilUntil = 0;
+        p.kickRecoilDx = 0;
+        p.kickRecoilDy = 0;
       });
 
       wideLeftUntilRef.current = 0;
       wideRightUntilRef.current = 0;
+      ballTrailRef.current = [];
+      ringEffectsRef.current = [];
+      goalRippleRef.current = null;
+      goalFlashUntilRef.current = 0;
       lastHudKeyRef.current = '';
       setActivePowerHud([]);
 
@@ -628,134 +936,145 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
     []
   );
 
-  const initMatch = useCallback(
-    (w: number, h: number) => {
-      const pb = getStreetPitchBounds(w, h, false, false);
-      const cx = (pb.left + pb.right) / 2;
-      const cy = (pb.top + pb.bottom) / 2;
-      const pitchW = pb.right - pb.left;
-      const pitchH = pb.bottom - pb.top;
+  const initMatch = useCallback(() => {
+    const pb = getStreetPitchBounds(false, false);
+    const cx = (pb.left + pb.right) / 2;
+    const cy = (pb.top + pb.bottom) / 2;
+    const pitchW = pb.right - pb.left;
+    const pitchH = pb.bottom - pb.top;
 
-      entitiesRef.current = players.map((p, idx) => {
-        const def = cornerDefs[idx];
-        const theme = ARCADE_COLORS[p.colorId];
-        const teamPlayers = cornerDefs.filter((c) => c.teamIdx === def.teamIdx);
-        const idxInTeam = cornerDefs
-          .slice(0, idx + 1)
-          .filter((c) => c.teamIdx === def.teamIdx).length - 1;
-        const yOff = teamPlayers.length === 1 ? 0 : idxInTeam === 0 ? -pitchH * 0.22 : pitchH * 0.22;
+    entitiesRef.current = players.map((p, idx) => {
+      const def = cornerDefs[idx];
+      const theme = ARCADE_COLORS[p.colorId];
+      const teamPlayers = cornerDefs.filter((c) => c.teamIdx === def.teamIdx);
+      const idxInTeam =
+        cornerDefs.slice(0, idx + 1).filter((c) => c.teamIdx === def.teamIdx).length - 1;
+      const yOff = teamPlayers.length === 1 ? 0 : idxInTeam === 0 ? -pitchH * 0.22 : pitchH * 0.22;
 
-        return {
-          playerIdx: idx,
-          teamIdx: def.teamIdx,
-          slot: def.slot,
-          isTop: def.isTop,
-          name: p.name,
-          hex: theme.hex,
-          darkHex: theme.darkHex,
-          x: def.teamIdx === 0 ? pb.left + pitchW * 0.24 : pb.right - pitchW * 0.24,
-          y: cy + yOff,
-          vx: 0,
-          vy: 0,
-          angle: def.teamIdx === 0 ? 0 : Math.PI,
-          dashUntil: 0,
-          dashVx: 0,
-          dashVy: 0,
-          dashCooldownUntil: 0,
-          stunCooldownUntil: 0,
-          frozenUntil: 0,
-          fireUntil: 0,
-          turboUntil: 0,
-        };
-      });
+      return {
+        playerIdx: idx,
+        teamIdx: def.teamIdx,
+        slot: def.slot,
+        isTop: def.isTop,
+        name: p.name,
+        hex: theme.hex,
+        darkHex: theme.darkHex,
+        x: def.teamIdx === 0 ? pb.left + pitchW * 0.24 : pb.right - pitchW * 0.24,
+        y: cy + yOff,
+        vx: 0,
+        vy: 0,
+        angle: def.teamIdx === 0 ? 0 : Math.PI,
+        dashUntil: 0,
+        dashVx: 0,
+        dashVy: 0,
+        dashCooldownUntil: 0,
+        stunCooldownUntil: 0,
+        frozenUntil: 0,
+        fireUntil: 0,
+        turboUntil: 0,
+        kickRecoilUntil: 0,
+        kickRecoilDx: 0,
+        kickRecoilDy: 0,
+      };
+    });
 
-      ballsRef.current = [
-        {
-          id: 0,
-          x: cx,
-          y: cy,
-          vx: 0,
-          vy: 0,
-          possessorIdx: null,
-          lastTouchIdx: null,
-          spin: 0,
-          isFire: false,
-          goalLocked: false,
-          visible: true,
-          stuckMs: 0,
-        },
-      ];
-      cratesRef.current = [];
-      particlesRef.current = [];
-      bannersRef.current = [];
-      scoresRef.current = [0, 0];
-      matchEndLockRef.current = false;
-      kickoffPendingRef.current = false;
-      wideLeftUntilRef.current = 0;
-      wideRightUntilRef.current = 0;
-      springBounceAtRef.current = {};
-      nextCrateAtRef.current = performance.now() + 5500;
-      setScoreboardText('0 - 0');
-      setGoalBanner(null);
-      setActivePowerNotice(null);
-      setActivePowerHud([]);
-      setSecondsLeft(matchSeconds);
-      setIsDoublePoints(false);
-      setIsGoldenGoal(false);
+    ballsRef.current = [
+      {
+        id: 0,
+        x: cx,
+        y: cy,
+        vx: 0,
+        vy: 0,
+        possessorIdx: null,
+        lastTouchIdx: null,
+        spin: 0,
+        isFire: false,
+        goalLocked: false,
+        visible: true,
+        stuckMs: 0,
+      },
+    ];
+    cratesRef.current = [];
+    particlesRef.current = [];
+    ringEffectsRef.current = [];
+    bannersRef.current = [];
+    ballTrailRef.current = [];
+    goalRippleRef.current = null;
+    goalFlashUntilRef.current = 0;
+    shakeUntilRef.current = 0;
+    shakeMagRef.current = 0;
+    scoresRef.current = [0, 0];
+    matchEndLockRef.current = false;
+    kickoffPendingRef.current = false;
+    wideLeftUntilRef.current = 0;
+    wideRightUntilRef.current = 0;
+    springBounceAtRef.current = {};
+    nextCrateAtRef.current = performance.now() + 5500;
+    setScoreboardText('0 - 0');
+    setGoalBanner(null);
+    setActivePowerNotice(null);
+    setActivePowerHud([]);
+    setSecondsLeft(matchSeconds);
+    setIsDoublePoints(false);
+    setIsGoldenGoal(false);
 
-      const nextJoys: Record<number, JoystickState> = {};
-      players.forEach((_, idx) => {
-        nextJoys[idx] = {
-          dx: 0,
-          dy: 0,
-          kx: 0,
-          ky: 0,
-          active: false,
-          lastValidDx: 0,
-          lastValidDy: 0,
-          lastValidPull: 0,
-        };
-        applyJoyDom(idx, 0, 0, false);
-      });
-      joysRef.current = nextJoys;
-    },
-    [players, cornerDefs, matchSeconds, applyJoyDom]
-  );
+    const nextJoys: Record<number, JoystickState> = {};
+    players.forEach((_, idx) => {
+      nextJoys[idx] = {
+        dx: 0,
+        dy: 0,
+        kx: 0,
+        ky: 0,
+        active: false,
+        lastValidDx: 0,
+        lastValidDy: 0,
+        lastValidPull: 0,
+      };
+      applyJoyDom(idx, 0, 0, false);
+    });
+    joysRef.current = nextJoys;
+  }, [players, cornerDefs, matchSeconds, applyJoyDom]);
 
-  // Sync canvas dimensions
+  // Sync crisp DPR canvas dimensions + logical landscape coordinates
   useEffect(() => {
     if (!isRoundActive) return;
     const syncSize = () => {
       const canvas = canvasRef.current;
       const arena = arenaRef.current;
       if (!canvas || !arena) return;
-      const rect = arena.getBoundingClientRect();
-      const w = Math.max(320, Math.round(isRotatedPortrait ? rect.height : rect.width));
-      const h = Math.max(240, Math.round(isRotatedPortrait ? rect.width : rect.height));
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
+      const w = Math.max(320, Math.round(arena.clientWidth || window.innerWidth));
+      const h = Math.max(240, Math.round(arena.clientHeight || window.innerHeight));
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      logicalSizeRef.current = { w, h };
+
+      const targetBufW = Math.round(w * dpr);
+      const targetBufH = Math.round(h * dpr);
+      if (canvas.width !== targetBufW || canvas.height !== targetBufH) {
+        canvas.width = targetBufW;
+        canvas.height = targetBufH;
       }
       if (entitiesRef.current.length === 0) {
-        initMatch(w, h);
+        initMatch();
       }
     };
     syncSize();
+    const ro = new ResizeObserver(syncSize);
+    if (arenaRef.current) ro.observe(arenaRef.current);
     const raf = requestAnimationFrame(syncSize);
     window.addEventListener('resize', syncSize);
+    window.addEventListener('orientationchange', syncSize);
     return () => {
+      ro.disconnect();
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', syncSize);
+      window.removeEventListener('orientationchange', syncSize);
     };
   }, [isRoundActive, isRotatedPortrait, initMatch]);
 
   // Countdown tick
   useEffect(() => {
     if (phase !== 'COUNTDOWN') return;
-    const canvas = canvasRef.current;
-    if (canvas && canvas.width > 0) {
-      initMatch(canvas.width, canvas.height);
-    }
+    initMatch();
     setCountdownNum(3);
     soundManager.play('tick');
 
@@ -859,17 +1178,46 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
       );
 
       if (heldBall) {
+        // Clamp release origin strictly on owner's side of barriers/obstacles before kicking
+        const wideLeft = wideLeftUntilRef.current > now;
+        const wideRight = wideRightUntilRef.current > now;
+        const pb = getStreetPitchBounds(wideLeft, wideRight);
+        const safePos = resolveSafeCarriedBallPos(
+          p.x,
+          p.y,
+          p.angle,
+          pb,
+          getStreetBumpers(pb),
+          activeBarrierBoxRef.current
+        );
+        heldBall.x = safePos.x;
+        heldBall.y = safePos.y;
+
         // Release-to-kick!
         const hasFire = p.fireUntil > now;
-        const speed = (hasFire ? 780 : 520) + pullFrac * (hasFire ? 420 : 380);
+        const speed = (hasFire ? 880 : 620) + pullFrac * (hasFire ? 450 : 400);
         heldBall.possessorIdx = null;
         heldBall.lastTouchIdx = pIdx;
         heldBall.vx = aimDx * speed;
         heldBall.vy = aimDy * speed;
         heldBall.isFire = hasFire;
         p.stunCooldownUntil = now + 220;
+        p.kickRecoilUntil = now + 130;
+        p.kickRecoilDx = -aimDx;
+        p.kickRecoilDy = -aimDy;
 
-        for (let i = 0; i < (hasFire ? 16 : 8); i++) {
+        ringEffectsRef.current.push({
+          x: heldBall.x,
+          y: heldBall.y,
+          z: 3,
+          r: 8,
+          maxR: hasFire ? 44 : 30,
+          color: hasFire ? '#F97316' : '#FACC15',
+          life: 0.24,
+          maxLife: 0.24,
+        });
+
+        for (let i = 0; i < (hasFire ? 16 : 9); i++) {
           const spread = (Math.random() - 0.5) * 0.9;
           const a = Math.atan2(-aimDy, -aimDx) + spread;
           const sp = 80 + Math.random() * 140;
@@ -885,6 +1233,8 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
           });
         }
 
+        shakeUntilRef.current = now + (hasFire ? 135 : 85);
+        shakeMagRef.current = hasFire ? 5 : 2.6;
         soundManager.play(hasFire ? 'powerup' : 'hit');
         triggerHaptic(hasFire ? 30 : 18);
       } else if (now >= p.dashCooldownUntil) {
@@ -894,6 +1244,30 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
         p.dashVx = aimDx * DASH_SPEED;
         p.dashVy = aimDy * DASH_SPEED;
         p.angle = Math.atan2(aimDy, aimDx);
+        ringEffectsRef.current.push({
+          x: p.x,
+          y: p.y,
+          z: 2,
+          r: 10,
+          maxR: 32,
+          color: p.hex,
+          life: 0.22,
+          maxLife: 0.22,
+        });
+        for (let i = 0; i < 6; i++) {
+          const ang = Math.atan2(-aimDy, -aimDx) + (Math.random() - 0.5) * 0.9;
+          const sp = 60 + Math.random() * 90;
+          particlesRef.current.push({
+            x: p.x,
+            y: p.y,
+            vx: Math.cos(ang) * sp,
+            vy: Math.sin(ang) * sp,
+            color: '#E2E8F0',
+            size: 3.4,
+            life: 0.3,
+            maxLife: 0.3,
+          });
+        }
         soundManager.play('bounce');
         triggerHaptic(14);
       }
@@ -1056,11 +1430,12 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
         return;
       }
 
-      const w = canvas.width;
-      const h = canvas.height;
+      const { w, h } = logicalSizeRef.current;
+      const dpr = Math.max(1, canvas.width / Math.max(1, w));
       const wideLeft = wideLeftUntilRef.current > now;
       const wideRight = wideRightUntilRef.current > now;
-      const pb = getStreetPitchBounds(w, h, wideLeft, wideRight);
+      const pb = getStreetPitchBounds(wideLeft, wideRight);
+      const frame = getStreetPerspectiveFrame(w, h);
       const cx = (pb.left + pb.right) / 2;
       const cy = (pb.top + pb.bottom) / 2;
       const bumpers = getStreetBumpers(pb);
@@ -1077,8 +1452,18 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
       const barrierProgress = barrierActive
         ? Math.min(1, (cyclePhase - 3.5) / 0.35)
         : Math.max(0, 1 - (cyclePhase % 3.5) / 0.3);
-      const barrierHalfH = Math.max(20, Math.min(34, (pb.bottom - pb.top) * 0.12));
-      const barrierHalfW = 7;
+      const barrierHalfH = 54;
+      const barrierHalfW = 9;
+      const barrierBox: StreetAABB | null =
+        barrierActive && barrierProgress > 0.35
+          ? {
+              minX: cx - barrierHalfW,
+              maxX: cx + barrierHalfW,
+              minY: cy - barrierHalfH,
+              maxY: cy + barrierHalfH,
+            }
+          : null;
+      activeBarrierBoxRef.current = barrierBox;
 
       if (phase === 'PLAYING' && now - lastHudSyncMsRef.current >= 200) {
         lastHudSyncMsRef.current = now;
@@ -1231,43 +1616,7 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
 
           p.x += p.vx * dt;
           p.y += p.vy * dt;
-
-          // Keep players cleanly inside asphalt arena
-          p.x = Math.max(pb.left + PLAYER_R, Math.min(pb.right - PLAYER_R, p.x));
-          p.y = Math.max(pb.top + PLAYER_R, Math.min(pb.bottom - PLAYER_R, p.y));
-
-          // Bumper collision for player
-          bumpers.forEach((bm) => {
-            const dx = p.x - bm.x;
-            const dy = p.y - bm.y;
-            const dist = Math.hypot(dx, dy);
-            const minD = PLAYER_R + bm.r;
-            if (dist > 0 && dist < minD) {
-              const nx = dx / dist;
-              const ny = dy / dist;
-              p.x = bm.x + nx * minD;
-              p.y = bm.y + ny * minD;
-            }
-          });
-
-          // Timed mid-pitch street barrier push-out so player is never trapped
-          if (barrierActive && barrierProgress > 0.45) {
-            const bMinX = cx - barrierHalfW - PLAYER_R;
-            const bMaxX = cx + barrierHalfW + PLAYER_R;
-            const bMinY = cy - barrierHalfH - PLAYER_R;
-            const bMaxY = cy + barrierHalfH + PLAYER_R;
-            if (p.x > bMinX && p.x < bMaxX && p.y > bMinY && p.y < bMaxY) {
-              const penLeft = p.x - bMinX;
-              const penRight = bMaxX - p.x;
-              const penTop = p.y - bMinY;
-              const penBot = bMaxY - p.y;
-              const minPen = Math.min(penLeft, penRight, penTop, penBot);
-              if (minPen === penLeft) p.x = bMinX;
-              else if (minPen === penRight) p.x = bMaxX;
-              else if (minPen === penTop) p.y = bMinY;
-              else p.y = bMaxY;
-            }
-          }
+          constrainPlayerToPitch(p, pb, bumpers, barrierBox);
 
           // Power-up crate pickup
           for (let cIdx = cratesRef.current.length - 1; cIdx >= 0; cIdx--) {
@@ -1284,6 +1633,20 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
                 color: meta.color,
                 life: 1.25,
               });
+              for (let k = 0; k < 14; k++) {
+                const a = (k / 14) * Math.PI * 2 + Math.random() * 0.25;
+                const sp = 75 + Math.random() * 145;
+                particlesRef.current.push({
+                  x: crate.x,
+                  y: crate.y,
+                  vx: Math.cos(a) * sp,
+                  vy: Math.sin(a) * sp,
+                  color: k % 3 === 0 ? '#FFFFFF' : meta.color,
+                  size: 3.5 + Math.random() * 2,
+                  life: 0.42,
+                  maxLife: 0.42,
+                });
+              }
               showPowerToast(`${meta.emoji} ${p.name}: ${meta.label}`);
 
               if (crate.type === 'fire_shot') {
@@ -1343,10 +1706,28 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
             }
           }
         }
+        // Re-project bumped players out of walls/bumpers/barriers so bumps never push anyone into obstacles
+        for (const p of entitiesRef.current) {
+          constrainPlayerToPitch(p, pb, bumpers, barrierBox);
+        }
       }
 
       // 4. Ball Physics, Dribbling, Tire Bumpers, Anti-Stuck & Single-Goal Scoring
       if (phase === 'PLAYING' && !matchEndLockRef.current) {
+        const playWallBounce = () => {
+          if (now - lastBounceSoundAtRef.current >= 55) {
+            lastBounceSoundAtRef.current = now;
+            soundManager.play('wallBounce');
+          }
+        };
+
+        const posts = [
+          { x: pb.left, y: cy - pb.leftGoalHalfH },
+          { x: pb.left, y: cy + pb.leftGoalHalfH },
+          { x: pb.right, y: cy - pb.rightGoalHalfH },
+          { x: pb.right, y: cy + pb.rightGoalHalfH },
+        ];
+
         ballsRef.current.forEach((ball) => {
           if (!ball.visible || ball.goalLocked) return;
 
@@ -1355,10 +1736,16 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
             if (!owner || owner.frozenUntil > now) {
               ball.possessorIdx = null;
             } else {
-              const targetX = owner.x + Math.cos(owner.angle) * (PLAYER_R + BALL_R - 1.5);
-              const targetY = owner.y + Math.sin(owner.angle) * (PLAYER_R + BALL_R - 1.5);
-              ball.x = targetX;
-              ball.y = targetY;
+              const safePos = resolveSafeCarriedBallPos(
+                owner.x,
+                owner.y,
+                owner.angle,
+                pb,
+                bumpers,
+                barrierBox
+              );
+              ball.x = safePos.x;
+              ball.y = safePos.y;
               ball.vx = owner.vx;
               ball.vy = owner.vy;
               ball.spin += Math.hypot(owner.vx, owner.vy) * dt * 0.08;
@@ -1366,9 +1753,7 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
               ball.isFire = owner.fireUntil > now;
             }
           } else {
-            // Loose ball
-            ball.x += ball.vx * dt;
-            ball.y += ball.vy * dt;
+            // Sub-stepped loose ball physics prevents tunneling through barriers/posts at high shot speeds
             const drag = Math.pow(0.986, dt * 60);
             ball.vx *= drag;
             ball.vy *= drag;
@@ -1378,6 +1763,18 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
               ball.vy = 0;
             }
             ball.spin += spd * dt * 0.06;
+
+            if (spd > 150) {
+              ballTrailRef.current.push({
+                x: ball.x,
+                y: ball.y,
+                fire: ball.isFire,
+                alpha: ball.isFire ? 0.65 : 0.38,
+              });
+              if (ballTrailRef.current.length > 14) {
+                ballTrailRef.current.shift();
+              }
+            }
 
             if (ball.isFire && spd > 180 && Math.random() < 0.85) {
               particlesRef.current.push({
@@ -1392,23 +1789,205 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
               });
             }
 
-            // Pick up loose ball
+            const subSteps = Math.max(1, Math.min(12, Math.ceil((spd * dt) / (BALL_R * 0.4))));
+            const subDt = dt / subSteps;
+
+            for (let stepIdx = 0; stepIdx < subSteps; stepIdx++) {
+              ball.x += ball.vx * subDt;
+              ball.y += ball.vy * subDt;
+
+              // Spring Bounce Pads (angled mid-sideline catapults)
+              for (const pad of springPads) {
+                const nearX = Math.abs(ball.x - pad.x) <= pad.w * 0.5 + BALL_R * 0.65;
+                const hitTop = pad.normalY === 1 && ball.y - BALL_R <= pad.y + pad.h * 0.5;
+                const hitBot = pad.normalY === -1 && ball.y + BALL_R >= pad.y - pad.h * 0.5;
+                if (nearX && (hitTop || hitBot)) {
+                  ball.y =
+                    pad.normalY === 1
+                      ? pad.y + pad.h * 0.5 + BALL_R
+                      : pad.y - pad.h * 0.5 - BALL_R;
+                  const offsetFrac = (ball.x - pad.x) / Math.max(1, pad.w * 0.5);
+                  ball.vx = Math.max(-520, Math.min(520, ball.vx * 1.08 + offsetFrac * 180));
+                  ball.vy =
+                    pad.normalY * Math.max(360, Math.min(580, Math.abs(ball.vy) * 1.28 + 140));
+                  springBounceAtRef.current[pad.id] = now;
+                  soundManager.play('bounce');
+                  for (let k = 0; k < 7; k++) {
+                    particlesRef.current.push({
+                      x: ball.x,
+                      y: pad.y,
+                      vx: (Math.random() - 0.5) * 180,
+                      vy: pad.normalY * (60 + Math.random() * 140),
+                      color: '#FACC15',
+                      size: 3.5,
+                      life: 0.35,
+                      maxLife: 0.35,
+                    });
+                  }
+                }
+              }
+
+              // Timed Mid-Pitch Street Barrier exact circle-vs-AABB resolution + normal reflection
+              if (barrierBox) {
+                const res = resolveCircleAABB(ball.x, ball.y, BALL_R, barrierBox);
+                if (res.hit) {
+                  ball.x = res.x;
+                  ball.y = res.y;
+                  const dot = ball.vx * res.nx + ball.vy * res.ny;
+                  if (dot < 0) {
+                    ball.vx = (ball.vx - 2 * dot * res.nx) * 0.9;
+                    ball.vy = (ball.vy - 2 * dot * res.ny) * 0.9;
+                    playWallBounce();
+                  }
+                }
+              }
+
+              // Top / bottom wall bounce
+              if (ball.y - BALL_R <= pb.top) {
+                ball.y = pb.top + BALL_R;
+                ball.vy = Math.abs(ball.vy) * 0.85;
+                playWallBounce();
+              } else if (ball.y + BALL_R >= pb.bottom) {
+                ball.y = pb.bottom - BALL_R;
+                ball.vy = -Math.abs(ball.vy) * 0.85;
+                playWallBounce();
+              }
+
+              // Tire bumper bounce
+              for (const bm of bumpers) {
+                const dx = ball.x - bm.x;
+                const dy = ball.y - bm.y;
+                const d = Math.hypot(dx, dy);
+                const minD = BALL_R + bm.r;
+                if (d < minD) {
+                  const nx = d > 1e-5 ? dx / d : 1;
+                  const ny = d > 1e-5 ? dy / d : 0;
+                  ball.x = bm.x + nx * minD;
+                  ball.y = bm.y + ny * minD;
+                  const dot = ball.vx * nx + ball.vy * ny;
+                  if (dot < 0) {
+                    ball.vx = (ball.vx - 2 * dot * nx) * 0.94 + nx * 95;
+                    ball.vy = (ball.vy - 2 * dot * ny) * 0.94 + ny * 95;
+                    playWallBounce();
+                  }
+                }
+              }
+
+              // Goal posts collision
+              for (const pt of posts) {
+                const dx = ball.x - pt.x;
+                const dy = ball.y - pt.y;
+                const d = Math.hypot(dx, dy);
+                const minD = BALL_R + POST_R;
+                if (d < minD) {
+                  const nx = d > 1e-5 ? dx / d : 0;
+                  const ny = d > 1e-5 ? dy / d : 1;
+                  ball.x = pt.x + nx * minD;
+                  ball.y = pt.y + ny * minD;
+                  const dot = ball.vx * nx + ball.vy * ny;
+                  if (dot < 0) {
+                    ball.vx = (ball.vx - 2 * dot * nx) * 0.84;
+                    ball.vy = (ball.vy - 2 * dot * ny) * 0.84;
+                    ringEffectsRef.current.push({
+                      x: pt.x,
+                      y: pt.y,
+                      z: 4,
+                      r: 6,
+                      maxR: 32,
+                      color: '#FDE047',
+                      life: 0.24,
+                      maxLife: 0.24,
+                    });
+                    for (let si = 0; si < 9; si++) {
+                      const ang = Math.atan2(ny, nx) + (Math.random() - 0.5) * 1.4;
+                      const sp = 90 + Math.random() * 140;
+                      particlesRef.current.push({
+                        x: pt.x + nx * POST_R,
+                        y: pt.y + ny * POST_R,
+                        vx: Math.cos(ang) * sp,
+                        vy: Math.sin(ang) * sp,
+                        color: si % 2 === 0 ? '#FEF08A' : '#FFFFFF',
+                        size: 3.6,
+                        life: 0.34,
+                        maxLife: 0.34,
+                      });
+                    }
+                    shakeUntilRef.current = Math.max(shakeUntilRef.current, now + 80);
+                    shakeMagRef.current = Math.max(shakeMagRef.current, 3);
+                    playWallBounce();
+                    triggerHaptic(16);
+                  }
+                }
+              }
+
+              // Left/Right side walls outside goal mouth + side-net containment inside goal throat
+              const inLeftMouth = Math.abs(ball.y - cy) <= pb.leftGoalHalfH - POST_R * 0.35;
+              const inRightMouth = Math.abs(ball.y - cy) <= pb.rightGoalHalfH - POST_R * 0.35;
+
+              if (ball.x - BALL_R <= pb.left && !inLeftMouth) {
+                ball.x = pb.left + BALL_R;
+                ball.vx = Math.abs(ball.vx) * 0.85;
+                playWallBounce();
+              } else if (ball.x < pb.left) {
+                const topNet = cy - pb.leftGoalHalfH + BALL_R * 0.65;
+                const botNet = cy + pb.leftGoalHalfH - BALL_R * 0.65;
+                if (ball.y < topNet) {
+                  ball.y = topNet;
+                  ball.vy = Math.abs(ball.vy) * 0.75;
+                } else if (ball.y > botNet) {
+                  ball.y = botNet;
+                  ball.vy = -Math.abs(ball.vy) * 0.75;
+                }
+              }
+
+              if (ball.x + BALL_R >= pb.right && !inRightMouth) {
+                ball.x = pb.right - BALL_R;
+                ball.vx = -Math.abs(ball.vx) * 0.85;
+                playWallBounce();
+              } else if (ball.x > pb.right) {
+                const topNet = cy - pb.rightGoalHalfH + BALL_R * 0.65;
+                const botNet = cy + pb.rightGoalHalfH - BALL_R * 0.65;
+                if (ball.y < topNet) {
+                  ball.y = topNet;
+                  ball.vy = Math.abs(ball.vy) * 0.75;
+                } else if (ball.y > botNet) {
+                  ball.y = botNet;
+                  ball.vy = -Math.abs(ball.vy) * 0.75;
+                }
+              }
+
+              // Stop sub-stepping early if ball has fully crossed goal line
+              const inLeftGoalStep = Math.abs(ball.y - cy) <= pb.leftGoalHalfH - POST_R * 0.3;
+              const inRightGoalStep = Math.abs(ball.y - cy) <= pb.rightGoalHalfH - POST_R * 0.3;
+              if (
+                (ball.x + BALL_R <= pb.left && inLeftGoalStep) ||
+                (ball.x - BALL_R >= pb.right && inRightGoalStep)
+              ) {
+                break;
+              }
+            }
+
+            // Pick up loose ball (only if no barrier blocks the owner->ball line)
+            const curSpd = Math.hypot(ball.vx, ball.vy);
             entitiesRef.current.forEach((p, pIdx) => {
+              if (ball.possessorIdx !== null) return;
               if (p.stunCooldownUntil > now || p.frozenUntil > now) return;
-              // Allow another ball only if player doesn't already carry one
               const alreadyCarrying = ballsRef.current.some(
                 (other) => other.visible && other.possessorIdx === pIdx
               );
               if (alreadyCarrying) return;
               const d = Math.hypot(ball.x - p.x, ball.y - p.y);
               if (d <= PLAYER_R + BALL_R + 3) {
-                if (ball.isFire && spd > 560 && ball.lastTouchIdx !== pIdx) {
-                  // Fire shot deflects defender & rebounds slightly instead of instant trap
+                if (barrierBox && segmentIntersectsAABB(p.x, p.y, ball.x, ball.y, barrierBox)) {
+                  return;
+                }
+                if (ball.isFire && curSpd > 560 && ball.lastTouchIdx !== pIdx) {
                   p.stunCooldownUntil = now + 450;
                   const nx = (p.x - ball.x) / Math.max(1, d);
                   const ny = (p.y - ball.y) / Math.max(1, d);
                   p.x += nx * 10;
                   p.y += ny * 10;
+                  constrainPlayerToPitch(p, pb, bumpers, barrierBox);
                   ball.vx *= -0.55;
                   ball.vy *= -0.55;
                   soundManager.play('hit');
@@ -1420,135 +1999,11 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
               }
             });
 
-            // Spring Bounce Pads (angled mid-sideline catapults)
-            springPads.forEach((pad) => {
-              const nearX = Math.abs(ball.x - pad.x) <= pad.w * 0.5 + BALL_R * 0.65;
-              const hitTop = pad.normalY === 1 && ball.y - BALL_R <= pad.y + pad.h * 0.5;
-              const hitBot = pad.normalY === -1 && ball.y + BALL_R >= pad.y - pad.h * 0.5;
-              if (nearX && (hitTop || hitBot)) {
-                ball.y = pad.normalY === 1 ? pad.y + pad.h * 0.5 + BALL_R : pad.y - pad.h * 0.5 - BALL_R;
-                const offsetFrac = (ball.x - pad.x) / Math.max(1, pad.w * 0.5);
-                ball.vx = Math.max(-520, Math.min(520, ball.vx * 1.08 + offsetFrac * 180));
-                ball.vy = pad.normalY * Math.max(360, Math.min(580, Math.abs(ball.vy) * 1.28 + 140));
-                springBounceAtRef.current[pad.id] = now;
-                soundManager.play('bounce');
-                for (let k = 0; k < 7; k++) {
-                  particlesRef.current.push({
-                    x: ball.x,
-                    y: pad.y,
-                    vx: (Math.random() - 0.5) * 180,
-                    vy: pad.normalY * (60 + Math.random() * 140),
-                    color: '#FACC15',
-                    size: 3.5,
-                    life: 0.35,
-                    maxLife: 0.35,
-                  });
-                }
-              }
-            });
-
-            // Timed Mid-Pitch Street Barrier deflection when UP
-            if (barrierActive && barrierProgress > 0.45) {
-              const bMinX = cx - barrierHalfW - BALL_R;
-              const bMaxX = cx + barrierHalfW + BALL_R;
-              const bMinY = cy - barrierHalfH - BALL_R;
-              const bMaxY = cy + barrierHalfH + BALL_R;
-              if (ball.x > bMinX && ball.x < bMaxX && ball.y > bMinY && ball.y < bMaxY) {
-                const penLeft = ball.x - bMinX;
-                const penRight = bMaxX - ball.x;
-                const penTop = ball.y - bMinY;
-                const penBot = bMaxY - ball.y;
-                const minPen = Math.min(penLeft, penRight, penTop, penBot);
-                if (minPen === penLeft) {
-                  ball.x = bMinX;
-                  ball.vx = -Math.abs(ball.vx) * 0.9;
-                } else if (minPen === penRight) {
-                  ball.x = bMaxX;
-                  ball.vx = Math.abs(ball.vx) * 0.9;
-                } else if (minPen === penTop) {
-                  ball.y = bMinY;
-                  ball.vy = -Math.abs(ball.vy) * 0.9;
-                } else {
-                  ball.y = bMaxY;
-                  ball.vy = Math.abs(ball.vy) * 0.9;
-                }
-                soundManager.play('wallBounce');
-              }
-            }
-
-            // Top / bottom wall bounce
-            if (ball.y - BALL_R <= pb.top) {
-              ball.y = pb.top + BALL_R;
-              ball.vy = Math.abs(ball.vy) * 0.85;
-              soundManager.play('wallBounce');
-            } else if (ball.y + BALL_R >= pb.bottom) {
-              ball.y = pb.bottom - BALL_R;
-              ball.vy = -Math.abs(ball.vy) * 0.85;
-              soundManager.play('wallBounce');
-            }
-
-            // Tire bumper bounce
-            bumpers.forEach((bm) => {
-              const dx = ball.x - bm.x;
-              const dy = ball.y - bm.y;
-              const d = Math.hypot(dx, dy);
-              const minD = BALL_R + bm.r;
-              if (d > 0 && d < minD) {
-                const nx = dx / d;
-                const ny = dy / d;
-                ball.x = bm.x + nx * minD;
-                ball.y = bm.y + ny * minD;
-                const dot = ball.vx * nx + ball.vy * ny;
-                ball.vx = (ball.vx - 2 * dot * nx) * 0.94 + nx * 95;
-                ball.vy = (ball.vy - 2 * dot * ny) * 0.94 + ny * 95;
-                soundManager.play('wallBounce');
-              }
-            });
-
-            // Goal posts collision
-            const posts = [
-              { x: pb.left, y: cy - pb.leftGoalHalfH },
-              { x: pb.left, y: cy + pb.leftGoalHalfH },
-              { x: pb.right, y: cy - pb.rightGoalHalfH },
-              { x: pb.right, y: cy + pb.rightGoalHalfH },
-            ];
-            posts.forEach((pt) => {
-              const dx = ball.x - pt.x;
-              const dy = ball.y - pt.y;
-              const d = Math.hypot(dx, dy);
-              const minD = BALL_R + POST_R;
-              if (d > 0 && d < minD) {
-                const nx = dx / d;
-                const ny = dy / d;
-                ball.x = pt.x + nx * minD;
-                ball.y = pt.y + ny * minD;
-                const dot = ball.vx * nx + ball.vy * ny;
-                ball.vx = (ball.vx - 2 * dot * nx) * 0.82;
-                ball.vy = (ball.vy - 2 * dot * ny) * 0.82;
-                soundManager.play('wallBounce');
-              }
-            });
-
-            // Left/Right side walls outside goal mouth
-            const inLeftMouth = Math.abs(ball.y - cy) <= pb.leftGoalHalfH - BALL_R * 0.35;
-            const inRightMouth = Math.abs(ball.y - cy) <= pb.rightGoalHalfH - BALL_R * 0.35;
-
-            if (ball.x - BALL_R <= pb.left && !inLeftMouth) {
-              ball.x = pb.left + BALL_R;
-              ball.vx = Math.abs(ball.vx) * 0.85;
-              soundManager.play('wallBounce');
-            }
-            if (ball.x + BALL_R >= pb.right && !inRightMouth) {
-              ball.x = pb.right - BALL_R;
-              ball.vx = -Math.abs(ball.vx) * 0.85;
-              soundManager.play('wallBounce');
-            }
-
             // Anti-stuck safeguard in corners/bumpers
             const nearCorner =
               (ball.x < pb.left + 26 || ball.x > pb.right - 26) &&
               (ball.y < pb.top + 26 || ball.y > pb.bottom - 26);
-            if (spd < 14 && nearCorner) {
+            if (curSpd < 14 && nearCorner) {
               ball.stuckMs += dt * 1000;
               if (ball.stuckMs > 1500) {
                 const toC = Math.atan2(cy - ball.y, cx - ball.x);
@@ -1561,9 +2016,9 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
             }
           }
 
-          // Goal line crossing check (single-goal lock per ball!)
-          const inLeftMouthNow = Math.abs(ball.y - cy) <= pb.leftGoalHalfH;
-          const inRightMouthNow = Math.abs(ball.y - cy) <= pb.rightGoalHalfH;
+          // Goal line crossing check (ball must fully cross inside tighter posts!)
+          const inLeftMouthNow = Math.abs(ball.y - cy) <= pb.leftGoalHalfH - POST_R * 0.3;
+          const inRightMouthNow = Math.abs(ball.y - cy) <= pb.rightGoalHalfH - POST_R * 0.3;
           let scoringTeam: 0 | 1 | null = null;
           if (ball.x + BALL_R <= pb.left && inLeftMouthNow) {
             scoringTeam = 1; // Right team scored in left goal
@@ -1591,6 +2046,37 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
               recordSoccerGoal(players[scorerEntity.playerIdx].id);
             }
 
+            const goalLineX = scoringTeam === 1 ? pb.left : pb.right;
+            const scorerHex = scoringTeam === 0 ? teamThemes.left.hex : teamThemes.right.hex;
+            ringEffectsRef.current.push(
+              {
+                x: goalLineX,
+                y: ball.y,
+                z: 4,
+                r: 10,
+                maxR: 72,
+                color: '#FACC15',
+                life: 0.42,
+                maxLife: 0.42,
+              },
+              {
+                x: goalLineX,
+                y: ball.y,
+                z: 4,
+                r: 6,
+                maxR: 52,
+                color: scorerHex,
+                life: 0.34,
+                maxLife: 0.34,
+              }
+            );
+            goalRippleRef.current = {
+              side: scoringTeam === 1 ? 'left' : 'right',
+              until: now + 650,
+            };
+            goalFlashUntilRef.current = now + 220;
+            shakeUntilRef.current = now + 260;
+            shakeMagRef.current = 7;
             soundManager.play('goal');
             triggerHaptic(55);
 
@@ -1629,9 +2115,8 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
               kickoffPendingRef.current = true;
               kickoffTimerRef.current = window.setTimeout(() => {
                 kickoffPendingRef.current = false;
-                const cNow = canvasRef.current;
-                if (cNow && !matchEndLockRef.current) {
-                  resetPositions(cNow.width, cNow.height, false);
+                if (!matchEndLockRef.current) {
+                  resetPositions(false);
                 }
               }, 1050);
             }
@@ -1639,12 +2124,21 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
         });
       }
 
-      // 5. Update particles & banners
+      // 5. Update trails, particles & banners
+      ballTrailRef.current = ballTrailRef.current
+        .map((t) => ({ ...t, alpha: t.alpha - dt * 2.2 }))
+        .filter((t) => t.alpha > 0.03);
       particlesRef.current = particlesRef.current.filter((pt) => {
         pt.x += pt.vx * dt;
         pt.y += pt.vy * dt;
         pt.life -= dt;
         return pt.life > 0;
+      });
+      ringEffectsRef.current = ringEffectsRef.current.filter((rg) => {
+        rg.life -= dt;
+        const progress = 1 - Math.max(0, rg.life / rg.maxLife);
+        rg.r = 6 + (rg.maxR - 6) * progress;
+        return rg.life > 0;
       });
       bannersRef.current = bannersRef.current.filter((bn) => {
         bn.y -= 26 * dt;
@@ -1652,222 +2146,604 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
         return bn.life > 0;
       });
 
-      // ======================== DRAW STREET ASPHALT ARENA ========================
-      // Asphalt dark base
-      ctx.fillStyle = '#0F172A';
-      ctx.fillRect(0, 0, w, h);
+      // ======================== DRAW COMPLETE 2.5D STREET ARENA ========================
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // Asphalt textured court
-      const asphaltGrad = ctx.createLinearGradient(0, pb.top, 0, pb.bottom);
-      asphaltGrad.addColorStop(0, '#1E293B');
-      asphaltGrad.addColorStop(0.5, '#263348');
-      asphaltGrad.addColorStop(1, '#1E293B');
+      if (now < shakeUntilRef.current) {
+        const frac = Math.max(0, (shakeUntilRef.current - now) / 260);
+        const mag = shakeMagRef.current * frac;
+        ctx.translate((Math.random() - 0.5) * 2 * mag, (Math.random() - 0.5) * 2 * mag);
+      }
+
+      const proj = (wx: number, wy: number, wz = 0) => projectWorldToScreen(wx, wy, wz, frame);
+
+      // Night street backdrop
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+      bgGrad.addColorStop(0, '#070D19');
+      bgGrad.addColorStop(0.55, '#0F172A');
+      bgGrad.addColorStop(1, '#09101E');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(-16, -16, w + 32, h + 32);
+
+      // Court 4 ground corners in perspective
+      const cTL = proj(0, 0, 0);
+      const cTR = proj(WORLD_W, 0, 0);
+      const cBR = proj(WORLD_W, WORLD_H, 0);
+      const cBL = proj(0, WORLD_H, 0);
+
+      // Outer Sidewalk Apron Frame around the entire pitch + goals (completely inside viewport!)
+      const apronMarginX = WORLD_GOAL_DEPTH + 18;
+      const aTL = proj(-apronMarginX, -14, 0);
+      const aTR = proj(WORLD_W + apronMarginX, -14, 0);
+      const aBR = proj(WORLD_W + apronMarginX, WORLD_H + 14, 0);
+      const aBL = proj(-apronMarginX, WORLD_H + 14, 0);
+
+      ctx.fillStyle = '#162033';
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(aTL.x, aTL.y);
+      ctx.lineTo(aTR.x, aTR.y);
+      ctx.lineTo(aBR.x, aBR.y);
+      ctx.lineTo(aBL.x, aBL.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Sidewalk expansion joint lines along the outer apron
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx <= WORLD_W; gx += 160) {
+        const t1 = proj(gx, -14, 0);
+        const t2 = proj(gx, 0, 0);
+        const b1 = proj(gx, WORLD_H, 0);
+        const b2 = proj(gx, WORLD_H + 14, 0);
+        ctx.beginPath();
+        ctx.moveTo(t1.x, t1.y);
+        ctx.lineTo(t2.x, t2.y);
+        ctx.moveTo(b1.x, b1.y);
+        ctx.lineTo(b2.x, b2.y);
+        ctx.stroke();
+      }
+
+      // Far Concrete Back Wall rising above the far touchline (strictly inside frame.farY - wallHeightPx!)
+      const wallTopY = frame.farY - frame.wallHeightPx;
+      ctx.fillStyle = '#1E293B';
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(aTL.x, aTL.y);
+      ctx.lineTo(aTL.x, wallTopY);
+      ctx.lineTo(aTR.x, wallTopY);
+      ctx.lineTo(aTR.x, aTR.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Street curb hazard chevrons along far wall base
+      const wallSteps = 14;
+      for (let i = 0; i < wallSteps; i++) {
+        const x1 = cTL.x + (i / wallSteps) * (cTR.x - cTL.x);
+        const x2 = cTL.x + ((i + 0.55) / wallSteps) * (cTR.x - cTL.x);
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(250, 204, 21, 0.45)' : 'rgba(249, 115, 22, 0.35)';
+        ctx.fillRect(x1, cTL.y - 6, x2 - x1, 4);
+      }
+
+      // Chain-link fence posts along far wall top
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(aTL.x, wallTopY + 5);
+      ctx.lineTo(aTR.x, wallTopY + 5);
+      ctx.stroke();
+      for (let i = 0; i <= 10; i++) {
+        const px = aTL.x + (i / 10) * (aTR.x - aTL.x);
+        ctx.beginPath();
+        ctx.moveTo(px, wallTopY);
+        ctx.lineTo(px, cTL.y - 3);
+        ctx.stroke();
+      }
+
+      // Warm corner streetlamp glow cones over far corners (clipped cleanly inside outer slab)
+      for (const lampX of [cTL.x + 28, cTR.x - 28]) {
+        const lampGrad = ctx.createRadialGradient(lampX, wallTopY + 4, 4, lampX, wallTopY + 34, 88);
+        lampGrad.addColorStop(0, 'rgba(253, 224, 71, 0.22)');
+        lampGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = lampGrad;
+        ctx.beginPath();
+        ctx.arc(lampX, wallTopY + 26, 88, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Front Beveled Curb Slab Lip below near touchline (3D platform thickness!)
+      ctx.fillStyle = '#0B1324';
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(aBL.x, aBL.y);
+      ctx.lineTo(aBR.x, aBR.y);
+      ctx.lineTo(aBR.x, aBR.y + frame.curbDepthPx);
+      ctx.lineTo(aBL.x, aBL.y + frame.curbDepthPx);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Asphalt Court Surface (complete 4-corner perspective trapezoid)
+      const asphaltGrad = ctx.createLinearGradient(0, cTL.y, 0, cBL.y);
+      asphaltGrad.addColorStop(0, '#1B2638');
+      asphaltGrad.addColorStop(0.5, '#27354A');
+      asphaltGrad.addColorStop(1, '#1F2C40');
       ctx.fillStyle = asphaltGrad;
       ctx.beginPath();
-      ctx.roundRect(pb.left, pb.top, pb.right - pb.left, pb.bottom - pb.top, 12);
+      ctx.moveTo(cTL.x, cTL.y);
+      ctx.lineTo(cTR.x, cTR.y);
+      ctx.lineTo(cBR.x, cBR.y);
+      ctx.lineTo(cBL.x, cBL.y);
+      ctx.closePath();
       ctx.fill();
 
-      // Street asphalt crack & curb stripes
+      // Perspective-aligned diagonal asphalt street wear lines clipped cleanly to pitch polygon
       ctx.save();
-      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-      ctx.lineWidth = 1.5;
-      for (let sx = pb.left + 40; sx < pb.right; sx += 52) {
+      ctx.beginPath();
+      ctx.moveTo(cTL.x, cTL.y);
+      ctx.lineTo(cTR.x, cTR.y);
+      ctx.lineTo(cBR.x, cBR.y);
+      ctx.lineTo(cBL.x, cBL.y);
+      ctx.closePath();
+      ctx.clip();
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.045)';
+      ctx.lineWidth = 1.6;
+      for (let sx = 60; sx < WORLD_W; sx += 72) {
+        const sTop = proj(sx, 0, 0);
+        const sBot = proj(sx - 44, WORLD_H, 0);
         ctx.beginPath();
-        ctx.moveTo(sx, pb.top);
-        ctx.lineTo(sx - 18, pb.bottom);
+        ctx.moveTo(sTop.x, sTop.y);
+        ctx.lineTo(sBot.x, sBot.y);
         ctx.stroke();
+      }
+
+      // Alternating subtle perspective asphalt mowing/tar bands
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.018)';
+      for (let b = 0; b < 8; b += 2) {
+        const xA = (b / 8) * WORLD_W;
+        const xB = ((b + 1) / 8) * WORLD_W;
+        const p1 = proj(xA, 0, 0);
+        const p2 = proj(xB, 0, 0);
+        const p3 = proj(xB, WORLD_H, 0);
+        const p4 = proj(xA, WORLD_H, 0);
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.lineTo(p3.x, p3.y);
+        ctx.lineTo(p4.x, p4.y);
+        ctx.closePath();
+        ctx.fill();
       }
       ctx.restore();
 
-      // Double-points neon border pulse
+      // Double-points neon outer pitch border (complete 4-sided chalk perimeter)
       ctx.strokeStyle =
-        doubleActiveNow || isGoldenGoal ? '#F97316' : 'rgba(250, 204, 21, 0.72)';
-      ctx.lineWidth = doubleActiveNow || isGoldenGoal ? 4.5 : 3;
+        doubleActiveNow || isGoldenGoal ? '#F97316' : 'rgba(250, 204, 21, 0.78)';
+      ctx.lineWidth = doubleActiveNow || isGoldenGoal ? 4 : 3;
       ctx.beginPath();
-      ctx.roundRect(pb.left, pb.top, pb.right - pb.left, pb.bottom - pb.top, 12);
+      ctx.moveTo(cTL.x, cTL.y);
+      ctx.lineTo(cTR.x, cTR.y);
+      ctx.lineTo(cBR.x, cBR.y);
+      ctx.lineTo(cBL.x, cBL.y);
+      ctx.closePath();
       ctx.stroke();
 
-      // Neon chalk midfield line + center circle
-      ctx.strokeStyle = 'rgba(248, 250, 252, 0.52)';
-      ctx.lineWidth = 2.5;
-      ctx.setLineDash([10, 7]);
+      // Neon chalk midfield line
+      const midTop = proj(WORLD_CX, 0, 0);
+      const midBot = proj(WORLD_CX, WORLD_H, 0);
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.56)';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([8, 6]);
       ctx.beginPath();
-      ctx.moveTo(cx, pb.top);
-      ctx.lineTo(cx, pb.bottom);
+      ctx.moveTo(midTop.x, midTop.y);
+      ctx.lineTo(midBot.x, midBot.y);
       ctx.stroke();
       ctx.setLineDash([]);
 
+      // Perspective-projected center circle
       ctx.beginPath();
-      ctx.arc(cx, cy, Math.min(54, (pb.bottom - pb.top) * 0.22), 0, Math.PI * 2);
+      const centerCircleR = 76;
+      for (let i = 0; i <= 36; i++) {
+        const a = (i / 36) * Math.PI * 2;
+        const pt = proj(WORLD_CX + Math.cos(a) * centerCircleR, WORLD_CY + Math.sin(a) * centerCircleR, 0);
+        if (i === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.closePath();
       ctx.stroke();
 
+      // Left & Right perspective penalty boxes (proportional to tighter goals)
+      const penW = 94;
+      const penHalfH = 92;
+      for (const isLeft of [true, false]) {
+        const xInner = isLeft ? penW : WORLD_W - penW;
+        const xLine = isLeft ? 0 : WORLD_W;
+        const p1 = proj(xLine, WORLD_CY - penHalfH, 0);
+        const p2 = proj(xInner, WORLD_CY - penHalfH, 0);
+        const p3 = proj(xInner, WORLD_CY + penHalfH, 0);
+        const p4 = proj(xLine, WORLD_CY + penHalfH, 0);
+        ctx.strokeStyle = 'rgba(248, 250, 252, 0.36)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.lineTo(p3.x, p3.y);
+        ctx.lineTo(p4.x, p4.y);
+        ctx.stroke();
+      }
+
+      // Corner quarter-arcs on all 4 corners
+      const cornerArcR = 26;
+      const corners = [
+        { cx: 0, cy: 0, start: 0, end: Math.PI / 2 },
+        { cx: WORLD_W, cy: 0, start: Math.PI / 2, end: Math.PI },
+        { cx: WORLD_W, cy: WORLD_H, start: Math.PI, end: Math.PI * 1.5 },
+        { cx: 0, cy: WORLD_H, start: Math.PI * 1.5, end: Math.PI * 2 },
+      ];
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.52)';
+      ctx.lineWidth = 2;
+      for (const c of corners) {
+        ctx.beginPath();
+        for (let i = 0; i <= 10; i++) {
+          const a = c.start + (i / 10) * (c.end - c.start);
+          const pt = proj(c.cx + Math.cos(a) * cornerArcR, c.cy + Math.sin(a) * cornerArcR, 0);
+          if (i === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.stroke();
+      }
+
       // Street graffiti center watermark
+      const midCenter = proj(WORLD_CX, WORLD_CY, 0);
       ctx.save();
-      ctx.font = '900 18px Cairo, sans-serif';
+      ctx.font = `900 ${Math.max(13, Math.round(18 * midCenter.depthScale))}px Cairo, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(255,255,255,0.09)';
-      ctx.fillText('STREET SOCCER', cx, cy);
+      ctx.fillText('STREET SOCCER', midCenter.x, midCenter.y);
       ctx.restore();
 
-      // Goals (street chain-link look)
-      const drawStreetGoal = (side: 'left' | 'right', halfH: number, colorHex: string, widened: boolean) => {
-        const gx = side === 'left' ? pb.left - pb.goalDepth : pb.right;
-        const gy = cy - halfH;
-        const gw = pb.goalDepth;
-        const gh = halfH * 2;
+      // Spring / Bounce Pads on midfield touchlines (projected in perspective)
+      springPads.forEach((pad) => {
+        const hitAgo = now - (springBounceAtRef.current[pad.id] ?? 0);
+        const recoil = hitAgo < 240 ? Math.sin((hitAgo / 240) * Math.PI) * 7 : 0;
+        const padCenterY = pad.y + pad.normalY * recoil;
+        const tl = proj(pad.x - pad.w * 0.5, padCenterY - pad.h * 0.5, 4);
+        const tr = proj(pad.x + pad.w * 0.5, padCenterY - pad.h * 0.5, 4);
+        const br = proj(pad.x + pad.w * 0.5, padCenterY + pad.h * 0.5, 4);
+        const bl = proj(pad.x - pad.w * 0.5, padCenterY + pad.h * 0.5, 4);
 
-        ctx.fillStyle = widened ? 'rgba(34, 197, 94, 0.22)' : 'rgba(15, 23, 42, 0.72)';
-        ctx.fillRect(gx, gy, gw, gh);
+        ctx.save();
+        ctx.fillStyle = hitAgo < 200 ? '#FDE047' : '#F97316';
+        ctx.strokeStyle = '#0F172A';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(tl.x, tl.y);
+        ctx.lineTo(tr.x, tr.y);
+        ctx.lineTo(br.x, br.y);
+        ctx.lineTo(bl.x, bl.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1.8;
+        for (let sx = -pad.w * 0.3; sx <= pad.w * 0.3; sx += 16) {
+          const pL = proj(pad.x + sx - 5, padCenterY - 3 * pad.normalY, 4);
+          const pM = proj(pad.x + sx, padCenterY + 3 * pad.normalY, 4);
+          const pR = proj(pad.x + sx + 5, padCenterY - 3 * pad.normalY, 4);
+          ctx.beginPath();
+          ctx.moveTo(pL.x, pL.y);
+          ctx.lineTo(pM.x, pM.y);
+          ctx.lineTo(pR.x, pR.y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      });
+
+      // Complete 3D Perspective Street Goals (with back frame, roof, side nets, and dynamic score ripple)
+      const drawStreetGoal3D = (
+        side: 'left' | 'right',
+        halfH: number,
+        colorHex: string,
+        widened: boolean
+      ) => {
+        const rippleActive =
+          goalRippleRef.current?.side === side && now < goalRippleRef.current.until;
+        const rippleFrac =
+          rippleActive && goalRippleRef.current
+            ? (goalRippleRef.current.until - now) / 650
+            : 0;
+        const netPull = rippleActive
+          ? Math.sin((1 - rippleFrac) * Math.PI * 5) * 10 * rippleFrac
+          : 0;
+
+        const frontX = side === 'left' ? 0 : WORLD_W;
+        const backX =
+          side === 'left'
+            ? -WORLD_GOAL_DEPTH - Math.abs(netPull)
+            : WORLD_W + WORLD_GOAL_DEPTH + Math.abs(netPull);
+        const topY = WORLD_CY - halfH;
+        const botY = WORLD_CY + halfH;
+        const goalH3D = 22;
+
+        const fTopG = proj(frontX, topY, 0);
+        const fBotG = proj(frontX, botY, 0);
+        const bTopG = proj(backX, topY, 0);
+        const bBotG = proj(backX, botY, 0);
+
+        const fTopR = proj(frontX, topY, goalH3D);
+        const fBotR = proj(frontX, botY, goalH3D);
+        const bTopR = proj(backX, topY, goalH3D * 0.85);
+        const bBotR = proj(backX, botY, goalH3D * 0.85);
+
+        const netFill = rippleActive
+          ? 'rgba(250, 204, 21, 0.28)'
+          : widened
+            ? 'rgba(34, 197, 94, 0.22)'
+            : 'rgba(15, 23, 42, 0.62)';
+        const netGrid = rippleActive ? 'rgba(254, 240, 138, 0.65)' : 'rgba(255,255,255,0.22)';
+        const frameCol = rippleActive ? '#FACC15' : widened ? '#22C55E' : colorHex;
+
+        // Ground shadow floor of goal cage
+        ctx.fillStyle = netFill;
+        ctx.beginPath();
+        ctx.moveTo(fTopG.x, fTopG.y);
+        ctx.lineTo(bTopG.x, bTopG.y);
+        ctx.lineTo(bBotG.x, bBotG.y);
+        ctx.lineTo(fBotG.x, fBotG.y);
+        ctx.closePath();
+        ctx.fill();
+
+        // Back net face
+        ctx.fillStyle = netFill;
+        ctx.beginPath();
+        ctx.moveTo(bTopG.x, bTopG.y);
+        ctx.lineTo(bBotG.x, bBotG.y);
+        ctx.lineTo(bBotR.x, bBotR.y);
+        ctx.lineTo(bTopR.x, bTopR.y);
+        ctx.closePath();
+        ctx.fill();
+
+        // Top side net + Bottom side net + Roof mesh
+        ctx.strokeStyle = netGrid;
         ctx.lineWidth = 1;
-        for (let y = gy + 7; y < gy + gh; y += 9) {
+        for (let i = 1; i <= 5; i++) {
+          const f = i / 6;
+          // Back vertical mesh strands
           ctx.beginPath();
-          ctx.moveTo(gx, y);
-          ctx.lineTo(gx + gw, y);
+          ctx.moveTo(
+            bTopG.x + (bBotG.x - bTopG.x) * f,
+            bTopG.y + (bBotG.y - bTopG.y) * f
+          );
+          ctx.lineTo(
+            bTopR.x + (bBotR.x - bTopR.x) * f,
+            bTopR.y + (bBotR.y - bTopR.y) * f
+          );
           ctx.stroke();
-        }
-        for (let x = gx + 7; x < gx + gw; x += 9) {
+
+          // Roof cross strands
           ctx.beginPath();
-          ctx.moveTo(x, gy);
-          ctx.lineTo(x, gy + gh);
+          ctx.moveTo(
+            fTopR.x + (bTopR.x - fTopR.x) * f,
+            fTopR.y + (bTopR.y - fTopR.y) * f
+          );
+          ctx.lineTo(
+            fBotR.x + (bBotR.x - fBotR.x) * f,
+            fBotR.y + (bBotR.y - fBotR.y) * f
+          );
           ctx.stroke();
         }
 
-        ctx.strokeStyle = widened ? '#22C55E' : colorHex;
-        ctx.lineWidth = 3.5;
-        ctx.strokeRect(gx, gy, gw, gh);
+        // 3D Cage struts
+        ctx.strokeStyle = frameCol;
+        ctx.lineWidth = rippleActive ? 3.5 : 2.6;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        // Ground frame
+        ctx.moveTo(fTopG.x, fTopG.y);
+        ctx.lineTo(bTopG.x, bTopG.y);
+        ctx.lineTo(bBotG.x, bBotG.y);
+        ctx.lineTo(fBotG.x, fBotG.y);
+        // Back vertical posts
+        ctx.moveTo(bTopG.x, bTopG.y);
+        ctx.lineTo(bTopR.x, bTopR.y);
+        ctx.moveTo(bBotG.x, bBotG.y);
+        ctx.lineTo(bBotR.x, bBotR.y);
+        // Roof perimeter & front crossbar
+        ctx.moveTo(fTopR.x, fTopR.y);
+        ctx.lineTo(bTopR.x, bTopR.y);
+        ctx.lineTo(bBotR.x, bBotR.y);
+        ctx.lineTo(fBotR.x, fBotR.y);
+        ctx.lineTo(fTopR.x, fTopR.y);
+        // Front vertical posts
+        ctx.moveTo(fTopG.x, fTopG.y);
+        ctx.lineTo(fTopR.x, fTopR.y);
+        ctx.moveTo(fBotG.x, fBotG.y);
+        ctx.lineTo(fBotR.x, fBotR.y);
+        ctx.stroke();
 
-        const postX = side === 'left' ? pb.left : pb.right;
-        for (const py of [cy - halfH, cy + halfH]) {
+        // Front Goalpost Bases
+        for (const pPost of [fTopG, fBotG]) {
           ctx.fillStyle = '#F8FAFC';
           ctx.strokeStyle = '#0F172A';
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.arc(postX, py, POST_R, 0, Math.PI * 2);
+          ctx.arc(pPost.x, pPost.y, POST_R * pPost.unitScale, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         }
       };
 
-      drawStreetGoal('left', pb.leftGoalHalfH, teamThemes.left.hex, wideLeft);
-      drawStreetGoal('right', pb.rightGoalHalfH, teamThemes.right.hex, wideRight);
+      drawStreetGoal3D('left', pb.leftGoalHalfH, teamThemes.left.hex, wideLeft);
+      drawStreetGoal3D('right', pb.rightGoalHalfH, teamThemes.right.hex, wideRight);
 
-      // Spring / Bounce Pads on midfield touchlines
-      springPads.forEach((pad) => {
-        const hitAgo = now - (springBounceAtRef.current[pad.id] ?? 0);
-        const recoil = hitAgo < 240 ? Math.sin((hitAgo / 240) * Math.PI) * 5 : 0;
-        ctx.save();
-        ctx.translate(pad.x, pad.y + pad.normalY * recoil);
-        ctx.fillStyle = hitAgo < 200 ? '#FDE047' : '#F97316';
-        ctx.strokeStyle = '#0F172A';
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.roundRect(-pad.w * 0.5, -pad.h * 0.5, pad.w, pad.h, 5);
-        ctx.fill();
-        ctx.stroke();
-
-        // Chevron coil stripes
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 2;
-        for (let sx = -pad.w * 0.3; sx <= pad.w * 0.3; sx += 12) {
-          ctx.beginPath();
-          ctx.moveTo(sx - 4, -2.5 * pad.normalY);
-          ctx.lineTo(sx, 2.5 * pad.normalY);
-          ctx.lineTo(sx + 4, -2.5 * pad.normalY);
-          ctx.stroke();
-        }
-        ctx.restore();
-      });
-
-      // Timed Mid-Pitch Street Barrier (UP solid curb vs DOWN recessed)
+      // Timed Mid-Pitch Street Barrier (3D rising yellow/black bollard block)
       {
-        ctx.save();
-        ctx.translate(cx, cy);
-        if (barrierProgress > 0.12) {
-          const curH = barrierHalfH * barrierProgress;
-          ctx.fillStyle = barrierActive ? '#FACC15' : 'rgba(250, 204, 21, 0.35)';
+        const bHeight = barrierProgress > 0.12 ? 22 * barrierProgress : 0;
+        const g1 = proj(WORLD_CX - barrierHalfW, WORLD_CY - barrierHalfH, 0);
+        const g2 = proj(WORLD_CX + barrierHalfW, WORLD_CY - barrierHalfH, 0);
+        const g3 = proj(WORLD_CX + barrierHalfW, WORLD_CY + barrierHalfH, 0);
+        const g4 = proj(WORLD_CX - barrierHalfW, WORLD_CY + barrierHalfH, 0);
+
+        if (bHeight > 2) {
+          const t1 = proj(WORLD_CX - barrierHalfW, WORLD_CY - barrierHalfH, bHeight);
+          const t2 = proj(WORLD_CX + barrierHalfW, WORLD_CY - barrierHalfH, bHeight);
+          const t3 = proj(WORLD_CX + barrierHalfW, WORLD_CY + barrierHalfH, bHeight);
+          const t4 = proj(WORLD_CX - barrierHalfW, WORLD_CY + barrierHalfH, bHeight);
+
+          ctx.save();
+          // Front south cap + left/right bevels
+          ctx.fillStyle = barrierActive ? '#CA8A04' : 'rgba(202, 138, 4, 0.35)';
           ctx.strokeStyle = '#0F172A';
-          ctx.lineWidth = 2.5;
+          ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.roundRect(-barrierHalfW, -curH, barrierHalfW * 2, curH * 2, 4);
+          ctx.moveTo(g4.x, g4.y);
+          ctx.lineTo(g3.x, g3.y);
+          ctx.lineTo(t3.x, t3.y);
+          ctx.lineTo(t4.x, t4.y);
+          ctx.closePath();
           ctx.fill();
           ctx.stroke();
 
-          // Diagonal caution stripes
-          ctx.strokeStyle = '#0F172A';
-          ctx.lineWidth = 2;
-          for (let sy = -curH + 6; sy < curH - 4; sy += 10) {
-            ctx.beginPath();
-            ctx.moveTo(-barrierHalfW + 2, sy);
-            ctx.lineTo(barrierHalfW - 2, sy + 5);
-            ctx.stroke();
-          }
+          ctx.fillStyle = barrierActive ? '#FACC15' : 'rgba(250, 204, 21, 0.45)';
+          ctx.beginPath();
+          ctx.moveTo(t1.x, t1.y);
+          ctx.lineTo(t2.x, t2.y);
+          ctx.lineTo(t3.x, t3.y);
+          ctx.lineTo(t4.x, t4.y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
         } else {
+          ctx.save();
           ctx.strokeStyle = 'rgba(250, 204, 21, 0.35)';
           ctx.lineWidth = 1.6;
           ctx.setLineDash([4, 4]);
-          ctx.strokeRect(-barrierHalfW, -barrierHalfH, barrierHalfW * 2, barrierHalfH * 2);
+          ctx.beginPath();
+          ctx.moveTo(g1.x, g1.y);
+          ctx.lineTo(g2.x, g2.y);
+          ctx.lineTo(g3.x, g3.y);
+          ctx.lineTo(g4.x, g4.y);
+          ctx.closePath();
+          ctx.stroke();
           ctx.setLineDash([]);
+          ctx.restore();
         }
-        ctx.restore();
       }
 
-      // Street Tire Bumpers
+      // Street Tire Bumpers (projected 3D stacked rubber tires)
       bumpers.forEach((bm) => {
+        const base = proj(bm.x, bm.y, 0);
+        const top = proj(bm.x, bm.y, 7);
+        const rPx = bm.r * base.unitScale;
         ctx.save();
-        ctx.translate(bm.x, bm.y);
-        ctx.fillStyle = '#0F172A';
-        ctx.strokeStyle = '#FACC15';
-        ctx.lineWidth = 3;
+        // Sidewall base
+        ctx.fillStyle = '#0B1120';
+        ctx.strokeStyle = '#0F172A';
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(0, 0, bm.r, 0, Math.PI * 2);
+        ctx.ellipse(base.x, base.y + 2, rPx, rPx * 0.85, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Top tread
+        ctx.fillStyle = '#1E293B';
+        ctx.strokeStyle = '#FACC15';
+        ctx.lineWidth = Math.max(2, 2.8 * top.unitScale);
+        ctx.beginPath();
+        ctx.ellipse(top.x, top.y, rPx, rPx * 0.85, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
         ctx.strokeStyle = '#94A3B8';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1.6;
         ctx.setLineDash([4, 4]);
         ctx.beginPath();
-        ctx.arc(0, 0, bm.r * 0.58, 0, Math.PI * 2);
+        ctx.ellipse(top.x, top.y, rPx * 0.56, rPx * 0.48, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.restore();
       });
 
-      // Power-Up Crates
+      // Power-Up Crates (projected with ground shadow + hover bob)
       cratesRef.current.forEach((crate) => {
         const meta = POWER_META[crate.type];
-        const bob = Math.sin(now * 0.006 + crate.id) * 2.5;
+        const bob = Math.sin(now * 0.006 + crate.id) * 3.5;
+        const ground = proj(crate.x, crate.y, 0);
+        const box = proj(crate.x, crate.y, 8 + bob);
+        const cr = CRATE_R * box.unitScale;
+
         ctx.save();
-        ctx.translate(crate.x, crate.y + bob);
+        ctx.fillStyle = 'rgba(0,0,0,0.38)';
+        ctx.beginPath();
+        ctx.ellipse(ground.x, ground.y + 2, cr * 0.95, cr * 0.52, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.translate(box.x, box.y);
         ctx.fillStyle = meta.bg;
         ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 2.4;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.roundRect(-CRATE_R, -CRATE_R, CRATE_R * 2, CRATE_R * 2, 7);
+        ctx.roundRect(-cr, -cr, cr * 2, cr * 2, 6);
         ctx.fill();
         ctx.stroke();
 
-        ctx.font = '15px sans-serif';
+        ctx.font = `${Math.max(12, Math.round(15 * box.depthScale))}px sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(meta.emoji, 0, 1);
         ctx.restore();
       });
 
-      // Particles
+      // Expanding shockwave / kick / post-hit rings (projected onto ground)
+      ringEffectsRef.current.forEach((rg) => {
+        const rp = proj(rg.x, rg.y, rg.z);
+        const radiusPx = rg.r * rp.unitScale;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, (rg.life / rg.maxLife) * 0.82);
+        ctx.strokeStyle = rg.color;
+        ctx.lineWidth = Math.max(1.8, 3 * rp.unitScale);
+        ctx.beginPath();
+        ctx.ellipse(rp.x, rp.y, radiusPx, radiusPx * 0.72, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // Particles (projected)
       particlesRef.current.forEach((pt) => {
+        const pp = proj(pt.x, pt.y, 3);
         ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
         ctx.fillStyle = pt.color;
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.arc(pp.x, pp.y, pt.size * pp.unitScale, 0, Math.PI * 2);
         ctx.fill();
       });
       ctx.globalAlpha = 1;
 
-      // Players + Aiming Arrows
+      // Ball motion trail (projected)
+      ballTrailRef.current.forEach((tr, idx) => {
+        const frac = (idx + 1) / Math.max(1, ballTrailRef.current.length);
+        const tp = proj(tr.x, tr.y, 3);
+        const r = BALL_R * tp.unitScale * (0.35 + frac * 0.55);
+        ctx.fillStyle = tr.fire
+          ? `rgba(249, 115, 22, ${tr.alpha * 0.85})`
+          : `rgba(248, 250, 252, ${tr.alpha * 0.65})`;
+        ctx.beginPath();
+        ctx.arc(tp.x, tp.y, r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Depth-sorted Players + Ball (back-to-front by world Y)
+      const renderItems: Array<{ y: number; draw: () => void }> = [];
       entitiesRef.current.forEach((p, idx) => {
         const teamHex = p.teamIdx === 0 ? teamThemes.left.hex : teamThemes.right.hex;
         const hasBall = ballsRef.current.some((b) => b.visible && b.possessorIdx === idx);
@@ -1875,26 +2751,42 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
         const aimMag = joy?.active ? Math.hypot(joy.dx, joy.dy) : 0;
         const aimDx = aimMag > 0 ? joy.dx / aimMag : Math.cos(p.angle);
         const aimDy = aimMag > 0 ? joy.dy / aimMag : Math.sin(p.angle);
-        drawStreetPlayer(ctx, p, hasBall, aimDx, aimDy, aimMag, now, teamHex);
+        renderItems.push({
+          y: p.y,
+          draw: () => drawStreetPlayer(ctx, p, hasBall, aimDx, aimDy, aimMag, now, teamHex, frame),
+        });
       });
+      ballsRef.current.forEach((ball) => {
+        renderItems.push({
+          y: ball.y + 0.5,
+          draw: () => drawStreetBall(ctx, ball, now, frame),
+        });
+      });
+      renderItems.sort((a, b) => a.y - b.y);
+      renderItems.forEach((item) => item.draw());
 
-      // Balls
-      ballsRef.current.forEach((ball) => drawStreetBall(ctx, ball, now));
-
-      // Floating Power Popups
+      // Floating Power Popups (projected)
       bannersRef.current.forEach((bn) => {
+        const bp = proj(bn.x, bn.y, 26);
         ctx.save();
         ctx.globalAlpha = Math.min(1, bn.life);
         ctx.font = '900 12px Cairo, sans-serif';
         ctx.textAlign = 'center';
         ctx.lineWidth = 3;
         ctx.strokeStyle = '#0F172A';
-        ctx.strokeText(bn.text, bn.x, bn.y);
+        ctx.strokeText(bn.text, bp.x, bp.y);
         ctx.fillStyle = bn.color;
-        ctx.fillText(bn.text, bn.x, bn.y);
+        ctx.fillText(bn.text, bp.x, bp.y);
         ctx.restore();
       });
 
+      if (now < goalFlashUntilRef.current) {
+        const flashAlpha = Math.max(0, ((goalFlashUntilRef.current - now) / 220) * 0.28);
+        ctx.fillStyle = `rgba(250, 204, 21, ${flashAlpha.toFixed(3)})`;
+        ctx.fillRect(-16, -16, w + 32, h + 32);
+      }
+
+      ctx.restore();
       rafId = requestAnimationFrame(loop);
     };
 
@@ -2028,6 +2920,9 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
               setPhase('COUNTDOWN');
             }}
             onBack={onExitToArcadeHub}
+            onEditPlayers={onEditPlayers}
+            onUpdatePlayerName={onUpdatePlayerName}
+            onAssignSeat={onAssignSeat}
           />
         </div>
       )}
@@ -2066,7 +2961,7 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
 
           <div
             dir="ltr"
-            className="pointer-events-none absolute top-[36px] left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-full bg-black/85 border border-white/15 px-3 py-0.5 shadow-md text-[11px] sm:text-xs font-black text-white tabular-nums whitespace-nowrap"
+            className="pointer-events-none absolute top-[34px] left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-full bg-black/85 border border-white/15 px-3 py-0.5 shadow-md text-[11px] sm:text-xs font-black text-white tabular-nums whitespace-nowrap"
           >
             <span className="flex items-center gap-1">
               <span
@@ -2097,7 +2992,7 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
           {activePowerHud.length > 0 && (
             <div
               dir="rtl"
-              className="pointer-events-none absolute top-[66px] left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5"
+              className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 z-30 flex items-center justify-center flex-wrap gap-1.5 max-w-[60%]"
             >
               {activePowerHud.map((item) => (
                 <div
@@ -2116,9 +3011,7 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
           {activePowerNotice && (
             <div
               dir="rtl"
-              className={`pointer-events-none absolute ${
-                activePowerHud.length > 0 ? 'top-[94px]' : 'top-[66px]'
-              } left-1/2 -translate-x-1/2 z-30 rounded-full bg-amber-500/95 border border-white/50 px-3 py-0.5 text-[11px] font-black text-slate-950 shadow-lg whitespace-nowrap`}
+              className="pointer-events-none absolute top-[58px] left-1/2 -translate-x-1/2 z-30 rounded-full bg-amber-500/95 border border-white/50 px-3 py-0.5 text-[11px] font-black text-slate-950 shadow-lg whitespace-nowrap animate-card-enter"
             >
               {activePowerNotice}
             </div>
@@ -2159,6 +3052,9 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
                 }}
                 className="relative animate-goal-pop rounded-2xl bg-[#0F172A]/95 border-4 px-7 py-4 text-center shadow-2xl"
               >
+                <div className="text-[11px] font-black tracking-[0.22em] text-amber-200/90 uppercase mb-0.5">
+                  GOAL!
+                </div>
                 <div className="text-3xl sm:text-4xl font-black text-[#FACC15] drop-shadow mb-1">
                   {goalBanner.points === 2 ? 'جوووون ×2! 🔥⚽' : 'جووووون الشارع! ⚽🔥'}
                 </div>
@@ -2177,7 +3073,7 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
             </div>
           )}
 
-          {/* Zero-Re-Render Corner Multi-Touch Drag-to-Aim Joysticks */}
+          {/* Zero-Re-Render Corner Multi-Touch Drag-to-Aim Joysticks (strictly in outer gutters) */}
           {players.map((player, idx) => {
             const def = cornerDefs[idx];
             const theme = ARCADE_COLORS[player.colorId];
@@ -2193,7 +3089,7 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
                 onPointerUp={handleJoyUp}
                 onPointerCancel={handleJoyUp}
                 onLostPointerCapture={handleJoyUp}
-                className={`absolute ${SLOT_CORNER_POS[def.slot]} z-20 w-[106px] h-[106px] rounded-full cursor-pointer select-none flex items-center justify-center`}
+                className={`absolute ${SLOT_CORNER_POS[def.slot]} z-20 w-[72px] h-[72px] sm:w-[82px] sm:h-[82px] rounded-full cursor-pointer select-none flex items-center justify-center`}
               >
                 <div
                   ref={(el) => {
@@ -2201,17 +3097,17 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
                   }}
                   style={{
                     borderColor: teamHex,
-                    backgroundColor: 'rgba(15, 23, 42, 0.52)',
+                    backgroundColor: 'rgba(15, 23, 42, 0.56)',
                   }}
-                  className="pointer-events-none relative w-full h-full rounded-full border-[3.5px] shadow-[0_4px_0_rgba(0,0,0,0.4)] flex items-center justify-center"
+                  className="pointer-events-none relative w-full h-full rounded-full border-[3px] shadow-[0_4px_0_rgba(0,0,0,0.4)] flex items-center justify-center"
                 >
                   <span
                     style={{
                       backgroundColor: teamHex,
                       textOverflow: 'ellipsis',
                     }}
-                    className={`pointer-events-none absolute -top-5 px-2 py-0.5 rounded-full border border-white/45 text-[10px] font-black text-white whitespace-nowrap overflow-hidden max-w-[92px] shadow ${
-                      def.isTop ? 'rotate-180 -bottom-5 top-auto' : ''
+                    className={`pointer-events-none absolute px-2 py-0.5 rounded-full border border-white/45 text-[10px] font-black text-white whitespace-nowrap overflow-hidden max-w-[74px] shadow ${
+                      def.isTop ? 'rotate-180 -bottom-3.5' : '-top-3.5'
                     }`}
                   >
                     {player.name}
@@ -2226,7 +3122,7 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
                       borderColor: teamHex,
                       transform: 'translate3d(0px, 0px, 0) scale(1)',
                     }}
-                    className="pointer-events-none w-10 h-10 rounded-full border-[3px] shadow-[0_3px_0_#111827]"
+                    className="pointer-events-none w-8 h-8 rounded-full border-[3px] shadow-[0_3px_0_#111827]"
                   />
                 </div>
               </div>

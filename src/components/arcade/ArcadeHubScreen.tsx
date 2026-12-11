@@ -337,7 +337,8 @@ export const ArcadeHubScreen: React.FC<ArcadeHubScreenProps> = ({
                     triggerHaptic(15);
                     onSelectGame(game.id);
                   })}
-                  className={`group relative overflow-hidden w-full h-full ${
+                  style={{ animationDelay: `${Math.min(idx, 8) * 40}ms` }}
+                  className={`group relative overflow-hidden w-full h-full animate-stagger-in ${
                     isFeatured
                       ? 'min-h-[92px] px-4 py-3.5 flex items-center justify-between gap-3'
                       : 'min-h-[168px] p-3.5 flex flex-col justify-between gap-2'

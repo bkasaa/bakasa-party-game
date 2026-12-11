@@ -30,7 +30,7 @@ import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 import {
   ARCADE_COLORS,
   ArcadePlayer,
-  TURN_ARCADE_COLOR_ORDER,
+  resolveStableArcadePlayers,
 } from '../../types/arcade';
 import { Player, RoundDelta } from '../../types/game';
 import { soundManager, triggerHaptic } from '../../utils/soundManager';
@@ -378,10 +378,29 @@ function drawExpressiveCharacter(
 
   ctx.save();
 
+  // Subtle role aura under feet
+  if (options?.isZombie) {
+    const zGlow = ctx.createRadialGradient(x, y + 4, 4, x, y + 4, 28);
+    zGlow.addColorStop(0, 'rgba(132, 204, 22, 0.34)');
+    zGlow.addColorStop(1, 'rgba(132, 204, 22, 0)');
+    ctx.fillStyle = zGlow;
+    ctx.beginPath();
+    ctx.arc(x, y + 4, 28, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (options?.isSeeker) {
+    const sGlow = ctx.createRadialGradient(x, y + 4, 4, x, y + 4, 26);
+    sGlow.addColorStop(0, 'rgba(250, 204, 21, 0.25)');
+    sGlow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    ctx.fillStyle = sGlow;
+    ctx.beginPath();
+    ctx.arc(x, y + 4, 26, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   // Ground drop shadow
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.3)';
   ctx.beginPath();
-  ctx.ellipse(x, y + 8, 17, 12, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, y + 8, 17.5, 12.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.save();
@@ -394,6 +413,16 @@ function drawExpressiveCharacter(
   ctx.ellipse(4 + footSwing, -10, 6.5, 4, 0, 0, Math.PI * 2);
   ctx.ellipse(4 - footSwing, 10, 6.5, 4, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  // Hider small backpack / Seeker flashlight
+  if (!options?.isSeeker && !options?.isZombie) {
+    ctx.fillStyle = '#0F172A';
+    ctx.beginPath();
+    ctx.roundRect(-17, -10, 8, 20, 4);
+    ctx.fill();
+    ctx.fillStyle = bodyHex;
+    ctx.fillRect(-15, -7, 4, 14);
+  }
 
   // Swinging arms & hands
   ctx.fillStyle = options?.isZombie ? '#4ADE80' : '#FDE68A';
@@ -409,13 +438,18 @@ function drawExpressiveCharacter(
   ctx.stroke();
 
   if (options?.isSeeker) {
+    // Flashlight held in right hand with warm glass tip
     ctx.fillStyle = '#334155';
     ctx.fillRect(10, -19, 13, 6);
     ctx.fillStyle = '#FACC15';
     ctx.fillRect(21, -20, 4, 8);
+    ctx.fillStyle = 'rgba(254, 240, 138, 0.55)';
+    ctx.beginPath();
+    ctx.arc(26, -16, 4.5, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  // Colored shirt/torso with subtle shoulder highlight
+  // Colored shirt/torso with crisp shoulder rim highlight
   ctx.fillStyle = bodyHex;
   ctx.strokeStyle = '#111827';
   ctx.lineWidth = 2.6;
@@ -423,11 +457,23 @@ function drawExpressiveCharacter(
   ctx.ellipse(-1, 0, 14, 17, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
   ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.ellipse(-2, 0, 10, 13, 0, -Math.PI * 0.7, Math.PI * 0.7);
   ctx.stroke();
+
+  if (options?.isZombie) {
+    // Tattered jacket stripes
+    ctx.strokeStyle = '#14532D';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-7, -9);
+    ctx.lineTo(3, -5);
+    ctx.moveTo(-6, 8);
+    ctx.lineTo(4, 5);
+    ctx.stroke();
+  }
 
   // Head
   ctx.fillStyle = options?.isZombie ? '#84CC16' : '#FCD34D';
@@ -451,24 +497,37 @@ function drawExpressiveCharacter(
     ctx.arc(11.4, -4.2, 1.6, 0, Math.PI * 2);
     ctx.arc(11.4, 4.2, 1.6, 0, Math.PI * 2);
     ctx.fill();
+  } else {
+    // Zombie brow scar
+    ctx.strokeStyle = '#14532D';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(2, -6);
+    ctx.lineTo(6, -1);
+    ctx.stroke();
   }
 
   if (options?.isSeeker) {
+    // Seeker guard cap + peaked visor + golden star badge
     ctx.fillStyle = '#0F172A';
     ctx.beginPath();
-    ctx.arc(2, 0, 11.5, Math.PI * 0.6, Math.PI * 1.4);
+    ctx.arc(2, 0, 11.5, Math.PI * 0.55, Math.PI * 1.45);
+    ctx.fill();
+    ctx.fillStyle = '#1E293B';
+    ctx.beginPath();
+    ctx.ellipse(9, 0, 5.5, 9, 0, -Math.PI * 0.45, Math.PI * 0.45);
     ctx.fill();
     ctx.fillStyle = '#FACC15';
-    ctx.fillRect(1, -4, 4, 8);
+    ctx.fillRect(-1, -4, 4, 8);
   }
 
   ctx.restore();
 
-  // Name badge pill above head
+  // Name badge above head
   ctx.font = '900 12px Cairo, sans-serif';
   ctx.textAlign = 'center';
   const labelW = Math.max(46, ctx.measureText(name).width + 14);
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
   ctx.beginPath();
   ctx.roundRect(x - labelW / 2, y - 38, labelW, 20, 10);
   ctx.fill();
@@ -487,8 +546,10 @@ function drawFurnitureItem(
   highlighted: boolean,
   searchedRecently: boolean,
   now: number,
-  hiderInsideSelfBadge?: string | null
+  hiderInsideSelfBadge?: string | null,
+  reducedMotion = false
 ) {
+  const animNow = reducedMotion ? 0 : now;
   ctx.save();
 
   // Deep two-layer soft floor shadow
@@ -496,48 +557,89 @@ function drawFurnitureItem(
   ctx.beginPath();
   ctx.roundRect(f.x + 8, f.y + 11, f.w, f.h, 14);
   ctx.fill();
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
   ctx.beginPath();
   ctx.roundRect(f.x + 4, f.y + 6, f.w, f.h, 12);
   ctx.fill();
 
+  // Subtle corner markers on unsearched hideable props + pulsing glow when nearby
   if (highlighted) {
-    ctx.strokeStyle = '#FACC15';
-    ctx.lineWidth = 5;
+    const pulse = 0.72 + Math.sin(animNow * 0.008) * 0.28;
+    ctx.strokeStyle = `rgba(250, 204, 21, ${pulse.toFixed(2)})`;
+    ctx.lineWidth = 4.5;
     ctx.beginPath();
     ctx.roundRect(f.x - 5, f.y - 5, f.w + 10, f.h + 10, 15);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(254, 240, 138, 0.5)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.roundRect(f.x - 10, f.y - 10, f.w + 20, f.h + 20, 18);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  } else if (f.hideable && !searchedRecently) {
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+    ctx.lineWidth = 2.2;
+    const b = 10;
+    const px = f.x - 4;
+    const py = f.y - 4;
+    const pw = f.w + 8;
+    const ph = f.h + 8;
+    ctx.beginPath();
+    ctx.moveTo(px, py + b); ctx.lineTo(px, py); ctx.lineTo(px + b, py);
+    ctx.moveTo(px + pw - b, py); ctx.lineTo(px + pw, py); ctx.lineTo(px + pw, py + b);
+    ctx.moveTo(px, py + ph - b); ctx.lineTo(px, py + ph); ctx.lineTo(px + b, py + ph);
+    ctx.moveTo(px + pw - b, py + ph); ctx.lineTo(px + pw, py + ph); ctx.lineTo(px + pw, py + ph - b);
     ctx.stroke();
   }
 
   switch (f.style) {
     case 'bed':
     case 'hospital_bed': {
+      // Wooden or steel bed frame + headboard bevel
       ctx.fillStyle = f.style === 'hospital_bed' ? '#94A3B8' : '#78350F';
       ctx.beginPath();
       ctx.roundRect(f.x, f.y, f.w, f.h, 12);
       ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.fillRect(f.x + 6, f.y + 3, f.w - 12, 6);
 
+      // Mattress sheet
       ctx.fillStyle = '#FFFFFF';
       ctx.beginPath();
-      ctx.roundRect(f.x + 8, f.y + 8, f.w - 16, f.h - 16, 8);
+      ctx.roundRect(f.x + 8, f.y + 9, f.w - 16, f.h - 17, 8);
       ctx.fill();
 
+      // Blanket + crisp top fold cuff
       ctx.fillStyle = f.primaryColor;
       ctx.beginPath();
-      ctx.roundRect(f.x + 8, f.y + f.h * 0.36, f.w - 16, f.h * 0.56, 8);
+      ctx.roundRect(f.x + 8, f.y + f.h * 0.38, f.w - 16, f.h * 0.54, 8);
       ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.fillRect(f.x + 10, f.y + f.h * 0.38, f.w - 20, 7);
 
+      // Pillows with inner shading
       ctx.fillStyle = f.accentColor;
       ctx.beginPath();
-      ctx.roundRect(f.x + 16, f.y + 12, f.w * 0.36, 30, 7);
-      ctx.roundRect(f.x + f.w - 16 - f.w * 0.36, f.y + 12, f.w * 0.36, 30, 7);
+      ctx.roundRect(f.x + 16, f.y + 13, f.w * 0.35, 28, 7);
+      ctx.roundRect(f.x + f.w - 16 - f.w * 0.35, f.y + 13, f.w * 0.35, 28, 7);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.14)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
 
       if (f.style === 'hospital_bed') {
-        // Side rails
         ctx.strokeStyle = '#475569';
         ctx.lineWidth = 3;
         ctx.strokeRect(f.x + 4, f.y + 14, f.w - 8, f.h - 28);
+        // IV stand corner ring
+        ctx.fillStyle = '#E2E8F0';
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(f.x + f.w - 10, f.y + 12, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
       }
       break;
     }
@@ -552,8 +654,11 @@ function drawFurnitureItem(
       ctx.lineWidth = 3;
       ctx.stroke();
 
+      // Top highlight bevel
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.fillRect(f.x + 5, f.y + 4, f.w - 10, 5);
+
       if (f.style === 'locker') {
-        // 4 locker bay doors + vents
         const cols = 4;
         const cw = f.w / cols;
         ctx.strokeStyle = f.accentColor;
@@ -564,14 +669,32 @@ function drawFurnitureItem(
           ctx.lineTo(f.x + cw * i, f.y + f.h - 6);
           ctx.stroke();
         }
+        // Louvered vent slots on each bay
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+        ctx.lineWidth = 1.6;
+        for (let i = 0; i < cols; i++) {
+          const bx = f.x + cw * i + cw * 0.25;
+          const bw = cw * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(bx, f.y + 14); ctx.lineTo(bx + bw, f.y + 14);
+          ctx.moveTo(bx, f.y + 20); ctx.lineTo(bx + bw, f.y + 20);
+          ctx.stroke();
+        }
       } else if (f.style === 'medicine_cabinet') {
-        // Medical cross icon on top
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(f.x + 10, f.y + 10, f.w - 20, f.h - 20);
         const cx = f.x + f.w / 2;
         const cy = f.y + f.h / 2;
         ctx.fillStyle = f.accentColor;
-        ctx.fillRect(cx - 12, cy - 4, 24, 8);
-        ctx.fillRect(cx - 4, cy - 12, 8, 24);
+        ctx.fillRect(cx - 13, cy - 4.5, 26, 9);
+        ctx.fillRect(cx - 4.5, cy - 13, 9, 26);
       } else {
+        // Wood wardrobe double doors & molding panels
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.18)';
+        ctx.lineWidth = 1.8;
+        ctx.strokeRect(f.x + 10, f.y + 10, f.w / 2 - 14, f.h - 20);
+        ctx.strokeRect(f.x + f.w / 2 + 4, f.y + 10, f.w / 2 - 14, f.h - 20);
         ctx.strokeStyle = f.accentColor;
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -596,40 +719,61 @@ function drawFurnitureItem(
       ctx.stroke();
       ctx.fillStyle = f.accentColor;
       if (f.w >= f.h) {
-        const cW = (f.w - 32) / 3;
+        const cW = (f.w - 36) / 3;
         for (let i = 0; i < 3; i++) {
+          const cx = f.x + 12 + i * (cW + 6);
           ctx.beginPath();
-          ctx.roundRect(f.x + 10 + i * (cW + 6), f.y + 14, cW, f.h - 24, 8);
+          ctx.roundRect(cx, f.y + 16, cW, f.h - 26, 8);
           ctx.fill();
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.18)';
+          ctx.beginPath();
+          ctx.arc(cx + cW / 2, f.y + f.h / 2 + 2, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = f.accentColor;
         }
+        // Backrest trim
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.fillRect(f.x + 14, f.y + 5, f.w - 28, 6);
       } else {
-        const cH = (f.h - 32) / 3;
+        const cH = (f.h - 36) / 3;
         for (let i = 0; i < 3; i++) {
+          const cy = f.y + 12 + i * (cH + 6);
           ctx.beginPath();
-          ctx.roundRect(f.x + 12, f.y + 10 + i * (cH + 6), f.w - 24, cH, 8);
+          ctx.roundRect(f.x + 14, cy, f.w - 28, cH, 8);
           ctx.fill();
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.18)';
+          ctx.beginPath();
+          ctx.arc(f.x + f.w / 2, cy + cH / 2, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = f.accentColor;
         }
       }
       break;
     }
     case 'curtain':
     case 'medical_curtain': {
+      // Curtain track rod + end finials
+      ctx.fillStyle = '#94A3B8';
+      ctx.fillRect(f.x + f.w / 2 - 3, f.y - 4, 6, f.h + 8);
       ctx.fillStyle = f.primaryColor;
       ctx.beginPath();
       ctx.roundRect(f.x, f.y, f.w, f.h, 12);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
       ctx.strokeStyle = f.accentColor;
       ctx.lineWidth = 3;
-      for (let cy = f.y + 18; cy < f.y + f.h - 14; cy += 22) {
+      for (let cy = f.y + 18; cy < f.y + f.h - 14; cy += 20) {
         ctx.beginPath();
-        ctx.moveTo(f.x + 8, cy);
-        ctx.quadraticCurveTo(f.x + f.w / 2, cy + 9, f.x + f.w - 8, cy);
+        ctx.moveTo(f.x + 7, cy);
+        ctx.quadraticCurveTo(f.x + f.w / 2, cy + 10, f.x + f.w - 7, cy);
         ctx.stroke();
       }
       break;
     }
     case 'container': {
-      // Ribbed shipping container
+      // Ribbed shipping container + corner castings
       ctx.fillStyle = f.primaryColor;
       ctx.beginPath();
       ctx.roundRect(f.x, f.y, f.w, f.h, 10);
@@ -637,18 +781,29 @@ function drawFurnitureItem(
       ctx.strokeStyle = '#0F172A';
       ctx.lineWidth = 3.5;
       ctx.stroke();
-      ctx.strokeStyle = f.accentColor;
-      ctx.lineWidth = 2.5;
       for (let rx = f.x + 22; rx < f.x + f.w - 14; rx += 26) {
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(rx + 2, f.y + 10);
+        ctx.lineTo(rx + 2, f.y + f.h - 10);
+        ctx.stroke();
+        ctx.strokeStyle = f.accentColor;
+        ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(rx, f.y + 10);
         ctx.lineTo(rx, f.y + f.h - 10);
         ctx.stroke();
       }
+      ctx.fillStyle = '#0F172A';
+      ctx.fillRect(f.x + 3, f.y + 3, 10, 10);
+      ctx.fillRect(f.x + f.w - 13, f.y + 3, 10, 10);
+      ctx.fillRect(f.x + 3, f.y + f.h - 13, 10, 10);
+      ctx.fillRect(f.x + f.w - 13, f.y + f.h - 13, 10, 10);
       break;
     }
     case 'crate': {
-      // Wooden crate with X bracing
+      // Wooden crate with plank slats, iron corner plates & X bracing
       ctx.fillStyle = f.primaryColor;
       ctx.beginPath();
       ctx.roundRect(f.x, f.y, f.w, f.h, 8);
@@ -656,6 +811,14 @@ function drawFurnitureItem(
       ctx.strokeStyle = '#451A03';
       ctx.lineWidth = 3.5;
       ctx.stroke();
+      ctx.strokeStyle = 'rgba(69, 26, 3, 0.25)';
+      ctx.lineWidth = 1.5;
+      for (let py = f.y + 24; py < f.y + f.h - 14; py += 20) {
+        ctx.beginPath();
+        ctx.moveTo(f.x + 12, py);
+        ctx.lineTo(f.x + f.w - 12, py);
+        ctx.stroke();
+      }
       ctx.strokeStyle = f.accentColor;
       ctx.lineWidth = 2.5;
       ctx.strokeRect(f.x + 10, f.y + 10, f.w - 20, f.h - 20);
@@ -675,15 +838,26 @@ function drawFurnitureItem(
       ctx.strokeStyle = '#18181B';
       ctx.lineWidth = 3;
       ctx.stroke();
+      // Metallic side guide rails
+      ctx.fillStyle = '#71717A';
+      ctx.fillRect(f.x + 6, f.y + 5, f.w - 12, 6);
+      ctx.fillRect(f.x + 6, f.y + f.h - 11, f.w - 12, 6);
+      // Animated tread chevrons
+      const beltShift = (animNow * 0.03) % 34;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(f.x + 8, f.y + 11, f.w - 16, f.h - 22);
+      ctx.clip();
       ctx.strokeStyle = f.accentColor;
-      ctx.lineWidth = 2.5;
-      for (let cx = f.x + 24; cx < f.x + f.w - 20; cx += 34) {
+      ctx.lineWidth = 2.6;
+      for (let cx = f.x - 16 + beltShift; cx < f.x + f.w + 16; cx += 34) {
         ctx.beginPath();
-        ctx.moveTo(cx, f.y + 14);
+        ctx.moveTo(cx, f.y + 15);
         ctx.lineTo(cx + 12, f.y + f.h / 2);
-        ctx.lineTo(cx, f.y + f.h - 14);
+        ctx.lineTo(cx, f.y + f.h - 15);
         ctx.stroke();
       }
+      ctx.restore();
       break;
     }
     case 'machinery': {
@@ -694,14 +868,40 @@ function drawFurnitureItem(
       ctx.strokeStyle = '#0F172A';
       ctx.lineWidth = 3;
       ctx.stroke();
-      // Hazard stripes & gear circles
-      ctx.fillStyle = f.accentColor;
+      const spin = animNow * 0.0014;
+      const gears = [
+        { cx: f.x + f.w * 0.3, cy: f.y + f.h / 2, r: 22, dir: 1 },
+        { cx: f.x + f.w * 0.7, cy: f.y + f.h / 2, r: 16, dir: -1.35 },
+      ];
+      gears.forEach((g) => {
+        ctx.save();
+        ctx.translate(g.cx, g.cy);
+        ctx.rotate(spin * g.dir);
+        ctx.fillStyle = f.accentColor;
+        ctx.strokeStyle = '#0F172A';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, g.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        for (let t = 0; t < 6; t++) {
+          const a = (t * Math.PI) / 3;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(a) * (g.r - 3), Math.sin(a) * (g.r - 3));
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#0F172A';
+        ctx.beginPath();
+        ctx.arc(0, 0, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+      // Status indicator LED
+      ctx.fillStyle = Math.floor(animNow / 500) % 2 === 0 ? '#22C55E' : '#FACC15';
       ctx.beginPath();
-      ctx.arc(f.x + f.w * 0.3, f.y + f.h / 2, 22, 0, Math.PI * 2);
-      ctx.arc(f.x + f.w * 0.7, f.y + f.h / 2, 16, 0, Math.PI * 2);
+      ctx.arc(f.x + f.w - 14, f.y + 14, 4.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#0F172A';
-      ctx.stroke();
       break;
     }
     case 'operating_table': {
@@ -709,10 +909,19 @@ function drawFurnitureItem(
       ctx.beginPath();
       ctx.roundRect(f.x, f.y, f.w, f.h, 14);
       ctx.fill();
+      ctx.strokeStyle = '#0F172A';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
       ctx.fillStyle = f.accentColor;
       ctx.beginPath();
       ctx.roundRect(f.x + 14, f.y + 14, f.w - 28, f.h - 28, 10);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.2)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(f.x + f.w * 0.34, f.y + 16);
+      ctx.lineTo(f.x + f.w * 0.34, f.y + f.h - 16);
+      ctx.stroke();
       break;
     }
     case 'wheelchair': {
@@ -736,7 +945,9 @@ function drawFurnitureItem(
       ctx.roundRect(f.x, f.y, f.w, f.h, 10);
       ctx.fill();
       ctx.fillStyle = f.accentColor;
-      ctx.fillRect(f.x + 26, f.y + 12, f.w - 52, 14);
+      ctx.fillRect(f.x + 24, f.y + 10, f.w - 48, 16);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
+      ctx.fillRect(f.x + 30, f.y + 13, 38, 4);
       break;
     }
     case 'bathtub': {
@@ -751,6 +962,28 @@ function drawFurnitureItem(
       ctx.beginPath();
       ctx.roundRect(f.x + 20, f.y + 20, f.w - 40, f.h - 40, 18);
       ctx.fill();
+      // Animated water shimmer ripples + chrome faucet
+      const shimmerShift = Math.sin(animNow * 0.0025) * 10;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(f.x + f.w * 0.38 + shimmerShift, f.y + f.h * 0.45, 20, 0.3, 2.3);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(f.x + f.w * 0.65 - shimmerShift * 0.6, f.y + f.h * 0.58, 14, 3.4, 5.5);
+      ctx.stroke();
+      // Chrome faucet & drain
+      ctx.fillStyle = '#CBD5E1';
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(f.x + 12, f.y + f.h / 2 - 7, 22, 14, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(f.x + f.w - 42, f.y + f.h / 2, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
       break;
     }
     case 'plant': {
@@ -758,18 +991,27 @@ function drawFurnitureItem(
       const cy = f.y + f.h / 2;
       ctx.fillStyle = '#B45309';
       ctx.beginPath();
-      ctx.arc(cx, cy, f.w * 0.34, 0, Math.PI * 2);
+      ctx.arc(cx, cy, f.w * 0.36, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = '#78350F';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
       ctx.fillStyle = f.primaryColor;
       for (let i = 0; i < 6; i++) {
         const a = (i * Math.PI) / 3;
         ctx.beginPath();
-        ctx.ellipse(cx + Math.cos(a) * 18, cy + Math.sin(a) * 18, 16, 8, a, 0, Math.PI * 2);
+        ctx.ellipse(cx + Math.cos(a) * 18, cy + Math.sin(a) * 18, 17, 8.5, a, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.fillStyle = f.accentColor;
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 + 0.52;
+        ctx.beginPath();
+        ctx.ellipse(cx + Math.cos(a) * 11, cy + Math.sin(a) * 11, 10, 5, a, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.beginPath();
-      ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
       ctx.fill();
       break;
     }
@@ -793,7 +1035,7 @@ function drawFurnitureItem(
       ctx.fill();
 
       const midY = sy + sh * 0.55;
-      const scan = ((now * 0.05) % sw);
+      const scan = ((animNow * 0.05) % sw);
       ctx.strokeStyle = f.accentColor;
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -813,14 +1055,63 @@ function drawFurnitureItem(
       ctx.fill();
 
       // Status LED
-      ctx.fillStyle = Math.floor(now / 450) % 2 === 0 ? f.accentColor : '#334155';
+      ctx.fillStyle = Math.floor(animNow / 450) % 2 === 0 ? f.accentColor : '#334155';
       ctx.beginPath();
       ctx.arc(f.x + f.w - 9, f.y + f.h - 5, 2.4, 0, Math.PI * 2);
       ctx.fill();
       break;
     }
+    case 'kitchen': {
+      ctx.fillStyle = f.primaryColor;
+      ctx.beginPath();
+      ctx.roundRect(f.x, f.y, f.w, f.h, 12);
+      ctx.fill();
+      ctx.fillStyle = f.accentColor;
+      ctx.beginPath();
+      ctx.roundRect(f.x + 8, f.y + 8, f.w - 16, f.h - 16, 8);
+      ctx.fill();
+      // Sink basin + chrome faucet
+      ctx.fillStyle = '#94A3B8';
+      ctx.beginPath();
+      ctx.roundRect(f.x + 18, f.y + 18, Math.min(72, f.w * 0.28), f.h - 36, 8);
+      ctx.fill();
+      ctx.fillStyle = '#38BDF8';
+      ctx.globalAlpha = 0.35;
+      ctx.fillRect(f.x + 24, f.y + 24, Math.min(60, f.w * 0.22), f.h - 48);
+      ctx.globalAlpha = 1;
+      // Two stove burner rings if wide enough
+      if (f.w >= 240) {
+        ctx.strokeStyle = '#1E293B';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(f.x + f.w - 54, f.y + f.h / 2 - 14, 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(f.x + f.w - 54, f.y + f.h / 2 + 16, 10, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'desk': {
+      ctx.fillStyle = f.primaryColor;
+      ctx.beginPath();
+      ctx.roundRect(f.x, f.y, f.w, f.h, 12);
+      ctx.fill();
+      ctx.fillStyle = f.accentColor;
+      ctx.beginPath();
+      ctx.roundRect(f.x + 10, f.y + 10, f.w - 20, f.h - 20, 8);
+      ctx.fill();
+      // Monitor / console + document detail
+      ctx.fillStyle = '#0F172A';
+      ctx.fillRect(f.x + 22, f.y + 16, 44, 18);
+      ctx.fillStyle = '#38BDF8';
+      ctx.fillRect(f.x + 26, f.y + 19, 36, 10);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(f.x + f.w - 52, f.y + 20, 30, 22);
+      break;
+    }
     default: {
-      // Table / Kitchen counter / Desk
+      // Wooden table with beveled surface
       ctx.fillStyle = f.primaryColor;
       ctx.beginPath();
       ctx.roundRect(f.x, f.y, f.w, f.h, 12);
@@ -829,6 +1120,12 @@ function drawFurnitureItem(
       ctx.beginPath();
       ctx.roundRect(f.x + 12, f.y + 12, f.w - 24, f.h - 24, 8);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(120, 53, 15, 0.2)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(f.x + 20, f.y + f.h / 2);
+      ctx.lineTo(f.x + f.w - 20, f.y + f.h / 2);
+      ctx.stroke();
       break;
     }
   }
@@ -969,24 +1266,14 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
     };
   }, []);
 
-  const playerHexes = useMemo(
-    () =>
-      players.map((_, idx) => {
-        const cId = TURN_ARCADE_COLOR_ORDER[idx % TURN_ARCADE_COLOR_ORDER.length];
-        return ARCADE_COLORS[cId].hex;
-      }),
+  const arcadePlayersAdapter = useMemo<ArcadePlayer[]>(
+    () => resolveStableArcadePlayers(players),
     [players]
   );
 
-  const arcadePlayersAdapter = useMemo<ArcadePlayer[]>(
-    () =>
-      players.map((p, idx) => ({
-        id: p.id,
-        name: p.name,
-        colorId: TURN_ARCADE_COLOR_ORDER[idx % TURN_ARCADE_COLOR_ORDER.length],
-        score: p.score,
-      })),
-    [players]
+  const playerHexes = useMemo(
+    () => arcadePlayersAdapter.map((p) => ARCADE_COLORS[p.colorId].hex),
+    [arcadePlayersAdapter]
   );
 
   const clearJoystick = useCallback(() => {
@@ -1477,7 +1764,12 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
       ctx.scale(baseScale, baseScale);
       ctx.translate(-camX, -camY);
 
-      // 1. Room Floors + Theme Patterns + Fringed Rugs + Plaques
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const animNow = reducedMotion ? 0 : now;
+
+      // 1. Room Floors + Theme Patterns + Fringed Rugs + Ambient Light Pools + Plaques
       for (const room of activeMap.rooms) {
         if (
           room.x + room.w < camX - 40 ||
@@ -1496,7 +1788,16 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
         ctx.clip();
 
         if (room.pattern === 'wood') {
-          ctx.strokeStyle = 'rgba(146, 64, 14, 0.13)';
+          // Subtle alternating oak plank bands + staggered end joints
+          let plankIdx = 0;
+          for (let py = room.y; py < room.y + room.h; py += 44) {
+            if (plankIdx % 2 === 1) {
+              ctx.fillStyle = 'rgba(180, 100, 35, 0.05)';
+              ctx.fillRect(room.x, py, room.w, 44);
+            }
+            plankIdx++;
+          }
+          ctx.strokeStyle = 'rgba(146, 64, 14, 0.14)';
           ctx.lineWidth = 2;
           for (let py = room.y; py < room.y + room.h; py += 44) {
             ctx.beginPath();
@@ -1504,11 +1805,16 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
             ctx.lineTo(room.x + room.w, py);
             ctx.stroke();
           }
-          for (let px = room.x; px < room.x + room.w; px += 110) {
-            ctx.beginPath();
-            ctx.moveTo(px, room.y);
-            ctx.lineTo(px, room.y + room.h);
-            ctx.stroke();
+          let row = 0;
+          for (let py = room.y; py < room.y + room.h; py += 44) {
+            const offset = (row % 2) * 55;
+            for (let px = room.x + offset; px < room.x + room.w; px += 110) {
+              ctx.beginPath();
+              ctx.moveTo(px, py);
+              ctx.lineTo(px, py + 44);
+              ctx.stroke();
+            }
+            row++;
           }
         } else if (room.pattern === 'checker') {
           ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
@@ -1520,8 +1826,16 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
               }
             }
           }
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+          ctx.lineWidth = 1.2;
+          for (let py = room.y; py < room.y + room.h; py += sz) {
+            ctx.beginPath();
+            ctx.moveTo(room.x, py);
+            ctx.lineTo(room.x + room.w, py);
+            ctx.stroke();
+          }
         } else if (room.pattern === 'hospital_tile') {
-          ctx.strokeStyle = 'rgba(14, 116, 144, 0.13)';
+          ctx.strokeStyle = 'rgba(14, 116, 144, 0.14)';
           ctx.lineWidth = 2;
           for (let py = room.y; py < room.y + room.h; py += 64) {
             ctx.beginPath();
@@ -1535,9 +1849,13 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
             ctx.lineTo(px, room.y + room.h);
             ctx.stroke();
           }
+          // Subtle teal safety trim band around ward perimeter
+          ctx.strokeStyle = 'rgba(20, 184, 166, 0.22)';
+          ctx.lineWidth = 8;
+          ctx.strokeRect(room.x + 18, room.y + 18, room.w - 36, room.h - 36);
         } else if (room.pattern === 'concrete') {
-          ctx.strokeStyle = 'rgba(39, 39, 42, 0.14)';
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = 'rgba(39, 39, 42, 0.16)';
+          ctx.lineWidth = 2.2;
           for (let py = room.y; py < room.y + room.h; py += 96) {
             ctx.beginPath();
             ctx.moveTo(room.x, py);
@@ -1550,9 +1868,19 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
             ctx.lineTo(px, room.y + room.h);
             ctx.stroke();
           }
+          // Slab intersection corner bolts
+          ctx.fillStyle = 'rgba(39, 39, 42, 0.18)';
+          for (let py = room.y + 96; py < room.y + room.h; py += 96) {
+            for (let px = room.x + 96; px < room.x + room.w; px += 96) {
+              ctx.beginPath();
+              ctx.arc(px - 6, py - 6, 2.2, 0, Math.PI * 2);
+              ctx.arc(px + 6, py + 6, 2.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
         } else if (room.pattern === 'mosaic') {
-          ctx.strokeStyle = 'rgba(14, 165, 233, 0.14)';
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = 'rgba(14, 165, 233, 0.15)';
+          ctx.lineWidth = 1.8;
           for (let py = room.y; py < room.y + room.h; py += 52) {
             ctx.beginPath();
             ctx.moveTo(room.x, py);
@@ -1565,8 +1893,66 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
             ctx.lineTo(px, room.y + room.h);
             ctx.stroke();
           }
+          ctx.fillStyle = 'rgba(14, 165, 233, 0.18)';
+          for (let py = room.y + 52; py < room.y + room.h; py += 104) {
+            for (let px = room.x + 52; px < room.x + room.w; px += 104) {
+              ctx.fillRect(px - 3, py - 3, 6, 6);
+            }
+          }
+        } else if (room.pattern === 'hall') {
+          const isVertical = room.h >= room.w;
+          ctx.strokeStyle = 'rgba(100, 116, 139, 0.14)';
+          ctx.lineWidth = 2;
+          for (let py = room.y; py < room.y + room.h; py += 76) {
+            ctx.beginPath();
+            ctx.moveTo(room.x, py);
+            ctx.lineTo(room.x + room.w, py);
+            ctx.stroke();
+          }
+          if (activeMap.id === 'apartment') {
+            // Plush woven hallway carpet runner
+            ctx.fillStyle = 'rgba(180, 83, 9, 0.18)';
+            ctx.fillRect(room.x + 68, room.y + 24, room.w - 136, room.h - 48);
+            ctx.strokeStyle = 'rgba(217, 119, 6, 0.35)';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(room.x + 76, room.y + 32, room.w - 152, room.h - 64);
+          } else if (activeMap.id === 'hospital') {
+            // Dual hospital navigation guide stripes
+            ctx.strokeStyle = 'rgba(14, 165, 233, 0.32)';
+            ctx.lineWidth = 5;
+            if (isVertical) {
+              ctx.beginPath();
+              ctx.moveTo(room.x + 36, room.y);
+              ctx.lineTo(room.x + 36, room.y + room.h);
+              ctx.moveTo(room.x + room.w - 36, room.y);
+              ctx.lineTo(room.x + room.w - 36, room.y + room.h);
+              ctx.stroke();
+            } else {
+              ctx.beginPath();
+              ctx.moveTo(room.x, room.y + 36);
+              ctx.lineTo(room.x + room.w, room.y + 36);
+              ctx.moveTo(room.x, room.y + room.h - 36);
+              ctx.lineTo(room.x + room.w, room.y + room.h - 36);
+              ctx.stroke();
+            }
+          } else {
+            // Factory yellow dashed forklift lane
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+            ctx.lineWidth = 5;
+            ctx.setLineDash([20, 14]);
+            ctx.beginPath();
+            if (isVertical) {
+              ctx.moveTo(room.x + room.w / 2, room.y);
+              ctx.lineTo(room.x + room.w / 2, room.y + room.h);
+            } else {
+              ctx.moveTo(room.x, room.y + room.h / 2);
+              ctx.lineTo(room.x + room.w, room.y + room.h / 2);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
         } else {
-          ctx.strokeStyle = 'rgba(100, 116, 139, 0.12)';
+          ctx.strokeStyle = 'rgba(100, 116, 139, 0.13)';
           ctx.lineWidth = 2;
           for (let py = room.y; py < room.y + room.h; py += 76) {
             ctx.beginPath();
@@ -1611,6 +1997,25 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
             ctx.lineTo(r.x + r.w + 10, fy);
             ctx.stroke();
           }
+        }
+
+        // Soft overhead light pool per room
+        if (mode !== 'dark') {
+          const lx = room.x + room.w * 0.5;
+          const ly = room.y + room.h * 0.45;
+          const lr = Math.min(room.w, room.h) * 0.45;
+          const roomGlow = ctx.createRadialGradient(lx, ly, 16, lx, ly, lr);
+          roomGlow.addColorStop(
+            0,
+            activeMap.id === 'hospital'
+              ? 'rgba(224, 242, 254, 0.24)'
+              : activeMap.id === 'factory'
+                ? 'rgba(254, 240, 138, 0.16)'
+                : 'rgba(255, 251, 235, 0.24)'
+          );
+          roomGlow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = roomGlow;
+          ctx.fillRect(room.x, room.y, room.w, room.h);
         }
 
         // Subtle glowing room sign plaque
@@ -1662,19 +2067,29 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
         }
       }
 
-      // 2. Door Frames
+      // 2. Door Frames with threshold plates & brass hinges
       activeMap.doors.forEach((d) => {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.12)';
+        ctx.fillRect(d.x, d.y, d.w, d.h);
         ctx.fillStyle = '#78350F';
         if (d.orientation === 'v') {
           ctx.fillRect(d.x - 4, d.y - 6, d.w + 8, 12);
           ctx.fillRect(d.x - 4, d.y + d.h - 6, d.w + 8, 12);
           ctx.fillStyle = activeMap.doorColor;
           ctx.fillRect(d.x + 8, d.y + 4, 84, 10);
+          ctx.fillStyle = '#FACC15';
+          ctx.beginPath();
+          ctx.arc(d.x + 82, d.y + 9, 2.5, 0, Math.PI * 2);
+          ctx.fill();
         } else {
           ctx.fillRect(d.x - 6, d.y - 4, 12, d.h + 8);
           ctx.fillRect(d.x + d.w - 6, d.y - 4, 12, d.h + 8);
           ctx.fillStyle = activeMap.doorColor;
           ctx.fillRect(d.x + 4, d.y + 8, 10, 84);
+          ctx.fillStyle = '#FACC15';
+          ctx.beginPath();
+          ctx.arc(d.x + 9, d.y + 82, 2.5, 0, Math.PI * 2);
+          ctx.fill();
         }
       });
 
@@ -1722,11 +2137,12 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
           nearCheck?.id === f.id || Boolean(selfHiddenHere),
           searchedRecently,
           now,
-          selfHiddenHere
+          selfHiddenHere,
+          reducedMotion
         );
       });
 
-      // 4. Crisp 2.5D Maze Walls with Baseboard Trims & Top Bevel Highlight
+      // 4. Crisp 2.5D Maze Walls with Baseboard Trims, Panel Joints & Top Bevel Highlight
       activeMap.walls.forEach((w) => {
         if (
           w.x + w.w < camX - 30 ||
@@ -1736,15 +2152,37 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
         ) {
           return;
         }
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
         ctx.fillRect(w.x + 6, w.y + 8, w.w, w.h);
         ctx.fillStyle = activeMap.wallMainColor;
         ctx.fillRect(w.x, w.y, w.w, w.h);
         ctx.fillStyle = activeMap.wallTopColor;
         ctx.fillRect(w.x + 3, w.y + 3, Math.max(2, w.w - 6), Math.max(2, w.h - 6));
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
         ctx.fillRect(w.x + 3, w.y + 3, Math.max(2, w.w - 6), Math.min(4, Math.max(2, w.h - 6)));
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+        // Subtle panel/brick joints along long walls
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.25)';
+        ctx.lineWidth = 1.5;
+        if (w.w >= w.h && w.w > 120) {
+          const sx0 = Math.max(w.x + 96, Math.ceil(camX / 96) * 96);
+          const sx1 = Math.min(w.x + w.w - 20, camX + viewWorldW);
+          for (let jx = sx0; jx < sx1; jx += 96) {
+            ctx.beginPath();
+            ctx.moveTo(jx, w.y + 3);
+            ctx.lineTo(jx, w.y + w.h - 3);
+            ctx.stroke();
+          }
+        } else if (w.h > w.w && w.h > 120) {
+          const sy0 = Math.max(w.y + 96, Math.ceil(camY / 96) * 96);
+          const sy1 = Math.min(w.y + w.h - 20, camY + viewWorldH);
+          for (let jy = sy0; jy < sy1; jy += 96) {
+            ctx.beginPath();
+            ctx.moveTo(w.x + 3, jy);
+            ctx.lineTo(w.x + w.w - 3, jy);
+            ctx.stroke();
+          }
+        }
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
         ctx.lineWidth = 1.5;
         ctx.strokeRect(w.x + 3, w.y + 3, Math.max(2, w.w - 6), Math.max(2, w.h - 6));
       });
@@ -1905,6 +2343,29 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
           });
         });
       }
+
+      // 5b. Ambient Floating Dust Motes / Atmospheric Particles (viewport-local deterministic)
+      ctx.save();
+      const moteColor =
+        mode === 'dark'
+          ? 'rgba(254, 240, 138, 0.34)'
+          : activeMap.id === 'factory'
+            ? 'rgba(251, 191, 36, 0.25)'
+            : activeMap.id === 'hospital'
+              ? 'rgba(186, 230, 253, 0.28)'
+              : 'rgba(255, 255, 255, 0.32)';
+      ctx.fillStyle = moteColor;
+      for (let m = 0; m < 22; m++) {
+        const seedX = ((m * 173 + animNow * 0.014 * ((m % 3) + 1)) % viewWorldW);
+        const seedY = ((m * 241 + Math.sin(animNow * 0.001 + m) * 28 + viewWorldH) % viewWorldH);
+        const mx = camX + (seedX < 0 ? seedX + viewWorldW : seedX);
+        const my = camY + (seedY < 0 ? seedY + viewWorldH : seedY);
+        const r = 1.6 + (m % 3) * 0.9;
+        ctx.beginPath();
+        ctx.arc(mx, my, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
 
       // 6. Floating Bursts & Alerts
       burstsRef.current.forEach((b) => {

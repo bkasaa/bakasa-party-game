@@ -1,5 +1,6 @@
-import { COURT_DARES } from '../data/courtData';
+import { getPenaltiesByIntensity } from '../data/courtData';
 import { resolvePoolWithCustom } from './customContentStorage';
+import { getPenaltyIntensity } from './penaltySettings';
 
 export interface StoryRankingEntry {
   name: string;
@@ -237,11 +238,14 @@ export async function generateStoryCardBlob(options: StoryShareOptions): Promise
       : null);
 
   if (effectiveLoser) {
-    const darePool = resolvePoolWithCustom(COURT_DARES, 'dares');
+    const darePool = resolvePoolWithCustom(
+      getPenaltiesByIntensity(getPenaltyIntensity()),
+      'dares'
+    );
     const finalDare =
       options.dareText ||
       darePool[Math.floor(Math.random() * Math.max(1, darePool.length))] ||
-      'اعمل تحدي مضحك للشلة!';
+      'اعمل تحدي مضحك ولطيف للشلة!';
 
     const boxTop = Math.max(cursorY + 24, 1180);
     const boxH = 380;
@@ -256,11 +260,11 @@ export async function generateStoryCardBlob(options: StoryShareOptions): Promise
     ctx.textAlign = 'center';
     ctx.fillStyle = '#FDA4AF';
     ctx.font = `900 32px ${fontStack}`;
-    ctx.fillText(`😈 المركز الأخير: ${effectiveLoser}`, 540, boxTop + 62);
+    ctx.fillText(`🎭 المركز الأخير: ${effectiveLoser}`, 540, boxTop + 62);
 
     ctx.fillStyle = '#FECDD3';
     ctx.font = `800 26px ${fontStack}`;
-    ctx.fillText('عقاب الخسران من القعدة:', 540, boxTop + 114);
+    ctx.fillText('تحدي الخسران من القعدة:', 540, boxTop + 114);
 
     ctx.fillStyle = '#FFFFFF';
     ctx.font = `800 34px ${fontStack}`;

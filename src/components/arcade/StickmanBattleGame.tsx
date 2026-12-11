@@ -9,7 +9,7 @@ import {
   ArcadeDelta,
   ArcadePlayer,
   CornerSlot,
-  getCornerPlacements,
+  resolveCornerPlacements,
 } from '../../types/arcade';
 import { recordArcadeWin } from '../../utils/sessionStats';
 import { soundManager, triggerHaptic } from '../../utils/soundManager';
@@ -26,6 +26,9 @@ interface StickmanBattleGameProps {
   onApplyDeltas: (deltas: ArcadeDelta[]) => void;
   onExitToArcadeHub: () => void;
   onTournamentFinish?: (deltas: ArcadeDelta[]) => void;
+  onUpdatePlayerName?: (id: string, name: string) => void;
+  onAssignSeat?: (playerId: string, slot: CornerSlot) => void;
+  onEditPlayers?: () => void;
 }
 
 type MatchPhase =
@@ -1429,6 +1432,9 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
   onApplyDeltas,
   onExitToArcadeHub,
   onTournamentFinish,
+  onUpdatePlayerName,
+  onAssignSeat,
+  onEditPlayers,
 }) => {
   const [roundNum, setRoundNum] = useState<number>(1);
   const [totalRounds, setTotalRounds] = useState<number>(3);
@@ -1478,12 +1484,13 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
   const lastFrameRef = useRef<number>(0);
   const lastTickSecRef = useRef<number>(DEFAULT_MATCH_SECONDS);
   const hitStopUntilRef = useRef<number>(0);
+  const koFlashUntilRef = useRef<number>(0);
   const screenShakeRef = useRef<number>(0);
   const nextCrateAtRef = useRef<number>(0);
   const finishedRef = useRef<boolean>(false);
   const koCelebrateAtRef = useRef<number | null>(null);
 
-  const placements = getCornerPlacements(players.length);
+  const placements = resolveCornerPlacements(players);
   const goHome = useGoHome();
   const isRoundActive = phase === 'COUNTDOWN' || phase === 'PLAYING';
   const isArenaMounted = isRoundActive;
@@ -1622,13 +1629,30 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
       planksRef.current = [];
     }
 
-    // Spawn 2-4 stickmen evenly spaced across safe platforms
-    const spawnXs =
-      players.length === 2
-        ? [w * 0.28, w * 0.72]
-        : players.length === 3
-          ? [w * 0.24, w * 0.5, w * 0.76]
-          : [w * 0.2, w * 0.4, w * 0.6, w * 0.8];
+    // Spawn 2-4 stickmen matched cleanly to left/right seat side across safe platforms
+    const currentPlacements = resolveCornerPlacements(players);
+    const leftIdxs = players
+      .map((_, i) => i)
+      .filter((i) => currentPlacements[i]?.slot.includes('left'))
+      .sort((a, b) => (currentPlacements[a].isTop ? -1 : 1) - (currentPlacements[b].isTop ? -1 : 1));
+    const rightIdxs = players
+      .map((_, i) => i)
+      .filter((i) => !currentPlacements[i]?.slot.includes('left'))
+      .sort((a, b) => (currentPlacements[a].isTop ? -1 : 1) - (currentPlacements[b].isTop ? -1 : 1));
+    const spawnXs = new Array<number>(players.length).fill(w * 0.5);
+    if (players.length === 2 && leftIdxs.length === 1 && rightIdxs.length === 1) {
+      spawnXs[leftIdxs[0]] = w * 0.28;
+      spawnXs[rightIdxs[0]] = w * 0.72;
+    } else {
+      const leftPool = leftIdxs.length <= 1 ? [w * 0.24] : [w * 0.2, w * 0.39];
+      const rightPool = rightIdxs.length <= 1 ? [w * 0.76] : [w * 0.8, w * 0.61];
+      leftIdxs.forEach((pIdx, k) => {
+        spawnXs[pIdx] = leftPool[k] ?? w * 0.3;
+      });
+      rightIdxs.forEach((pIdx, k) => {
+        spawnXs[pIdx] = rightPool[k] ?? w * 0.7;
+      });
+    }
 
     const startY = chosenMap === 'cyber' ? h * 0.36 : h * 0.46;
 
@@ -1940,6 +1964,12 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
         ctx.fillStyle = b.color;
         ctx.fillText(b.text, b.x, b.y);
         ctx.restore();
+      }
+
+      if (now < koFlashUntilRef.current) {
+        const flashAlpha = Math.max(0, ((koFlashUntilRef.current - now) / 140) * 0.24);
+        ctx.fillStyle = `rgba(254, 240, 138, ${flashAlpha.toFixed(3)})`;
+        ctx.fillRect(-16, -16, w + 32, h + 32);
       }
 
       ctx.restore();
@@ -2581,6 +2611,9 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
                   spawnDust(target.x, target.y, 6);
 
                   hitStopUntilRef.current = now + (f.weapon === 'hammer' ? 54 : 38);
+                  if (dmg >= 20) {
+                    koFlashUntilRef.current = Math.max(koFlashUntilRef.current, now + 95);
+                  }
                   screenShakeRef.current = Math.max(
                     screenShakeRef.current,
                     f.weapon === 'hammer' ? 11 : 6
@@ -2624,9 +2657,19 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
                   if (target.hp <= 0) {
                     target.alive = false;
                     target.koAt = now;
+                    hitStopUntilRef.current = now + 75;
+                    koFlashUntilRef.current = now + 140;
                     screenShakeRef.current = Math.max(screenShakeRef.current, 14);
                     soundManager.play('explosion');
                     spawnSparks(target.x, target.y, ARCADE_COLORS[players[target.playerIdx].colorId].hex, 24);
+                    shockwavesRef.current.push({
+                      x: target.x,
+                      y: target.y - 8,
+                      radius: 14,
+                      maxRadius: 72,
+                      color: '#FACC15',
+                      life: 1,
+                    });
                     bannersRef.current.push({
                       x: target.x,
                       y: target.y - 32,
@@ -2832,10 +2875,20 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
               target.vy = -175;
               target.hitFlashUntil = now + 120;
               target.ragdollUntil = now + 230;
+              hitStopUntilRef.current = Math.max(hitStopUntilRef.current, now + 30);
               screenShakeRef.current = Math.max(screenShakeRef.current, 4.5);
               soundManager.play('hit');
               triggerHaptic(18);
               spawnSparks(proj.x, proj.y, proj.color, 10);
+              spawnDust(target.x, target.y, 4);
+              shockwavesRef.current.push({
+                x: proj.x,
+                y: proj.y,
+                radius: 8,
+                maxRadius: 36,
+                color: proj.color,
+                life: 0.9,
+              });
               bannersRef.current.push({
                 x: target.x,
                 y: target.y - 36,
@@ -2846,7 +2899,18 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
               if (target.hp <= 0) {
                 target.alive = false;
                 target.koAt = now;
+                hitStopUntilRef.current = now + 75;
+                koFlashUntilRef.current = now + 140;
+                screenShakeRef.current = Math.max(screenShakeRef.current, 12);
                 soundManager.play('explosion');
+                shockwavesRef.current.push({
+                  x: target.x,
+                  y: target.y - 8,
+                  radius: 14,
+                  maxRadius: 72,
+                  color: '#FACC15',
+                  life: 1,
+                });
                 bannersRef.current.push({
                   x: target.x,
                   y: target.y - 24,
@@ -3127,6 +3191,9 @@ export const StickmanBattleGame: React.FC<StickmanBattleGameProps> = ({
               setPhase('COUNTDOWN');
             }}
             onBack={onExitToArcadeHub}
+            onEditPlayers={onEditPlayers}
+            onUpdatePlayerName={onUpdatePlayerName}
+            onAssignSeat={onAssignSeat}
           />
         </div>
       )}

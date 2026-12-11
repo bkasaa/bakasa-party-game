@@ -13,6 +13,7 @@ import { getScoreboardRankMap } from '../../utils/scoreboardMood';
 import { computeArcadeTitles } from '../../utils/sessionStats';
 import { soundManager, triggerHaptic } from '../../utils/soundManager';
 import { shareStoryCardImage } from '../../utils/storyCardShare';
+import { AnimatedNumber } from '../AnimatedNumber';
 import { LoserPunishmentCard } from '../LoserPunishmentCard';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { SubtleConfettiBurst } from '../SubtleConfettiBurst';
@@ -122,7 +123,8 @@ export const ArcadeLeaderboardScreen: React.FC<ArcadeLeaderboardScreenProps> = (
           return (
             <div
               key={player.id}
-              className={`w-full min-h-[68px] rounded-2xl ${theme.bgClass} ${theme.shadowClass} border ${theme.borderClass} px-4 py-2.5 flex items-center justify-between gap-3 ${
+              style={{ animationDelay: `${Math.min(index, 8) * 55}ms` }}
+              className={`w-full min-h-[68px] rounded-2xl ${theme.bgClass} ${theme.shadowClass} border ${theme.borderClass} px-4 py-2.5 flex items-center justify-between gap-3 animate-stagger-in ${
                 isLastPlace ? 'ring-3 ring-rose-300/90 dark:ring-rose-400/80' : ''
               }`}
             >
@@ -175,7 +177,7 @@ export const ArcadeLeaderboardScreen: React.FC<ArcadeLeaderboardScreenProps> = (
                   style={{ color: theme.textOnColor }}
                   className="text-xl font-black tabular-nums"
                 >
-                  {formatNumber(player.score)}
+                  <AnimatedNumber value={player.score} />
                 </div>
                 <div
                   style={{ color: theme.textOnColor }}

@@ -91,11 +91,14 @@ export const TURN_ARCADE_COLOR_ORDER: ArcadeColorId[] = [
   'orange',
 ];
 
+export type CornerSlot = 'bottom-right' | 'top-left' | 'bottom-left' | 'top-right';
+
 export interface ArcadePlayer {
   id: string;
   name: string;
   colorId: ArcadeColorId;
   score: number;
+  seatSlot?: CornerSlot;
 }
 
 export interface ArcadeDelta {
@@ -103,13 +106,25 @@ export interface ArcadeDelta {
   delta: number;
 }
 
-export type CornerSlot = 'bottom-right' | 'top-left' | 'bottom-left' | 'top-right';
-
 export interface CornerPlacement {
   slot: CornerSlot;
   label: string;
   isTop: boolean;
 }
+
+export const ALL_CORNER_SLOTS: CornerSlot[] = [
+  'bottom-right',
+  'top-left',
+  'bottom-left',
+  'top-right',
+];
+
+export const CORNER_SLOT_META: Record<CornerSlot, CornerPlacement> = {
+  'bottom-right': { slot: 'bottom-right', label: 'أسفل اليمين', isTop: false },
+  'top-left': { slot: 'top-left', label: 'أعلى اليسار', isTop: true },
+  'bottom-left': { slot: 'bottom-left', label: 'أسفل اليسار', isTop: false },
+  'top-right': { slot: 'top-right', label: 'أعلى اليمين', isTop: true },
+};
 
 /**
  * Returns physical corner slots (independent of RTL) for 2, 3, or 4 players
@@ -117,29 +132,115 @@ export interface CornerPlacement {
  */
 export function getCornerPlacements(count: number): CornerPlacement[] {
   if (count === 2) {
-    return [
-      { slot: 'bottom-right', label: 'أسفل اليمين', isTop: false },
-      { slot: 'top-left', label: 'أعلى اليسار', isTop: true },
-    ];
+    return [CORNER_SLOT_META['bottom-right'], CORNER_SLOT_META['top-left']];
   }
   if (count === 3) {
     return [
-      { slot: 'bottom-right', label: 'أسفل اليمين', isTop: false },
-      { slot: 'top-left', label: 'أعلى اليسار', isTop: true },
-      { slot: 'bottom-left', label: 'أسفل اليسار', isTop: false },
+      CORNER_SLOT_META['bottom-right'],
+      CORNER_SLOT_META['top-left'],
+      CORNER_SLOT_META['bottom-left'],
     ];
   }
   return [
-    { slot: 'bottom-right', label: 'أسفل اليمين', isTop: false },
-    { slot: 'top-left', label: 'أعلى اليسار', isTop: true },
-    { slot: 'bottom-left', label: 'أسفل اليسار', isTop: false },
-    { slot: 'top-right', label: 'أعلى اليمين', isTop: true },
+    CORNER_SLOT_META['bottom-right'],
+    CORNER_SLOT_META['top-left'],
+    CORNER_SLOT_META['bottom-left'],
+    CORNER_SLOT_META['top-right'],
   ];
 }
 
+/**
+ * Resolves 1-to-1 corner placements for players while honoring each player's
+ * persisted `seatSlot` and guaranteeing unique slots without scrambling.
+ */
+export function resolveCornerPlacements(
+  players: ReadonlyArray<{ id?: string; seatSlot?: CornerSlot }>
+): CornerPlacement[] {
+  const count = Math.min(4, Math.max(0, players.length));
+  if (count === 0) return [];
+
+  const assigned: Array<CornerSlot | null> = new Array(count).fill(null);
+  const used = new Set<CornerSlot>();
+
+  for (let i = 0; i < count; i++) {
+    const preferred = players[i]?.seatSlot;
+    if (preferred && CORNER_SLOT_META[preferred] && !used.has(preferred)) {
+      assigned[i] = preferred;
+      used.add(preferred);
+    }
+  }
+
+  const fallbackOrder = [
+    ...getCornerPlacements(count).map((c) => c.slot),
+    ...ALL_CORNER_SLOTS,
+  ];
+  for (let i = 0; i < count; i++) {
+    if (!assigned[i]) {
+      const next = fallbackOrder.find((slot) => !used.has(slot)) ?? ALL_CORNER_SLOTS[i % 4];
+      assigned[i] = next;
+      used.add(next);
+    }
+  }
+
+  return assigned.map((slot) => CORNER_SLOT_META[slot as CornerSlot]);
+}
+
+const BANNER_TO_ARCADE_COLOR: Record<string, ArcadeColorId> = {
+  coral: 'red',
+  crimson: 'red',
+  rose: 'red',
+  pink: 'purple',
+  fuchsia: 'purple',
+  plum: 'purple',
+  violet: 'purple',
+  blue: 'blue',
+  sky: 'blue',
+  cyan: 'blue',
+  indigo: 'blue',
+  green: 'green',
+  emerald: 'green',
+  lime: 'green',
+  orange: 'orange',
+  amber: 'yellow',
+};
+
+/**
+ * Deterministically maps any Player or ArcadePlayer into an ArcadePlayer,
+ * preserving stable color identity bound to player.id / player.color rather
+ * than scrambling on array offset.
+ */
+export function resolveStableArcadePlayers(
+  players: ReadonlyArray<{
+    id: string;
+    name: string;
+    score: number;
+    color?: string;
+    colorId?: ArcadeColorId;
+    seatSlot?: CornerSlot;
+  }>,
+  palette: ArcadeColorId[] = TURN_ARCADE_COLOR_ORDER
+): ArcadePlayer[] {
+  const used = new Set<ArcadeColorId>();
+  return players.map((p, idx) => {
+    let colorId: ArcadeColorId =
+      p.colorId ?? (p.color ? BANNER_TO_ARCADE_COLOR[p.color] : undefined) ?? palette[idx % palette.length];
+    if (used.has(colorId) && used.size < palette.length) {
+      colorId = palette.find((c) => !used.has(c)) ?? colorId;
+    }
+    used.add(colorId);
+    return {
+      id: p.id,
+      name: p.name,
+      colorId,
+      score: p.score,
+      seatSlot: p.seatSlot,
+    };
+  });
+}
+
 export const DEFAULT_ARCADE_PLAYERS: ArcadePlayer[] = [
-  { id: 'arc_1', name: 'مينا منصور', colorId: 'red', score: 0 },
-  { id: 'arc_2', name: 'كيرلس عصام', colorId: 'blue', score: 0 },
-  { id: 'arc_3', name: 'مينا عاطف', colorId: 'green', score: 0 },
-  { id: 'arc_4', name: 'مينا عماد', colorId: 'yellow', score: 0 },
+  { id: 'arc_1', name: 'مينا منصور', colorId: 'red', score: 0, seatSlot: 'bottom-right' },
+  { id: 'arc_2', name: 'كيرلس عصام', colorId: 'blue', score: 0, seatSlot: 'top-left' },
+  { id: 'arc_3', name: 'مينا عاطف', colorId: 'green', score: 0, seatSlot: 'bottom-left' },
+  { id: 'arc_4', name: 'مينا عماد', colorId: 'yellow', score: 0, seatSlot: 'top-right' },
 ];

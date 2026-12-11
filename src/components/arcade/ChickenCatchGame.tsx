@@ -8,7 +8,7 @@ import {
   ArcadeDelta,
   ArcadePlayer,
   CornerSlot,
-  getCornerPlacements,
+  resolveCornerPlacements,
 } from '../../types/arcade';
 import { getLoadedSprite, preloadSpriteCache } from '../../utils/assetManifest';
 import { recordArcadeWin } from '../../utils/sessionStats';
@@ -27,6 +27,9 @@ interface ChickenCatchGameProps {
   onApplyDeltas: (deltas: ArcadeDelta[]) => void;
   onExitToArcadeHub: () => void;
   onTournamentFinish?: (deltas: ArcadeDelta[]) => void;
+  onUpdatePlayerName?: (id: string, name: string) => void;
+  onAssignSeat?: (playerId: string, slot: CornerSlot) => void;
+  onEditPlayers?: () => void;
 }
 
 type MatchPhase =
@@ -61,6 +64,7 @@ interface PlayerEntity {
   nestShieldUntil: number;
   bumpCooldownUntil: number;
   stunnedUntil: number;
+  squashUntil: number;
 }
 
 interface ChickenEntity {
@@ -217,6 +221,11 @@ function drawPlayerCharacter(
 
   ctx.save();
   ctx.rotate(player.angle);
+  if (player.squashUntil > now) {
+    const sFrac = Math.max(0, (player.squashUntil - now) / 220);
+    const wave = Math.sin(sFrac * Math.PI);
+    ctx.scale(1 + wave * 0.16, 1 - wave * 0.14);
+  }
 
   // Extended catching hands
   ctx.fillStyle = player.hex;
@@ -318,6 +327,9 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
   onApplyDeltas,
   onExitToArcadeHub,
   onTournamentFinish,
+  onUpdatePlayerName,
+  onAssignSeat,
+  onEditPlayers,
 }) => {
   const [phase, setPhase] = useState<MatchPhase>('SETUP');
   const [totalRounds, setTotalRounds] = useState<number>(3);
@@ -342,6 +354,12 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
   const playerEntitiesRef = useRef<PlayerEntity[]>([]);
   const chickensRef = useRef<ChickenEntity[]>([]);
   const popupsRef = useRef<FloatingPopup[]>([]);
+  const featherParticlesRef = useRef<
+    Array<{ x: number; y: number; vx: number; vy: number; color: string; size: number; life: number }>
+  >([]);
+  const ringsRef = useRef<
+    Array<{ x: number; y: number; r: number; maxR: number; color: string; life: number; maxLife: number }>
+  >([]);
   const joyPointersRef = useRef<
     Map<number, { playerIdx: number; cx: number; cy: number; x: number; y: number; rect: DOMRect }>
   >(new Map());
@@ -356,10 +374,11 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
   const roundStartRef = useRef<number>(0);
   const lastFrameRef = useRef<number>(0);
   const lastTickSecRef = useRef<number>(DEFAULT_MATCH_SECONDS);
+  const hitStopUntilRef = useRef<number>(0);
   const hitFlashUntilRef = useRef<number>(0);
   const finishedRef = useRef<boolean>(false);
 
-  const placements = getCornerPlacements(players.length);
+  const placements = resolveCornerPlacements(players);
   const goHome = useGoHome();
   const isRoundActive = phase === 'COUNTDOWN' || phase === 'PLAYING';
 
@@ -394,7 +413,7 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
     const { w, h } = arenaSizeRef.current;
     const cx = w / 2;
     const cy = h / 2;
-    const currentPlacements = getCornerPlacements(players.length);
+    const currentPlacements = resolveCornerPlacements(players);
 
     playerEntitiesRef.current = players.map((p, idx) => {
       const theme = ARCADE_COLORS[p.colorId];
@@ -420,6 +439,7 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
         nestShieldUntil: 0,
         bumpCooldownUntil: 0,
         stunnedUntil: 0,
+        squashUntil: 0,
       };
     });
 
@@ -447,6 +467,10 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
     }
     chickensRef.current = chickens;
     popupsRef.current = [];
+    featherParticlesRef.current = [];
+    ringsRef.current = [];
+    hitStopUntilRef.current = 0;
+    hitFlashUntilRef.current = 0;
     joyPointersRef.current.clear();
     joyVectorsRef.current = players.map(() => ({ dx: 0, dy: 0, active: false }));
     finishedRef.current = false;
@@ -753,6 +777,29 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
       drawPlayerCharacter(ctx, pe, now);
     }
 
+    // Expanding catch/deposit/steal rings
+    for (const rg of ringsRef.current) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, (rg.life / rg.maxLife) * 0.85);
+      ctx.strokeStyle = rg.color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Feather puffs & impact particles
+    for (const pt of featherParticlesRef.current) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, pt.life * 1.4));
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.ellipse(pt.x, pt.y, pt.size, pt.size * 0.55, pt.vx * 0.02, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     // Popups
     for (const pop of popupsRef.current) {
       ctx.save();
@@ -784,7 +831,7 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
     const handleResize = () => {
       syncArenaSize();
       const { w, h } = arenaSizeRef.current;
-      const currentPlacements = getCornerPlacements(players.length);
+      const currentPlacements = resolveCornerPlacements(players);
       playerEntitiesRef.current.forEach((pe, idx) => {
         const slot = currentPlacements[idx]?.slot ?? 'bottom-right';
         pe.pen = computePenRect(slot, w, h);
@@ -804,7 +851,7 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('orientationchange', handleResize);
     };
-  }, [isRoundActive, phase, players.length, syncArenaSize, drawScene]);
+  }, [isRoundActive, phase, players, syncArenaSize, drawScene]);
 
   // Countdown sequence
   useEffect(() => {
@@ -856,9 +903,31 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
     let rafId = 0;
     let lastUiSync = 0;
 
+    const spawnFeathers = (x: number, y: number, accent: string, count = 8) => {
+      for (let k = 0; k < count; k++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 45 + Math.random() * 115;
+        featherParticlesRef.current.push({
+          x,
+          y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          color: k % 3 === 0 ? '#FFFFFF' : k % 3 === 1 ? '#FDE047' : accent,
+          size: 3.5 + Math.random() * 3,
+          life: 0.45 + Math.random() * 0.25,
+        });
+      }
+    };
+
     const step = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameRef.current) / 1000));
       lastFrameRef.current = now;
+
+      if (now < hitStopUntilRef.current) {
+        drawScene(now);
+        rafId = window.requestAnimationFrame(step);
+        return;
+      }
 
       const elapsedSec = (now - roundStartRef.current) / 1000;
       const remaining = Math.max(0, Math.ceil(matchSeconds - elapsedSec));
@@ -897,6 +966,17 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
           const accelAlpha = 1 - Math.exp(-20 * dt);
           pe.vx += (Math.cos(dirAngle) * targetSpd - pe.vx) * accelAlpha;
           pe.vy += (Math.sin(dirAngle) * targetSpd - pe.vy) * accelAlpha;
+          if (mag > 0.55 && Math.random() < 0.25 && featherParticlesRef.current.length < 48) {
+            featherParticlesRef.current.push({
+              x: pe.x - Math.cos(dirAngle) * 12,
+              y: pe.y - Math.sin(dirAngle) * 12,
+              vx: -Math.cos(dirAngle) * 28 + (Math.random() - 0.5) * 18,
+              vy: -Math.sin(dirAngle) * 28 + (Math.random() - 0.5) * 18,
+              color: 'rgba(255, 255, 255, 0.55)',
+              size: 3.2,
+              life: 0.24,
+            });
+          }
         } else {
           const decelAlpha = Math.exp(-16 * dt);
           pe.vx *= decelAlpha;
@@ -933,13 +1013,24 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
             }
             pe.carryingIds = [];
             pe.capturedCount += countDeposited;
+            pe.squashUntil = now + 220;
             uiDirty = true;
             soundManager.play('gold');
             triggerHaptic(25);
+            spawnFeathers(pe.x, pe.y, pe.hex, 10);
+            ringsRef.current.push({
+              x: pe.x,
+              y: pe.y,
+              r: 10,
+              maxR: 48,
+              color: '#FDE047',
+              life: 0.34,
+              maxLife: 0.34,
+            });
             popupsRef.current.push({
               x: pe.x,
               y: pe.y - 22,
-              text: `+${countDeposited}`,
+              text: `+${countDeposited} 🐔`,
               color: '#fde047',
               life: 1.1,
             });
@@ -1041,13 +1132,25 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
                 }
                 victim.carryingIds = [];
                 attacker.capturedCount += stolenCount;
+                attacker.squashUntil = now + 220;
                 victim.stunnedUntil = now + 2000;
                 victim.vx = 0;
                 victim.vy = 0;
                 a.bumpCooldownUntil = now + 700;
                 b.bumpCooldownUntil = now + 700;
+                hitStopUntilRef.current = now + 42;
                 hitFlashUntilRef.current = now + 95;
                 uiDirty = true;
+                spawnFeathers(victim.x, victim.y, '#FB923C', 14);
+                ringsRef.current.push({
+                  x: victim.x,
+                  y: victim.y,
+                  r: 10,
+                  maxR: 46,
+                  color: '#FB923C',
+                  life: 0.3,
+                  maxLife: 0.3,
+                });
                 GameFX.play('successChime');
                 GameFX.shake(arenaRef.current, 240);
                 popupsRef.current.push({
@@ -1113,8 +1216,26 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
               ch.state = 'carried';
               ch.carrierIdx = pe.playerIdx;
               pe.carryingIds.push(ch.id);
+              pe.squashUntil = now + 200;
               pickedUp = true;
               uiDirty = true;
+              spawnFeathers(ch.x, ch.y, pe.hex, 7);
+              ringsRef.current.push({
+                x: ch.x,
+                y: ch.y,
+                r: 6,
+                maxR: 34,
+                color: pe.hex,
+                life: 0.28,
+                maxLife: 0.28,
+              });
+              popupsRef.current.push({
+                x: ch.x,
+                y: ch.y - 16,
+                text: '+1 🐔',
+                color: '#FFFFFF',
+                life: 0.85,
+              });
               soundManager.play('catch');
               triggerHaptic(25);
               break;
@@ -1174,6 +1295,29 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
         }
         ch.angle = Math.atan2(ch.vy, ch.vx);
       }
+
+      featherParticlesRef.current = featherParticlesRef.current
+        .map((pt) => ({
+          ...pt,
+          x: pt.x + pt.vx * dt,
+          y: pt.y + pt.vy * dt,
+          vx: pt.vx * 0.92,
+          vy: pt.vy * 0.92,
+          life: pt.life - dt,
+        }))
+        .filter((pt) => pt.life > 0);
+
+      ringsRef.current = ringsRef.current
+        .map((rg) => {
+          const nextLife = rg.life - dt;
+          const progress = 1 - Math.max(0, nextLife / rg.maxLife);
+          return {
+            ...rg,
+            life: nextLife,
+            r: 6 + (rg.maxR - 6) * progress,
+          };
+        })
+        .filter((rg) => rg.life > 0);
 
       popupsRef.current = popupsRef.current
         .map((p) => ({ ...p, y: p.y - 30 * dt, life: p.life - 1.5 * dt }))
@@ -1331,6 +1475,9 @@ export const ChickenCatchGame: React.FC<ChickenCatchGameProps> = ({
               setPhase('COUNTDOWN');
             }}
             onBack={onExitToArcadeHub}
+            onEditPlayers={onEditPlayers}
+            onUpdatePlayerName={onUpdatePlayerName}
+            onAssignSeat={onAssignSeat}
           />
         </div>
       )}

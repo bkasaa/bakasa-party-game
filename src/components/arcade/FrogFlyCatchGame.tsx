@@ -8,7 +8,7 @@ import {
   ArcadeDelta,
   ArcadePlayer,
   CornerSlot,
-  getCornerPlacements,
+  resolveCornerPlacements,
 } from '../../types/arcade';
 import { recordArcadeWin } from '../../utils/sessionStats';
 import { soundManager, triggerHaptic } from '../../utils/soundManager';
@@ -25,6 +25,9 @@ interface FrogFlyCatchGameProps {
   onApplyDeltas: (deltas: ArcadeDelta[]) => void;
   onExitToArcadeHub: () => void;
   onTournamentFinish?: (deltas: ArcadeDelta[]) => void;
+  onUpdatePlayerName?: (id: string, name: string) => void;
+  onAssignSeat?: (playerId: string, slot: CornerSlot) => void;
+  onEditPlayers?: () => void;
 }
 
 type MatchPhase =
@@ -264,6 +267,9 @@ export const FrogFlyCatchGame: React.FC<FrogFlyCatchGameProps> = ({
   onApplyDeltas,
   onExitToArcadeHub,
   onTournamentFinish,
+  onUpdatePlayerName,
+  onAssignSeat,
+  onEditPlayers,
 }) => {
   const [roundNum, setRoundNum] = useState<number>(1);
   const [totalRounds, setTotalRounds] = useState<number>(3);
@@ -294,7 +300,7 @@ export const FrogFlyCatchGame: React.FC<FrogFlyCatchGameProps> = ({
   const lastTickSecRef = useRef<number>(DEFAULT_MATCH_SECONDS);
   const finishedRef = useRef<boolean>(false);
 
-  const placements = getCornerPlacements(players.length);
+  const placements = resolveCornerPlacements(players);
   const goHome = useGoHome();
   const isRoundActive = phase === 'COUNTDOWN' || phase === 'PLAYING';
 
@@ -338,7 +344,7 @@ export const FrogFlyCatchGame: React.FC<FrogFlyCatchGameProps> = ({
       'top-right': { x: w - padInsetX, y: padInsetY },
     };
 
-    const currentPlacements = getCornerPlacements(players.length);
+    const currentPlacements = resolveCornerPlacements(players);
     frogsRef.current = players.map((_, idx) => {
       const slot = currentPlacements[idx]?.slot ?? 'bottom-right';
       const spot = spots[slot];
@@ -572,7 +578,7 @@ export const FrogFlyCatchGame: React.FC<FrogFlyCatchGameProps> = ({
         'bottom-left': { x: padInsetX, y: h - padInsetY },
         'top-right': { x: w - padInsetX, y: padInsetY },
       };
-      const currentPlacements = getCornerPlacements(players.length);
+      const currentPlacements = resolveCornerPlacements(players);
       frogsRef.current.forEach((frog, idx) => {
         const slot = currentPlacements[idx]?.slot ?? 'bottom-right';
         const spot = spots[slot];
@@ -599,7 +605,7 @@ export const FrogFlyCatchGame: React.FC<FrogFlyCatchGameProps> = ({
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('orientationchange', handleResize);
     };
-  }, [isRoundActive, phase, players.length, syncArenaSize, drawScene]);
+  }, [isRoundActive, phase, players, syncArenaSize, drawScene]);
 
   // Countdown sequence
   useEffect(() => {
@@ -848,6 +854,9 @@ export const FrogFlyCatchGame: React.FC<FrogFlyCatchGameProps> = ({
               setPhase('COUNTDOWN');
             }}
             onBack={onExitToArcadeHub}
+            onEditPlayers={onEditPlayers}
+            onUpdatePlayerName={onUpdatePlayerName}
+            onAssignSeat={onAssignSeat}
           />
         </div>
       )}

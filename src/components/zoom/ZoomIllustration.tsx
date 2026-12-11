@@ -17,32 +17,49 @@ export const ZoomIllustration: React.FC<ZoomIllustrationProps> = ({
       case 'koshari':
         return (
           <>
-            {/* Tablecloth pattern */}
+            {/* Tablecloth check pattern */}
             <rect x="0" y="168" width="240" height="72" fill="#DC2626" opacity="0.16" />
+            {[20, 60, 100, 140, 180, 220].map((x, i) => (
+              <rect key={i} x={x} y="168" width="18" height="72" fill="#DC2626" opacity="0.12" />
+            ))}
             <line x1="0" y1="168" x2="240" y2="168" stroke="#D97706" strokeWidth="3" />
-            {/* Traditional ceramic bowl */}
+            {/* Traditional ceramic bowl with glazed highlight */}
             <path d="M40 122 H200 L180 186 C174 198 158 204 120 204 C82 204 66 198 60 186 Z" fill="#1E3A8A" stroke="#0F172A" strokeWidth="3.5" strokeLinejoin="round" />
+            <path d="M48 128 L66 184 C70 192 80 196 92 197" fill="none" stroke="#60A5FA" strokeWidth="3" opacity="0.4" strokeLinecap="round" />
             <path d="M50 138 H190" stroke="#FBBF24" strokeWidth="3" strokeDasharray="8 6" />
+            <path d="M62 162 H178" stroke="#93C5FD" strokeWidth="1.6" opacity="0.45" />
             {/* Base rice & lentils mound */}
             <ellipse cx="120" cy="120" rx="76" ry="26" fill="#FDE68A" stroke="#0F172A" strokeWidth="3" />
+            {/* Rice grain micro-speckles */}
+            {[[68, 124], [84, 130], [112, 134], [140, 132], [164, 126], [174, 120], [58, 118]].map(([cx, cy], i) => (
+              <ellipse key={i} cx={cx} cy={cy} rx="3.4" ry="1.4" transform={`rotate(${i * 35} ${cx} ${cy})`} fill="#FEF9C3" stroke="#D97706" strokeWidth="0.6" />
+            ))}
             {/* Pasta curls */}
             <path d="M62 115 Q72 102 82 114 Q92 100 104 114 Q116 98 128 113 Q142 100 156 113 Q168 102 178 115" fill="none" stroke="#F59E0B" strokeWidth="7" strokeLinecap="round" />
+            <path d="M64 114 Q73 104 82 114" fill="none" stroke="#FEF08A" strokeWidth="1.8" strokeLinecap="round" />
             {/* Black lentils dots */}
             {[74, 88, 102, 118, 134, 150, 165, 95, 126, 145].map((cx, i) => (
               <circle key={i} cx={cx} cy={122 + (i % 3) * 5} r="3.2" fill="#451A03" />
             ))}
-            {/* Rich red tomato sauce */}
+            {/* Rich red tomato sauce with specular shine */}
             <path d="M74 108 C88 88 152 88 166 108 C154 124 86 124 74 108 Z" fill="#DC2626" stroke="#7F1D1D" strokeWidth="2.5" />
+            <ellipse cx="102" cy="100" rx="14" ry="3.5" fill="#FCA5A5" opacity="0.55" />
             {/* Chickpeas ring */}
             {[82, 98, 114, 130, 146, 158].map((cx, i) => (
-              <circle key={i} cx={cx} cy={104 + (i % 2) * 7} r="4.5" fill="#FDE047" stroke="#92400E" strokeWidth="1.4" />
+              <g key={i}>
+                <circle cx={cx} cy={104 + (i % 2) * 7} r="4.5" fill="#FDE047" stroke="#92400E" strokeWidth="1.4" />
+                <circle cx={cx - 1.2} cy={102.8 + (i % 2) * 7} r="1.3" fill="#FEF9C3" />
+              </g>
             ))}
             {/* Crispy fried onions crown (Taqleya) */}
             <path d="M90 96 C96 76 144 76 150 96 Z" fill="#92400E" stroke="#451A03" strokeWidth="2.2" />
-            <path d="M96 92 Q108 82 120 90 Q132 80 144 92" fill="none" stroke="#B45309" strokeWidth="3" strokeLinecap="round" />
-            {/* Daka / Shata small side bottles */}
+            <path d="M96 92 Q108 82 120 90 Q132 80 144 92" fill="none" stroke="#D97706" strokeWidth="3" strokeLinecap="round" />
+            <path d="M104 86 Q116 78 134 86" fill="none" stroke="#FDE68A" strokeWidth="1.5" opacity="0.7" strokeLinecap="round" />
+            {/* Daka / Shata small side bottles with caps */}
             <rect x="24" y="138" width="14" height="32" rx="4" fill="#EF4444" stroke="#0F172A" strokeWidth="2" />
+            <rect x="27" y="133" width="8" height="6" rx="2" fill="#1E293B" />
             <rect x="202" y="138" width="14" height="32" rx="4" fill="#F59E0B" stroke="#0F172A" strokeWidth="2" />
+            <rect x="205" y="133" width="8" height="6" rx="2" fill="#1E293B" />
           </>
         );
 
@@ -52,16 +69,22 @@ export const ZoomIllustration: React.FC<ZoomIllustrationProps> = ({
             {/* Whole striped melon in background */}
             <circle cx="152" cy="112" r="56" fill="#16A34A" stroke="#0F172A" strokeWidth="3.5" />
             <path d="M132 60 Q146 112 132 164 M156 58 Q170 112 156 166 M176 66 Q188 112 176 158" fill="none" stroke="#14532D" strokeWidth="6" strokeLinecap="round" />
+            <ellipse cx="136" cy="82" rx="10" ry="4" fill="#86EFAC" opacity="0.45" transform="rotate(-35 136 82)" />
             {/* Front big juicy slice */}
             <path d="M32 154 A88 88 0 0 0 184 154 L108 66 Z" fill="#15803D" stroke="#0F172A" strokeWidth="3.5" strokeLinejoin="round" />
             <path d="M44 150 A76 76 0 0 0 172 150 L108 76 Z" fill="#DCFCE7" />
             <path d="M52 146 A68 68 0 0 0 164 146 L108 82 Z" fill="#EF4444" stroke="#B91C1C" strokeWidth="1.5" />
-            {/* Juicy black seeds */}
+            {/* Crisp red flesh cellular texture + specular */}
+            <path d="M68 140 A54 54 0 0 0 148 140" fill="none" stroke="#FCA5A5" strokeWidth="1.6" strokeDasharray="4 6" opacity="0.55" />
+            {/* Juicy black seeds with micro catchlights */}
             {[
               [96, 118], [120, 116], [82, 138], [108, 134], [134, 138],
               [72, 152], [96, 155], [122, 154], [146, 150],
             ].map(([cx, cy], i) => (
-              <ellipse key={i} cx={cx} cy={cy} rx="3.2" ry="5.5" transform={`rotate(${(i - 4) * 8} ${cx} ${cy})`} fill="#0F172A" />
+              <g key={i} transform={`rotate(${(i - 4) * 8} ${cx} ${cy})`}>
+                <ellipse cx={cx} cy={cy} rx="3.2" ry="5.5" fill="#0F172A" />
+                <circle cx={cx - 1} cy={cy - 2} r="0.9" fill="#FFFFFF" opacity="0.7" />
+              </g>
             ))}
             <ellipse cx="94" cy="106" rx="10" ry="3.5" fill="#FCA5A5" opacity="0.6" transform="rotate(-32 94 106)" />
           </>
@@ -72,21 +95,25 @@ export const ZoomIllustration: React.FC<ZoomIllustrationProps> = ({
           <>
             {/* Waffle Cone */}
             <polygon points="82,118 158,118 120,214" fill="#D97706" stroke="#0F172A" strokeWidth="3.5" strokeLinejoin="round" />
+            <polygon points="120,118 158,118 120,214" fill="#B45309" opacity="0.28" />
             <line x1="94" y1="138" x2="146" y2="138" stroke="#92400E" strokeWidth="2.5" />
             <line x1="102" y1="160" x2="138" y2="160" stroke="#92400E" strokeWidth="2.5" />
             <line x1="110" y1="182" x2="130" y2="182" stroke="#92400E" strokeWidth="2.5" />
             <line x1="104" y1="118" x2="134" y2="180" stroke="#92400E" strokeWidth="2" />
             <line x1="136" y1="118" x2="106" y2="180" stroke="#92400E" strokeWidth="2" />
-            {/* Scoops */}
+            {/* Scoops with glossy highlights */}
             <circle cx="96" cy="104" r="28" fill="#FDE047" stroke="#0F172A" strokeWidth="3" />
             <circle cx="144" cy="104" r="28" fill="#6EE7B7" stroke="#0F172A" strokeWidth="3" />
             <circle cx="120" cy="74" r="32" fill="#F472B6" stroke="#0F172A" strokeWidth="3" />
+            <ellipse cx="105" cy="60" rx="8" ry="4" fill="#FFFFFF" opacity="0.55" transform="rotate(-30 105 60)" />
             {/* Chocolate sauce drizzle */}
             <path d="M92 66 Q104 82 114 66 Q126 86 138 68 Q146 84 150 72" fill="none" stroke="#451A03" strokeWidth="5" strokeLinecap="round" />
+            <path d="M94 65 Q104 79 114 65" fill="none" stroke="#92400E" strokeWidth="1.6" strokeLinecap="round" />
             {/* Sprinkles & Cherry */}
             <circle cx="106" cy="58" r="2.5" fill="#FFFFFF" />
             <circle cx="134" cy="60" r="2.5" fill="#FDE047" />
             <circle cx="120" cy="40" r="10" fill="#DC2626" stroke="#0F172A" strokeWidth="2.5" />
+            <circle cx="116" cy="36" r="2.5" fill="#FCA5A5" />
             <path d="M122 31 Q130 18 140 20" fill="none" stroke="#15803D" strokeWidth="3" strokeLinecap="round" />
           </>
         );
@@ -95,15 +122,17 @@ export const ZoomIllustration: React.FC<ZoomIllustrationProps> = ({
         return (
           <>
             {/* Wooden Pizza Board */}
-            <circle cx="120" cy="126" r="88" fill="#B45309" stroke="#78350F" strokeWidth="4" />
-            <circle cx="120" cy="126" r="78" fill="#D97706" opacity="0.45" />
+            <circle cx="120" cy="126" r="88" fill={`url(#${uid}-wood)`} stroke="#78350F" strokeWidth="4" />
+            <circle cx="120" cy="126" r="78" fill="#D97706" opacity="0.32" />
             {/* Big Hero Slice */}
             <path d="M52 68 Q120 42 188 68 L120 198 Z" fill="#F59E0B" stroke="#0F172A" strokeWidth="3.5" strokeLinejoin="round" />
-            {/* Thick golden crust */}
+            {/* Thick golden crust with toasted blisters */}
             <path d="M48 68 Q120 38 192 68 Q196 80 184 84 Q120 58 56 84 Q44 80 48 68 Z" fill="#D97706" stroke="#0F172A" strokeWidth="3" />
+            <ellipse cx="82" cy="60" rx="6" ry="2.5" fill="#92400E" opacity="0.55" transform="rotate(-14 82 60)" />
+            <ellipse cx="144" cy="58" rx="7" ry="2.5" fill="#92400E" opacity="0.55" transform="rotate(14 144 58)" />
             {/* Melted mozzarella cheese */}
             <path d="M62 84 Q120 62 178 84 L120 190 Z" fill="#FDE047" />
-            {/* Pepperoni slices */}
+            {/* Pepperoni slices with fat speckles */}
             {[
               [96, 102, 12],
               [142, 98, 12],
@@ -113,11 +142,13 @@ export const ZoomIllustration: React.FC<ZoomIllustrationProps> = ({
             ].map(([cx, cy, r], i) => (
               <g key={i}>
                 <circle cx={cx} cy={cy} r={r} fill="#DC2626" stroke="#7F1D1D" strokeWidth="2" />
-                <circle cx={cx - 3} cy={cy - 2} r="2" fill="#FCA5A5" opacity="0.7" />
+                <circle cx={cx - 3} cy={cy - 2} r="2" fill="#FCA5A5" opacity="0.75" />
+                <circle cx={cx + 3} cy={cy + 3} r="1.4" fill="#FEE2E2" opacity="0.65" />
               </g>
             ))}
             {/* Basil leaves & olives */}
             <ellipse cx="120" cy="96" rx="8" ry="4" transform="rotate(-25 120 96)" fill="#16A34A" stroke="#14532D" strokeWidth="1.5" />
+            <line x1="114" y1="98" x2="126" y2="94" stroke="#86EFAC" strokeWidth="1" />
             <ellipse cx="146" cy="124" rx="7" ry="4" transform="rotate(35 146 124)" fill="#16A34A" stroke="#14532D" strokeWidth="1.5" />
             <circle cx="84" cy="124" r="5" fill="none" stroke="#1E293B" strokeWidth="3.5" />
           </>
@@ -240,16 +271,22 @@ export const ZoomIllustration: React.FC<ZoomIllustrationProps> = ({
         return (
           <>
             {/* Brass Kanaka (Turkish coffee pot) */}
-            <path d="M138 68 L178 68 L188 134 C188 144 130 144 130 134 Z" fill="#D97706" stroke="#0F172A" strokeWidth="3.5" strokeLinejoin="round" />
+            <path d="M138 68 L178 68 L188 134 C188 144 130 144 130 134 Z" fill={`url(#${uid}-gold)`} stroke="#0F172A" strokeWidth="3.5" strokeLinejoin="round" />
+            <path d="M146 74 L140 128" stroke="#FEF9C3" strokeWidth="3" opacity="0.55" strokeLinecap="round" />
             <line x1="184" y1="88" x2="224" y2="70" stroke="#78350F" strokeWidth="8" strokeLinecap="round" />
             {/* Saucer */}
             <ellipse cx="92" cy="176" rx="64" ry="18" fill="#FFFFFF" stroke="#0F172A" strokeWidth="3" />
+            <ellipse cx="92" cy="175" rx="54" ry="13" fill="none" stroke="#F59E0B" strokeWidth="1.5" opacity="0.7" />
             {/* Cup Body */}
             <path d="M52 114 H132 L120 172 C116 180 68 180 64 172 Z" fill="#F8FAFC" stroke="#0F172A" strokeWidth="3.5" strokeLinejoin="round" />
+            <path d="M62 124 L69 166" stroke="#CBD5E1" strokeWidth="3" strokeLinecap="round" opacity="0.6" />
             <path d="M130 124 C148 124 148 156 124 156" fill="none" stroke="#0F172A" strokeWidth="4" strokeLinecap="round" />
-            {/* Foam Surface */}
+            {/* Foam Surface with micro bubbles */}
             <ellipse cx="92" cy="114" rx="40" ry="12" fill="#451A03" stroke="#0F172A" strokeWidth="2.5" />
             <ellipse cx="86" cy="114" rx="20" ry="6" fill="#B45309" opacity="0.8" />
+            <circle cx="76" cy="114" r="1.8" fill="#FDE68A" />
+            <circle cx="96" cy="111" r="1.4" fill="#FDE68A" />
+            <circle cx="106" cy="116" r="1.6" fill="#FEF3C7" />
             {/* Steam Swirls */}
             <path d="M76 94 Q68 78 78 64 M96 92 Q106 74 96 56" fill="none" stroke="#94A3B8" strokeWidth="3.5" strokeLinecap="round" />
           </>
@@ -385,15 +422,25 @@ export const ZoomIllustration: React.FC<ZoomIllustrationProps> = ({
       case 'peacock':
         return (
           <>
-            {/* Fanned Tail Feathers */}
+            {/* Fanned Tail Feathers with iridescent barbs */}
             {[-60, -40, -20, 0, 20, 40, 60].map((angle, i) => (
               <g key={i} transform={`rotate(${angle} 120 162)`}>
                 <line x1="120" y1="162" x2="120" y2="48" stroke="#059669" strokeWidth="6" strokeLinecap="round" />
+                <line x1="120" y1="130" x2="110" y2="112" stroke="#34D399" strokeWidth="2" />
+                <line x1="120" y1="130" x2="130" y2="112" stroke="#34D399" strokeWidth="2" />
+                <line x1="120" y1="100" x2="110" y2="82" stroke="#34D399" strokeWidth="2" />
+                <line x1="120" y1="100" x2="130" y2="82" stroke="#34D399" strokeWidth="2" />
                 <ellipse cx="120" cy="48" rx="14" ry="18" fill="#10B981" stroke="#0F172A" strokeWidth="2" />
                 <circle cx="120" cy="48" r="8" fill="#2563EB" />
                 <circle cx="120" cy="48" r="4" fill="#FDE047" />
+                <circle cx="118.5" cy="46.5" r="1.4" fill="#FFFFFF" opacity="0.7" />
               </g>
             ))}
+            {/* Peacock Crest Crown */}
+            <line x1="120" y1="70" x2="114" y2="54" stroke="#0F172A" strokeWidth="1.8" />
+            <line x1="120" y1="70" x2="126" y2="54" stroke="#0F172A" strokeWidth="1.8" />
+            <circle cx="114" cy="54" r="2.5" fill="#FDE047" />
+            <circle cx="126" cy="54" r="2.5" fill="#FDE047" />
             {/* Peacock Body & Neck */}
             <ellipse cx="120" cy="158" rx="28" ry="38" fill="#1D4ED8" stroke="#0F172A" strokeWidth="3" />
             <path d="M110 132 C108 106 112 88 120 84 C128 88 132 106 130 132 Z" fill="#2563EB" stroke="#0F172A" strokeWidth="2.5" />
@@ -799,32 +846,44 @@ export const ZoomIllustration: React.FC<ZoomIllustrationProps> = ({
       case 'wristwatch':
         return (
           <>
-            {/* Leather Straps */}
-            <rect x="92" y="18" width="56" height="58" rx="8" fill="#78350F" stroke="#0F172A" strokeWidth="3.5" />
-            <rect x="92" y="164" width="56" height="58" rx="8" fill="#78350F" stroke="#0F172A" strokeWidth="3.5" />
-            {/* Metallic Bezel */}
-            <circle cx="120" cy="120" r="56" fill="#CBD5E1" stroke="#0F172A" strokeWidth="4" />
-            <rect x="174" y="112" width="10" height="16" rx="3" fill="#94A3B8" stroke="#0F172A" strokeWidth="2.5" />
+            {/* Stitched Leather Straps */}
+            <rect x="92" y="18" width="56" height="58" rx="8" fill={`url(#${uid}-wood)`} stroke="#0F172A" strokeWidth="3.5" />
+            <rect x="92" y="164" width="56" height="58" rx="8" fill={`url(#${uid}-wood)`} stroke="#0F172A" strokeWidth="3.5" />
+            <line x1="98" y1="24" x2="98" y2="70" stroke="#FDE68A" strokeWidth="1.5" strokeDasharray="4 4" opacity="0.7" />
+            <line x1="142" y1="24" x2="142" y2="70" stroke="#FDE68A" strokeWidth="1.5" strokeDasharray="4 4" opacity="0.7" />
+            <line x1="98" y1="170" x2="98" y2="216" stroke="#FDE68A" strokeWidth="1.5" strokeDasharray="4 4" opacity="0.7" />
+            <line x1="142" y1="170" x2="142" y2="216" stroke="#FDE68A" strokeWidth="1.5" strokeDasharray="4 4" opacity="0.7" />
+            {[178, 190, 202].map((y, i) => (
+              <circle key={i} cx="120" cy={y} r="2.4" fill="#0F172A" />
+            ))}
+            {/* Brushed Metallic Bezel */}
+            <circle cx="120" cy="120" r="56" fill={`url(#${uid}-silver)`} stroke="#0F172A" strokeWidth="4" />
+            <circle cx="120" cy="120" r="50" fill="none" stroke="#FFFFFF" strokeWidth="2" opacity="0.6" />
+            <rect x="174" y="112" width="10" height="16" rx="3" fill={`url(#${uid}-silver)`} stroke="#0F172A" strokeWidth="2.5" />
             {/* Clock Face */}
             <circle cx="120" cy="120" r="44" fill="#FFFFFF" stroke="#475569" strokeWidth="2.5" />
-            {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg, i) => {
-              const rad = (deg * Math.PI) / 180;
+            {Array.from({ length: 60 }, (_, i) => {
+              const rad = (i * 6 * Math.PI) / 180;
+              const isHour = i % 5 === 0;
+              const isQuarter = i % 15 === 0;
+              const inner = isHour ? 33.5 : 37.5;
               return (
                 <line
                   key={i}
-                  x1={120 + Math.cos(rad) * 34}
-                  y1={120 + Math.sin(rad) * 34}
-                  x2={120 + Math.cos(rad) * 40}
-                  y2={120 + Math.sin(rad) * 40}
-                  stroke="#0F172A"
-                  strokeWidth={i % 3 === 0 ? 3.5 : 1.8}
+                  x1={120 + Math.cos(rad) * inner}
+                  y1={120 + Math.sin(rad) * inner}
+                  x2={120 + Math.cos(rad) * 40.5}
+                  y2={120 + Math.sin(rad) * 40.5}
+                  stroke={isHour ? '#0F172A' : '#64748B'}
+                  strokeWidth={isQuarter ? 3.5 : isHour ? 2.2 : 1}
                 />
               );
             })}
-            {/* Hands */}
+            {/* Hands + Luminous Center */}
             <line x1="120" y1="120" x2="120" y2="88" stroke="#0F172A" strokeWidth="4.5" strokeLinecap="round" />
             <line x1="120" y1="120" x2="144" y2="132" stroke="#EF4444" strokeWidth="3.5" strokeLinecap="round" />
             <circle cx="120" cy="120" r="5" fill="#F59E0B" stroke="#0F172A" strokeWidth="2" />
+            <path d="M84 96 A44 44 0 0 1 154 94" fill="none" stroke={`url(#${uid}-glass)`} strokeWidth="6" strokeLinecap="round" opacity="0.55" />
           </>
         );
 
@@ -832,17 +891,30 @@ export const ZoomIllustration: React.FC<ZoomIllustrationProps> = ({
         return (
           <>
             <g transform="rotate(-32 120 120)">
-              {/* Headstock & Neck */}
-              <rect x="112" y="14" width="16" height="96" rx="3" fill="#78350F" stroke="#0F172A" strokeWidth="3" />
+              {/* Headstock & Tuning Pegs */}
+              <rect x="112" y="14" width="16" height="96" rx="3" fill={`url(#${uid}-wood)`} stroke="#0F172A" strokeWidth="3" />
               <rect x="108" y="8" width="24" height="22" rx="4" fill="#451A03" stroke="#0F172A" strokeWidth="3" />
+              {[12, 19, 26].map((y, i) => (
+                <g key={i}>
+                  <line x1="103" y1={y} x2="108" y2={y} stroke="#CBD5E1" strokeWidth="2.5" />
+                  <line x1="132" y1={y} x2="137" y2={y} stroke="#CBD5E1" strokeWidth="2.5" />
+                </g>
+              ))}
+              {/* Brass Fret Wires */}
+              {[38, 48, 58, 68, 78, 88, 98].map((y, i) => (
+                <line key={i} x1="112.5" y1={y} x2="127.5" y2={y} stroke="#FDE047" strokeWidth="1.2" opacity="0.85" />
+              ))}
               {/* Wooden Acoustic Body */}
               <path d="M84 114 C64 114 60 144 82 152 C60 164 56 206 94 216 L146 216 C184 206 180 164 158 152 C180 144 176 114 156 114 Z" fill="#D97706" stroke="#0F172A" strokeWidth="3.5" />
-              {/* Soundhole */}
+              <path d="M88 120 C74 122 72 138 84 146" fill="none" stroke="#FEF08A" strokeWidth="3" opacity="0.45" strokeLinecap="round" />
+              {/* Pickguard + Soundhole Rosette */}
+              <path d="M138 144 C156 146 164 166 146 174 C138 166 138 154 138 144 Z" fill="#78350F" opacity="0.75" />
               <circle cx="120" cy="144" r="18" fill="#1E293B" stroke="#FEF08A" strokeWidth="3.5" />
+              <circle cx="120" cy="144" r="22" fill="none" stroke="#92400E" strokeWidth="1.6" strokeDasharray="3 3" />
               <rect x="100" y="182" width="40" height="10" rx="3" fill="#451A03" />
               {/* 6 Strings */}
               {[115, 117, 119, 121, 123, 125].map((x, i) => (
-                <line key={i} x1={x} y1="28" x2={x} y2="182" stroke="#F8FAFC" strokeWidth="1" opacity="0.9" />
+                <line key={i} x1={x} y1="28" x2={x} y2="182" stroke="#F8FAFC" strokeWidth="1" opacity="0.92" />
               ))}
             </g>
           </>
@@ -856,7 +928,7 @@ export const ZoomIllustration: React.FC<ZoomIllustrationProps> = ({
               <g key={i}>
                 <circle cx={cx} cy="154" r="36" fill="none" stroke="#0F172A" strokeWidth="7" />
                 <circle cx={cx} cy="154" r="30" fill="none" stroke="#94A3B8" strokeWidth="2" />
-                {[0, 45, 90, 135].map((deg, j) => {
+                {[0, 30, 60, 90, 120, 150].map((deg, j) => {
                   const rad = (deg * Math.PI) / 180;
                   return (
                     <line
@@ -866,12 +938,16 @@ export const ZoomIllustration: React.FC<ZoomIllustrationProps> = ({
                       x2={cx + Math.cos(rad) * 30}
                       y2={154 + Math.sin(rad) * 30}
                       stroke="#64748B"
-                      strokeWidth="2"
+                      strokeWidth="1.6"
                     />
                   );
                 })}
+                <circle cx={cx} cy="154" r="5" fill={`url(#${uid}-silver)`} stroke="#0F172A" strokeWidth="1.5" />
               </g>
             ))}
+            {/* Chain Drive */}
+            <line x1="64" y1="150" x2="114" y2="145" stroke="#334155" strokeWidth="2.5" strokeDasharray="3 2" />
+            <line x1="64" y1="158" x2="114" y2="163" stroke="#334155" strokeWidth="2.5" strokeDasharray="3 2" />
             {/* Red Frame */}
             <polygon points="64,154 114,154 154,104 94,104" fill="none" stroke="#EF4444" strokeWidth="7" strokeLinejoin="round" />
             <line x1="94" y1="88" x2="114" y2="154" stroke="#EF4444" strokeWidth="6" />
@@ -879,7 +955,7 @@ export const ZoomIllustration: React.FC<ZoomIllustrationProps> = ({
             {/* Seat & Handlebars */}
             <rect x="80" y="84" width="26" height="8" rx="4" fill="#1E293B" />
             <path d="M140 82 H164 Q172 82 170 92" fill="none" stroke="#1E293B" strokeWidth="6" strokeLinecap="round" />
-            <circle cx="114" cy="154" r="10" fill="#CBD5E1" stroke="#0F172A" strokeWidth="2.5" />
+            <circle cx="114" cy="154" r="10" fill={`url(#${uid}-silver)`} stroke="#0F172A" strokeWidth="2.5" />
           </>
         );
 
@@ -888,15 +964,19 @@ export const ZoomIllustration: React.FC<ZoomIllustrationProps> = ({
           <>
             {/* Flash / Viewfinder Prism */}
             <path d="M84 68 L96 46 H144 L156 68 Z" fill="#334155" stroke="#0F172A" strokeWidth="3.5" />
+            <rect x="106" y="51" width="28" height="10" rx="2" fill="#E0F2FE" stroke="#0F172A" strokeWidth="1.5" />
             <rect x="44" y="58" width="24" height="12" rx="4" fill="#EF4444" stroke="#0F172A" strokeWidth="2.5" />
             {/* Camera Body */}
             <rect x="30" y="68" width="180" height="120" rx="18" fill="#1E293B" stroke="#0F172A" strokeWidth="4" />
-            <rect x="30" y="86" width="180" height="16" fill="#CBD5E1" />
-            {/* Multi-Ring Glass Lens */}
-            <circle cx="126" cy="130" r="46" fill="#94A3B8" stroke="#0F172A" strokeWidth="3.5" />
+            <rect x="30" y="86" width="180" height="16" fill={`url(#${uid}-silver)`} />
+            {/* Multi-Ring Glass Lens + Aperture Blades */}
+            <circle cx="126" cy="130" r="46" fill={`url(#${uid}-silver)`} stroke="#0F172A" strokeWidth="3.5" />
             <circle cx="126" cy="130" r="34" fill="#0F172A" />
             <circle cx="126" cy="130" r="22" fill="#0284C7" stroke="#38BDF8" strokeWidth="3" />
-            <ellipse cx="116" cy="120" rx="8" ry="4" fill="#FFFFFF" opacity="0.7" transform="rotate(-35 116 120)" />
+            <polygon points="126,115 139,122 139,138 126,145 113,138 113,122" fill="#0369A1" stroke="#7DD3FC" strokeWidth="1.2" opacity="0.85" />
+            <circle cx="126" cy="130" r="8" fill="#0F172A" />
+            <ellipse cx="116" cy="120" rx="8" ry="4" fill="#FFFFFF" opacity="0.72" transform="rotate(-35 116 120)" />
+            <circle cx="136" cy="138" r="2.5" fill="#FFFFFF" opacity="0.5" />
             <circle cx="182" cy="112" r="8" fill="#FDE047" />
           </>
         );
@@ -1195,7 +1275,23 @@ export const ZoomIllustration: React.FC<ZoomIllustrationProps> = ({
         );
 
       default:
-        return null;
+        return (
+          <g>
+            <circle cx="120" cy="120" r="64" fill="#FFFBEB" stroke="#F59E0B" strokeWidth="5" />
+            <circle cx="110" cy="110" r="34" fill="none" stroke="#0F172A" strokeWidth="8" />
+            <line x1="135" y1="135" x2="168" y2="168" stroke="#0F172A" strokeWidth="10" strokeLinecap="round" />
+            <text
+              x="110"
+              y="122"
+              textAnchor="middle"
+              fontSize="36"
+              fontWeight="900"
+              fill="#D97706"
+            >
+              ؟
+            </text>
+          </g>
+        );
     }
   };
 
@@ -1210,25 +1306,39 @@ export const ZoomIllustration: React.FC<ZoomIllustrationProps> = ({
           <stop offset="0%" stopColor={item.bgFrom} />
           <stop offset="100%" stopColor={item.bgTo} />
         </linearGradient>
+        <linearGradient id={`${uid}-silver`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#F1F5F9" />
+          <stop offset="48%" stopColor="#CBD5E1" />
+          <stop offset="100%" stopColor="#94A3B8" />
+        </linearGradient>
+        <linearGradient id={`${uid}-gold`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#FDE047" />
+          <stop offset="50%" stopColor="#F59E0B" />
+          <stop offset="100%" stopColor="#B45309" />
+        </linearGradient>
+        <linearGradient id={`${uid}-wood`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#B45309" />
+          <stop offset="55%" stopColor="#92400E" />
+          <stop offset="100%" stopColor="#78350F" />
+        </linearGradient>
+        <linearGradient id={`${uid}-glass`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.85" />
+          <stop offset="100%" stopColor="#BAE6FD" stopOpacity="0.15" />
+        </linearGradient>
         <radialGradient id={`${uid}-glow`} cx="35%" cy="28%" r="72%">
-          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.45" />
-          <stop offset="65%" stopColor="#FFFFFF" stopOpacity="0.06" />
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.42" />
+          <stop offset="65%" stopColor="#FFFFFF" stopOpacity="0.05" />
           <stop offset="100%" stopColor="#0F172A" stopOpacity="0.14" />
         </radialGradient>
         <pattern id={`${uid}-dots`} width="16" height="16" patternUnits="userSpaceOnUse">
           <circle cx="4" cy="4" r="1.1" fill="#0F172A" opacity="0.045" />
           <circle cx="12" cy="12" r="1.1" fill="#FFFFFF" opacity="0.09" />
         </pattern>
-        <filter id={`${uid}-shadow`} x="-10%" y="-10%" width="120%" height="125%">
-          <feDropShadow dx="0" dy="3" stdDeviation="2.5" floodColor="#0F172A" floodOpacity="0.22" />
-        </filter>
       </defs>
       <rect width="240" height="240" fill={`url(#${uid}-bg)`} />
       <rect width="240" height="240" fill={`url(#${uid}-dots)`} />
       <circle cx="120" cy="120" r="102" fill="#FFFFFF" opacity="0.14" />
-      <g filter={`url(#${uid}-shadow)`}>
-        {renderArtwork()}
-      </g>
+      <g>{renderArtwork()}</g>
       <rect width="240" height="240" fill={`url(#${uid}-glow)`} pointerEvents="none" />
     </svg>
   );

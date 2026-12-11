@@ -19,7 +19,7 @@ import {
   ArcadeColorId,
   ArcadeDelta,
   ArcadePlayer,
-  TURN_ARCADE_COLOR_ORDER,
+  resolveStableArcadePlayers,
 } from '../../types/arcade';
 import { Player, RoundDelta } from '../../types/game';
 import { formatNumber } from '../../utils/formatNumber';
@@ -82,18 +82,7 @@ const LUCK_MODES: Array<{
 
 // ---- Helpers ----
 function normalizeToArcade(players: Array<Player | ArcadePlayer>): ArcadePlayer[] {
-  return players.map((p, idx) => {
-    const colorId: ArcadeColorId =
-      'colorId' in p && p.colorId
-        ? p.colorId
-        : TURN_ARCADE_COLOR_ORDER[idx % TURN_ARCADE_COLOR_ORDER.length];
-    return {
-      id: p.id,
-      name: p.name,
-      colorId,
-      score: p.score,
-    };
-  });
+  return resolveStableArcadePlayers(players);
 }
 
 function normalizeToPartyPlayers(players: Array<Player | ArcadePlayer>): Player[] {

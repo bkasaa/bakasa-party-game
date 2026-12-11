@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo } from 'react';
 import { Sparkles, Trophy } from 'lucide-react';
 import { ARCADE_COLORS, ArcadePlayer } from '../../types/arcade';
-import { formatNumber } from '../../utils/formatNumber';
 import { soundManager, triggerHaptic } from '../../utils/soundManager';
+import { AnimatedNumber } from '../AnimatedNumber';
 
 interface ArcadeWinnerSpotlightProps {
   winners: ArcadePlayer[];
@@ -126,21 +126,25 @@ export const ArcadeWinnerSpotlight: React.FC<ArcadeWinnerSpotlightProps> = ({
         <div className="w-full rounded-3xl bg-white/95 dark:bg-[#0F172A]/95 border-2 border-white dark:border-[#334155] border-b-[6px] border-b-black/25 p-5 shadow-2xl animate-splash-pop">
           {winners.length > 0 ? (
             <div className="flex flex-col gap-2.5 items-center mb-3">
-              {winners.map((w) => {
+              {winners.map((w, idx) => {
                 const wt = ARCADE_COLORS[w.colorId];
                 const pts = seriesScores[w.id] ?? 0;
                 return (
                   <div
                     key={w.id}
-                    style={{ backgroundColor: wt.hex, color: wt.textOnColor }}
-                    className="w-full rounded-2xl border-2 border-black/15 px-4 py-3 flex items-center justify-between gap-3 shadow-md"
+                    style={{
+                      backgroundColor: wt.hex,
+                      color: wt.textOnColor,
+                      animationDelay: `${idx * 70}ms`,
+                    }}
+                    className="w-full rounded-2xl border-2 border-black/15 px-4 py-3 flex items-center justify-between gap-3 shadow-md animate-stagger-in"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <Trophy className="w-6 h-6 shrink-0 drop-shadow-sm" />
                       <span className="text-xl sm:text-2xl font-black truncate">{w.name}</span>
                     </div>
                     <span className="text-base font-black tabular-nums shrink-0 bg-black/20 px-2.5 py-1 rounded-xl">
-                      {formatNumber(pts)} نقطة
+                      <AnimatedNumber value={pts} /> نقطة
                     </span>
                   </div>
                 );

@@ -8,7 +8,7 @@ import {
   ARCADE_COLORS,
   ArcadeDelta,
   ArcadePlayer,
-  TURN_ARCADE_COLOR_ORDER,
+  resolveStableArcadePlayers,
 } from '../../types/arcade';
 import { Player, RoundDelta } from '../../types/game';
 import { recordArcadeWin } from '../../utils/sessionStats';
@@ -857,16 +857,7 @@ export const BalanceTowerGame: React.FC<BalanceTowerGameProps> = ({
   onEditPlayers,
 }) => {
   const players = useMemo<ArcadePlayer[]>(
-    () =>
-      rawPlayers.map((p, idx) => ({
-        id: p.id,
-        name: p.name,
-        score: p.score,
-        colorId:
-          'colorId' in p && p.colorId
-            ? p.colorId
-            : TURN_ARCADE_COLOR_ORDER[idx % TURN_ARCADE_COLOR_ORDER.length],
-      })),
+    () => resolveStableArcadePlayers(rawPlayers),
     [rawPlayers]
   );
 

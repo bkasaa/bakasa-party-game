@@ -8,7 +8,7 @@ import {
   ArcadeColorId,
   ArcadeDelta,
   ArcadePlayer,
-  TURN_ARCADE_COLOR_ORDER,
+  resolveStableArcadePlayers,
 } from '../../types/arcade';
 import { Player, RoundDelta } from '../../types/game';
 import { formatNumber } from '../../utils/formatNumber';
@@ -80,13 +80,7 @@ interface BurstParticle {
 }
 
 function normalizeToArcade(players: Array<Player | ArcadePlayer>): ArcadePlayer[] {
-  return players.map((p, idx) => {
-    const colorId: ArcadeColorId =
-      'colorId' in p && p.colorId
-        ? p.colorId
-        : TURN_ARCADE_COLOR_ORDER[idx % TURN_ARCADE_COLOR_ORDER.length];
-    return { id: p.id, name: p.name, colorId, score: p.score };
-  });
+  return resolveStableArcadePlayers(players);
 }
 
 function normalizeToParty(players: Array<Player | ArcadePlayer>): Player[] {
@@ -166,6 +160,8 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
   const fightersRef = useRef<StealthFighter[]>([]);
   const ripplesRef = useRef<FootstepRipple[]>([]);
   const particlesRef = useRef<BurstParticle[]>([]);
+  const popupsRef = useRef<Array<{ x: number; y: number; text: string; color: string; life: number }>>([]);
+  const afterimagesRef = useRef<Array<{ x: number; y: number; color: string; alpha: number }>>([]);
   const roundStartRef = useRef<number>(0);
   const roundEndedRef = useRef<boolean>(false);
   const finishScheduledRef = useRef<boolean>(false);
@@ -261,6 +257,8 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
     strikeQueueRef.current = {};
     ripplesRef.current = [];
     particlesRef.current = [];
+    popupsRef.current = [];
+    afterimagesRef.current = [];
 
     const cx = ARENA_W / 2;
     const cy = ARENA_H / 2;
@@ -337,6 +335,14 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
             f.dashUntil = now + 220;
             f.dashCooldownUntil = now + DASH_COOLDOWN_MS;
             f.spotlightUntil = now + 450;
+            ripplesRef.current.push({
+              x: f.x,
+              y: f.y,
+              radius: 10,
+              maxRadius: 58,
+              alpha: 0.65,
+              color: '#FDE047',
+            });
             soundManager.play('whoosh');
             triggerHaptic(22);
           } else {
@@ -346,6 +352,14 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
           if (isDashing) {
             f.vx = Math.cos(f.angle) * 440;
             f.vy = Math.sin(f.angle) * 440;
+            const ap = arcadePlayers.find((p) => p.id === f.playerId);
+            afterimagesRef.current.push({
+              x: f.x,
+              y: f.y,
+              color: ap ? ARCADE_COLORS[ap.colorId].hex : '#FDE047',
+              alpha: 0.48,
+            });
+            if (afterimagesRef.current.length > 24) afterimagesRef.current.shift();
           } else if (mag > 0.1) {
             const nx = vec.dx / Math.hypot(vec.dx, vec.dy);
             const ny = vec.dy / Math.hypot(vec.dx, vec.dy);
@@ -398,6 +412,21 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
 
               const ap = arcadePlayers.find((p) => p.id === target.playerId);
               const col = ap ? ARCADE_COLORS[ap.colorId].hex : '#EF4444';
+              ripplesRef.current.push({
+                x: target.x,
+                y: target.y,
+                radius: 12,
+                maxRadius: 118,
+                alpha: 0.95,
+                color: '#FEF08A',
+              });
+              popupsRef.current.push({
+                x: target.x,
+                y: target.y - 24,
+                text: '💥 طار!',
+                color: '#FEF08A',
+                life: 1.05,
+              });
               for (let k = 0; k < 24; k++) {
                 const a = Math.random() * Math.PI * 2;
                 const s = 70 + Math.random() * 190;
@@ -442,6 +471,12 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
         pt.life -= dt;
         return pt.life > 0;
       });
+      afterimagesRef.current = afterimagesRef.current
+        .map((ai) => ({ ...ai, alpha: ai.alpha - dt * 2.4 }))
+        .filter((ai) => ai.alpha > 0.03);
+      popupsRef.current = popupsRef.current
+        .map((p) => ({ ...p, y: p.y - 26 * dt, life: p.life - 1.25 * dt }))
+        .filter((p) => p.life > 0);
 
       // ---- Render Canvas ----
       const canvas = canvasRef.current;
@@ -498,6 +533,17 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
           ctx.strokeStyle = '#F43F5E';
           ctx.lineWidth = 3;
           ctx.strokeRect(safeLeft, safeTop, safeRight - safeLeft, safeBottom - safeTop);
+
+          // Dash afterimages
+          for (const ai of afterimagesRef.current) {
+            ctx.save();
+            ctx.globalAlpha = ai.alpha;
+            ctx.fillStyle = ai.color;
+            ctx.beginPath();
+            ctx.arc(ai.x, ai.y, PLAYER_RADIUS * 0.85, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
 
           // Fighters
           for (const f of fightersRef.current) {
@@ -672,6 +718,19 @@ export const BlindHitGame: React.FC<BlindHitGameProps> = ({
             ctx.beginPath();
             ctx.arc(rp.x, rp.y, rp.radius, 0, Math.PI * 2);
             ctx.stroke();
+            ctx.restore();
+          }
+
+          for (const pop of popupsRef.current) {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, pop.life);
+            ctx.font = '900 16px Cairo, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.strokeStyle = '#090E1C';
+            ctx.lineWidth = 4;
+            ctx.strokeText(pop.text, pop.x, pop.y);
+            ctx.fillStyle = pop.color;
+            ctx.fillText(pop.text, pop.x, pop.y);
             ctx.restore();
           }
 

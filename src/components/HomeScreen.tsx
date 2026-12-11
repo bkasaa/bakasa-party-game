@@ -296,7 +296,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               soundManager.play('victory');
               onStartTournament();
             })}
-            className="col-span-2 relative overflow-hidden min-h-[68px] rounded-3xl qada-btn-amber qada-spring-card px-4 py-3 flex items-center justify-between gap-3 text-[#1E293B] shadow-[0_0_24px_rgba(245,158,11,0.32)] hover:brightness-105"
+            style={{ animationDelay: '30ms' }}
+            className="col-span-2 relative overflow-hidden min-h-[68px] rounded-3xl qada-btn-amber qada-spring-card animate-stagger-in px-4 py-3 flex items-center justify-between gap-3 text-[#1E293B] shadow-[0_0_24px_rgba(245,158,11,0.32)] hover:brightness-105"
           >
             <div
               aria-hidden="true"
@@ -327,7 +328,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 soundManager.play('next');
                 onStartPlay();
               })}
-              className="group relative overflow-hidden w-full min-h-[92px] rounded-3xl qada-btn-coral qada-spring-card text-white px-4 sm:px-5 py-4 flex items-center justify-between gap-3 hover:brightness-[1.04]"
+              style={{ animationDelay: '80ms' }}
+              className="group relative overflow-hidden w-full min-h-[92px] rounded-3xl qada-btn-coral qada-spring-card animate-stagger-in text-white px-4 sm:px-5 py-4 flex items-center justify-between gap-3 hover:brightness-[1.04]"
             >
               <svg
                 aria-hidden="true"
@@ -372,7 +374,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 soundManager.play('next');
                 onStartArcade();
               })}
-              className="group relative overflow-hidden w-full h-full min-h-[164px] rounded-3xl qada-btn-teal qada-spring-card text-white p-4 flex flex-col justify-between text-right hover:brightness-[1.04]"
+              style={{ animationDelay: '130ms' }}
+              className="group relative overflow-hidden w-full h-full min-h-[164px] rounded-3xl qada-btn-teal qada-spring-card animate-stagger-in text-white p-4 flex flex-col justify-between text-right hover:brightness-[1.04]"
             >
               <svg
                 aria-hidden="true"
@@ -414,7 +417,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 soundManager.play('next');
                 onStartFootball();
               })}
-              className="group relative overflow-hidden w-full h-full min-h-[164px] rounded-3xl qada-btn-pitch qada-spring-card text-white p-4 flex flex-col justify-between text-right hover:brightness-[1.06]"
+              style={{ animationDelay: '175ms' }}
+              className="group relative overflow-hidden w-full h-full min-h-[164px] rounded-3xl qada-btn-pitch qada-spring-card animate-stagger-in text-white p-4 flex flex-col justify-between text-right hover:brightness-[1.06]"
             >
               <svg
                 aria-hidden="true"
@@ -452,7 +456,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               soundManager.play('whoosh');
               onOpenCustomContent();
             })}
-            className={`${onOpenSettings ? '' : 'col-span-2'} min-h-[54px] px-3 rounded-2xl qada-glass-pill hover:brightness-105 active:scale-95 text-xs sm:text-sm font-black text-[#1E293B] dark:text-[#F8FAFC] flex items-center justify-center gap-1.5 transition-all`}
+            style={{ animationDelay: '220ms' }}
+            className={`${onOpenSettings ? '' : 'col-span-2'} min-h-[54px] px-3 rounded-2xl qada-glass-pill animate-stagger-in hover:brightness-105 active:scale-95 text-xs sm:text-sm font-black text-[#1E293B] dark:text-[#F8FAFC] flex items-center justify-center gap-1.5 transition-all`}
           >
             <RichPenIcon className="w-5 h-5 shrink-0 animate-float-icon" />
             <span className="leading-snug line-clamp-2">كلماتك الخاصة ✍️</span>
@@ -472,7 +477,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 soundManager.play('whoosh');
                 onOpenSettings();
               })}
-              className="min-h-[54px] px-3 rounded-2xl qada-glass-pill hover:brightness-105 active:scale-95 text-xs sm:text-sm font-black text-[#1E293B] dark:text-[#F8FAFC] flex items-center justify-center gap-1.5 transition-all"
+              style={{ animationDelay: '255ms' }}
+              className="min-h-[54px] px-3 rounded-2xl qada-glass-pill animate-stagger-in hover:brightness-105 active:scale-95 text-xs sm:text-sm font-black text-[#1E293B] dark:text-[#F8FAFC] flex items-center justify-center gap-1.5 transition-all"
             >
               <Settings className="w-4 h-4 text-[#FF6B4A] shrink-0 animate-float-icon" />
               <span className="leading-snug line-clamp-2">الإعدادات والشاشة ⛶</span>

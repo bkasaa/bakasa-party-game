@@ -173,8 +173,9 @@ const PlayingCardView: React.FC<{
   card: Card;
   selected?: boolean;
   compact?: boolean;
+  dealDelayMs?: number;
   onClick?: () => void;
-}> = ({ card, selected = false, compact = false, onClick }) => {
+}> = ({ card, selected = false, compact = false, dealDelayMs, onClick }) => {
   const komi = isKomiSeven(card);
 
   return (
@@ -182,7 +183,10 @@ const PlayingCardView: React.FC<{
       type="button"
       onClick={onClick}
       disabled={!onClick}
-      className={`relative shrink-0 overflow-hidden transition-all select-none ${
+      style={dealDelayMs !== undefined ? { animationDelay: `${dealDelayMs}ms` } : undefined}
+      className={`relative shrink-0 overflow-hidden transition-transform duration-150 select-none ${
+        dealDelayMs !== undefined ? 'animate-card-deal' : ''
+      } ${
         compact ? 'w-[60px] h-[86px] rounded-xl' : 'w-[74px] h-[106px] rounded-xl'
       } ${
         komi
@@ -591,9 +595,9 @@ export const BasraGameFlow: React.FC<BasraGameFlowProps> = ({
                     style={{
                       borderColor: isTurn ? pTheme.hex : `${pTheme.hex}45`,
                     }}
-                    className={`rounded-2xl px-2 py-1.5 border-2 flex items-center gap-2 transition-all ${
+                    className={`rounded-2xl px-2 py-1.5 border-2 flex items-center gap-2 transition-transform ${
                       isTurn
-                        ? 'bg-white dark:bg-slate-900 shadow-md scale-[1.02]'
+                        ? 'bg-white dark:bg-slate-900 shadow-md animate-turn-glow'
                         : 'bg-white/75 dark:bg-slate-900/65 opacity-85'
                     }`}
                   >
@@ -653,11 +657,12 @@ export const BasraGameFlow: React.FC<BasraGameFlowProps> = ({
                 </div>
               ) : (
                 <div className="flex flex-wrap justify-center gap-2">
-                  {tableCards.map((c) => (
+                  {tableCards.map((c, idx) => (
                     <PlayingCardView
                       key={c.id}
                       card={c}
                       compact
+                      dealDelayMs={Math.min(idx, 6) * 40}
                       selected={selectedTableIds.includes(c.id)}
                       onClick={phase === 'PLAYER_TURN' && !flyingCapture ? () => handleToggleTableCard(c) : undefined}
                     />
@@ -719,10 +724,11 @@ export const BasraGameFlow: React.FC<BasraGameFlowProps> = ({
                   </span>
                 </div>
                 <div className="flex flex-wrap justify-center gap-2.5 mb-4">
-                  {currentHand.map((c) => (
+                  {currentHand.map((c, idx) => (
                     <PlayingCardView
                       key={c.id}
                       card={c}
+                      dealDelayMs={idx * 55}
                       selected={selectedHandCardId === c.id}
                       onClick={() => handleSelectHandCard(c)}
                     />

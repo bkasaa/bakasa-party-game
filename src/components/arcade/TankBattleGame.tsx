@@ -7,7 +7,7 @@ import {
   ArcadeDelta,
   ArcadePlayer,
   CornerSlot,
-  getCornerPlacements,
+  resolveCornerPlacements,
 } from '../../types/arcade';
 import { formatNumber } from '../../utils/formatNumber';
 import { GameFX } from '../../utils/gameFX';
@@ -25,6 +25,9 @@ interface TankBattleGameProps {
   onApplyDeltas: (deltas: ArcadeDelta[]) => void;
   onExitToArcadeHub: () => void;
   onTournamentFinish?: (deltas: ArcadeDelta[]) => void;
+  onUpdatePlayerName?: (id: string, name: string) => void;
+  onAssignSeat?: (playerId: string, slot: CornerSlot) => void;
+  onEditPlayers?: () => void;
 }
 
 type MatchPhase =
@@ -84,6 +87,7 @@ interface TankEntity {
   rapidUntil: number;
   muzzleFlashUntil: number;
   hitFlashUntil: number;
+  recoilUntil: number;
   lastTreadAt: number;
 }
 
@@ -194,6 +198,9 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
   onApplyDeltas,
   onExitToArcadeHub,
   onTournamentFinish,
+  onUpdatePlayerName,
+  onAssignSeat,
+  onEditPlayers,
 }) => {
   const arenaWrapperRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -232,6 +239,10 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
   const treadsRef = useRef<TreadMark[]>([]);
   const particlesRef = useRef<Particle[]>([]);
   const shockwavesRef = useRef<Shockwave[]>([]);
+  const popupsRef = useRef<Array<{ x: number; y: number; text: string; color: string; life: number }>>([]);
+  const hitStopUntilRef = useRef<number>(0);
+  const impactFlashUntilRef = useRef<number>(0);
+  const impactFlashColorRef = useRef<string>('#FFFFFF');
   const nextEntityIdRef = useRef<number>(1);
   const roundEndedRef = useRef<boolean>(false);
   const finishScheduledRef = useRef<boolean>(false);
@@ -240,7 +251,7 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
   seriesScoresRef.current = seriesScores;
   const timerRef = useRef<number | null>(null);
 
-  const placements = getCornerPlacements(players.length);
+  const placements = resolveCornerPlacements(players);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -269,7 +280,10 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
       treadsRef.current = [];
       particlesRef.current = [];
       shockwavesRef.current = [];
+      popupsRef.current = [];
       powerUpsRef.current = [];
+      hitStopUntilRef.current = 0;
+      impactFlashUntilRef.current = 0;
 
       const template = STEEL_WALL_TEMPLATES[(roundIdx - 1) % STEEL_WALL_TEMPLATES.length];
       wallsRef.current = template.map((w) => ({ ...w }));
@@ -292,16 +306,18 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
         hp: 2,
       }));
 
-      const spawns = [
-        { x: ARENA_W - 68, y: ARENA_H - 64, angle: Math.PI },
-        { x: 68, y: 64, angle: 0 },
-        { x: 68, y: ARENA_H - 64, angle: 0 },
-        { x: ARENA_W - 68, y: 64, angle: Math.PI },
-      ];
+      const spawnBySlot: Record<CornerSlot, { x: number; y: number; angle: number }> = {
+        'bottom-right': { x: ARENA_W - 68, y: ARENA_H - 64, angle: Math.PI },
+        'top-left': { x: 68, y: 64, angle: 0 },
+        'bottom-left': { x: 68, y: ARENA_H - 64, angle: 0 },
+        'top-right': { x: ARENA_W - 68, y: 64, angle: Math.PI },
+      };
+      const slotPlacements = resolveCornerPlacements(players);
       const maxHp = hpMode === '1hit' ? 1 : 3;
 
       tanksRef.current = players.map((p, idx) => {
-        const sp = spawns[idx % spawns.length];
+        const slot = slotPlacements[idx]?.slot ?? 'bottom-right';
+        const sp = spawnBySlot[slot];
         return {
           playerId: p.id,
           playerIdx: idx,
@@ -318,6 +334,7 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
           rapidUntil: 0,
           muzzleFlashUntil: 0,
           hitFlashUntil: 0,
+          recoilUntil: 0,
           lastTreadAt: 0,
         };
       });
@@ -447,7 +464,9 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
       const dt = Math.min(0.035, (now - last) / 1000);
       last = now;
 
-      if (phase === 'PLAYING' && !roundEndedRef.current) {
+      const inHitStop = phase === 'PLAYING' && now < hitStopUntilRef.current;
+
+      if (phase === 'PLAYING' && !roundEndedRef.current && !inHitStop) {
         // Update tanks
         for (const t of tanksRef.current) {
           if (!t.alive) continue;
@@ -498,6 +517,21 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
               if (pu.kind === 'shield') t.shieldUntil = now + 5500;
               else if (pu.kind === 'triple') t.tripleUntil = now + 7000;
               else if (pu.kind === 'rapid') t.rapidUntil = now + 7000;
+              shockwavesRef.current.push({
+                x: pu.x,
+                y: pu.y,
+                radius: 8,
+                maxRadius: 48,
+                color: pu.kind === 'shield' ? '#38BDF8' : pu.kind === 'triple' ? '#A78BFA' : '#FBBF24',
+                alpha: 0.9,
+              });
+              popupsRef.current.push({
+                x: pu.x,
+                y: pu.y - 16,
+                text: pu.kind === 'shield' ? '🛡️ درع!' : pu.kind === 'triple' ? '🔱 ثلاثية!' : '⚡ سرعة!',
+                color: '#FDE047',
+                life: 0.95,
+              });
               GameFX.play('successChime');
               triggerHaptic(18);
               powerUpsRef.current.splice(pi, 1);
@@ -511,6 +545,7 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
             t.fireCooldownTotal = cd;
             t.fireCooldownUntil = now + cd;
             t.muzzleFlashUntil = now + 90;
+            t.recoilUntil = now + 135;
             const ap = players.find((p) => p.id === t.playerId);
             const col = ap ? ARCADE_COLORS[ap.colorId].lightHex : '#FDE047';
             const angles =
@@ -531,6 +566,30 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
                 bornAt: now,
               });
             });
+            const muzzleX = t.x + Math.cos(t.angle) * (TANK_RADIUS + 11);
+            const muzzleY = t.y + Math.sin(t.angle) * (TANK_RADIUS + 11);
+            shockwavesRef.current.push({
+              x: muzzleX,
+              y: muzzleY,
+              radius: 4,
+              maxRadius: 26,
+              color: '#FDE047',
+              alpha: 0.72,
+            });
+            for (let mi = 0; mi < 4; mi++) {
+              const ma = t.angle + (Math.random() - 0.5) * 0.7;
+              const msp = 45 + Math.random() * 85;
+              particlesRef.current.push({
+                x: muzzleX,
+                y: muzzleY,
+                vx: Math.cos(ma) * msp,
+                vy: Math.sin(ma) * msp,
+                size: 2.8,
+                color: mi % 2 === 0 ? '#FEF08A' : '#CBD5E1',
+                life: 0.22,
+                maxLife: 0.22,
+              });
+            }
             soundManager.play('click');
             triggerHaptic(14);
           } else {
@@ -573,6 +632,14 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
               b.x = Math.max(BULLET_RADIUS + 6, Math.min(ARENA_W - BULLET_RADIUS - 6, b.x));
               b.bouncesLeft -= 1;
               spawnExplosion(b.x, b.y, '#FDE047', 5);
+              shockwavesRef.current.push({
+                x: b.x,
+                y: b.y,
+                radius: 4,
+                maxRadius: 22,
+                color: '#FDE047',
+                alpha: 0.75,
+              });
             } else {
               destroyed = true;
             }
@@ -583,6 +650,14 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
               b.y = Math.max(BULLET_RADIUS + 6, Math.min(ARENA_H - BULLET_RADIUS - 6, b.y));
               b.bouncesLeft -= 1;
               spawnExplosion(b.x, b.y, '#FDE047', 5);
+              shockwavesRef.current.push({
+                x: b.x,
+                y: b.y,
+                radius: 4,
+                maxRadius: 22,
+                color: '#FDE047',
+                alpha: 0.75,
+              });
             } else {
               destroyed = true;
             }
@@ -600,6 +675,14 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
                   else b.vy = -b.vy;
                   b.bouncesLeft -= 1;
                   spawnExplosion(b.x, b.y, '#94A3B8', 6);
+                  shockwavesRef.current.push({
+                    x: b.x,
+                    y: b.y,
+                    radius: 4,
+                    maxRadius: 24,
+                    color: '#CBD5E1',
+                    alpha: 0.75,
+                  });
                 } else {
                   destroyed = true;
                 }
@@ -645,6 +728,13 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
                 if (now < t.shieldUntil) {
                   t.shieldUntil = 0; // Shield absorbs one hit!
                   spawnExplosion(t.x, t.y, '#38BDF8', 12);
+                  popupsRef.current.push({
+                    x: t.x,
+                    y: t.y - 24,
+                    text: '🛡️ صدّ!',
+                    color: '#38BDF8',
+                    life: 0.9,
+                  });
                   GameFX.play('click');
                 } else {
                   t.hp -= 1;
@@ -653,11 +743,31 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
                   const col = ap ? ARCADE_COLORS[ap.colorId].hex : '#EF4444';
                   if (t.hp <= 0) {
                     t.alive = false;
+                    hitStopUntilRef.current = now + 80;
+                    impactFlashUntilRef.current = now + 150;
+                    impactFlashColorRef.current = '#FCA5A5';
                     spawnExplosion(t.x, t.y, col, 28);
+                    popupsRef.current.push({
+                      x: t.x,
+                      y: t.y - 24,
+                      text: '💥 دُمِّر!',
+                      color: '#FCA5A5',
+                      life: 1.05,
+                    });
                     GameFX.play('explosion');
                     GameFX.shake(arenaWrapperRef.current, 340);
                   } else {
+                    hitStopUntilRef.current = now + 42;
+                    impactFlashUntilRef.current = now + 95;
+                    impactFlashColorRef.current = '#FFFFFF';
                     spawnExplosion(b.x, b.y, col, 10);
+                    popupsRef.current.push({
+                      x: t.x,
+                      y: t.y - 24,
+                      text: '-1 ❤️',
+                      color: '#FB7185',
+                      life: 0.85,
+                    });
                     GameFX.play('failBuzz');
                     GameFX.shake(arenaWrapperRef.current, 180);
                   }
@@ -701,6 +811,10 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
         sw.alpha -= dt * 2.1;
         return sw.alpha > 0.02;
       });
+
+      popupsRef.current = popupsRef.current
+        .map((p) => ({ ...p, y: p.y - 28 * dt, life: p.life - 1.35 * dt }))
+        .filter((p) => p.life > 0);
 
       // ---- Render Arena Canvas ----
       const canvas = canvasRef.current;
@@ -913,6 +1027,11 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
             }
 
             ctx.rotate(t.angle);
+            if (t.recoilUntil > now) {
+              const rFrac = Math.max(0, (t.recoilUntil - now) / 135);
+              ctx.translate(-rFrac * 3.5, 0);
+              ctx.scale(1 - rFrac * 0.09, 1 + rFrac * 0.08);
+            }
 
             // Directional aim sight while dragging joystick
             if (joy && joy.active && joy.pull >= 0.18 && phase === 'PLAYING') {
@@ -1031,6 +1150,28 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
             ctx.restore();
           }
 
+          for (const pop of popupsRef.current) {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, pop.life);
+            ctx.font = '900 16px Cairo, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.strokeStyle = '#0F172A';
+            ctx.lineWidth = 4;
+            ctx.strokeText(pop.text, pop.x, pop.y);
+            ctx.fillStyle = pop.color;
+            ctx.fillText(pop.text, pop.x, pop.y);
+            ctx.restore();
+          }
+
+          if (now < impactFlashUntilRef.current) {
+            const flashAlpha = Math.max(0, ((impactFlashUntilRef.current - now) / 150) * 0.24);
+            ctx.save();
+            ctx.globalAlpha = flashAlpha;
+            ctx.fillStyle = impactFlashColorRef.current;
+            ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+            ctx.restore();
+          }
+
           ctx.restore();
         }
       }
@@ -1102,6 +1243,9 @@ export const TankBattleGame: React.FC<TankBattleGameProps> = ({
           setPhase('COUNTDOWN');
         }}
         onBack={onExitToArcadeHub}
+        onEditPlayers={onEditPlayers}
+        onUpdatePlayerName={onUpdatePlayerName}
+        onAssignSeat={onAssignSeat}
       />
     );
   }

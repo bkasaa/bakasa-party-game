@@ -16,10 +16,12 @@ import {
 import { useFullscreen } from '../hooks/useFullscreen';
 import { AUDIO_BASE_FOLDER, AUDIO_DESCRIPTORS } from '../utils/audioManifest';
 import { formatNumber } from '../utils/formatNumber';
+import { usePenaltyIntensity } from '../utils/penaltySettings';
 import { soundManager } from '../utils/soundManager';
 import { useTheme } from '../utils/themeManager';
 import { getUsedItemsCount, resetAllUsedItems } from '../utils/usedItemsMemory';
 import { ConfirmModal } from './ConfirmModal';
+import { PenaltyIntensitySelector } from './PenaltyIntensitySelector';
 import { RichIconBadge } from './RichGameIcons';
 
 interface SettingsModalProps {
@@ -37,6 +39,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const { isFullscreen, isSupported: fsSupported, toggleFullscreen } = useFullscreen();
   const [sfxMuted, setSfxMuted] = useState<boolean>(() => soundManager.isMuted());
   const [musicMuted, setMusicMuted] = useState<boolean>(() => soundManager.isMusicMuted());
+  const [penaltyIntensity, setPenaltyIntensity] = usePenaltyIntensity();
   const [usedCount, setUsedCount] = useState<number>(() => getUsedItemsCount());
   const [confirmReset, setConfirmReset] = useState(false);
   const [showAudioGuide, setShowAudioGuide] = useState(false);
@@ -260,6 +263,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 تبديل
               </span>
             </button>
+
+            {/* Penalty Intensity Selector */}
+            <div className="w-full rounded-2xl qada-card px-4 py-3.5">
+              <PenaltyIntensitySelector
+                value={penaltyIntensity}
+                onChange={setPenaltyIntensity}
+                title="مستوى العقوبات في القعدة"
+              />
+            </div>
 
             {/* Quick Player Setup */}
             {onOpenPlayerSetup && (

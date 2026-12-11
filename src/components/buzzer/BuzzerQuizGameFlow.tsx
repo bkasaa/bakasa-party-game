@@ -313,10 +313,10 @@ export const BuzzerQuizGameFlow: React.FC<BuzzerQuizGameFlowProps> = ({
         onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => handleBuzz(player.id, e)}
         style={{ touchAction: 'none' }}
-        className={`relative select-none rounded-2xl ${style.bg} ${style.shadow} border-2 ${style.border} text-white font-black transition-all flex items-center justify-center ${
+        className={`relative select-none rounded-2xl ${style.bg} ${style.shadow} border-2 ${style.border} text-white font-black transition-transform flex items-center justify-center ${
           isSide
-            ? 'w-[62px] sm:w-[78px] h-full min-h-[120px] px-1 py-2'
-            : 'w-full min-h-[78px] sm:min-h-[88px] px-2.5 py-2'
+            ? 'w-[46px] sm:w-[66px] flex-1 min-h-[96px] px-1 py-2'
+            : 'w-full min-h-[60px] sm:min-h-[76px] px-2 py-1.5'
         } ${
           isLockedWinner
             ? 'ring-4 ring-[#FDE047] scale-[1.03] brightness-110 z-10'
@@ -340,10 +340,10 @@ export const BuzzerQuizGameFlow: React.FC<BuzzerQuizGameFlowProps> = ({
                   : ''
           }`}
         >
-          <span className="text-sm sm:text-base font-black truncate max-w-[100px]">
+          <span className="text-xs sm:text-sm font-black truncate max-w-[90px]">
             {player.name}
           </span>
-          <span className="text-[11px] font-extrabold opacity-90 tabular-nums">
+          <span className="text-[10px] sm:text-[11px] font-extrabold opacity-90 tabular-nums">
             {score >= 0 ? `+${formatNumber(score)}` : formatNumber(score)} نقطة
           </span>
           {isLockedWinner && (
@@ -358,8 +358,9 @@ export const BuzzerQuizGameFlow: React.FC<BuzzerQuizGameFlowProps> = ({
   if (isRoundInProgress) {
     return (
       <div
+        dir="rtl"
         onContextMenu={(e) => e.preventDefault()}
-        className="h-[100dvh] w-full overflow-hidden flex flex-col justify-between p-2 sm:p-3 gap-2 select-none"
+        className="h-[100dvh] w-full overflow-hidden flex flex-col justify-between p-2 sm:p-3 gap-1.5 sm:gap-2 select-none"
         style={{ touchAction: 'none' }}
       >
         {/* Minimal Safe Top Strip */}
@@ -367,20 +368,20 @@ export const BuzzerQuizGameFlow: React.FC<BuzzerQuizGameFlowProps> = ({
           <button
             type="button"
             onClick={() => setShowExitConfirm(true)}
-            className="min-h-[38px] px-3 rounded-xl qada-glass-pill text-xs font-black text-[#E11D48] dark:text-rose-300 flex items-center gap-1"
+            className="min-h-[36px] px-2.5 rounded-xl qada-glass-pill text-xs font-black text-[#E11D48] dark:text-rose-300 flex items-center gap-1"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>خروج</span>
           </button>
 
-          <div className="text-xs font-black text-[#475569] dark:text-[#CBD5E1] tabular-nums">
+          <div className="text-[11px] sm:text-xs font-black text-[#475569] dark:text-[#CBD5E1] tabular-nums truncate">
             سؤال {formatNumber(questionIdx)} / {formatNumber(questionCount)} · {currentQuestion.category}
           </div>
 
           <div
-            className={`min-h-[34px] px-2.5 rounded-xl bg-white/80 dark:bg-[#0F172A]/80 border border-[#E7DEC8] dark:border-[#334155] text-xs font-black tabular-nums flex items-center gap-1 ${
+            className={`min-h-[32px] px-2.5 rounded-xl bg-white/85 dark:bg-[#0F172A]/85 border border-[#E7DEC8] dark:border-[#334155] text-xs font-black tabular-nums flex items-center gap-1 shrink-0 ${
               timeLeft <= 3 && lockedPlayerId === null
-                ? 'text-[#E11D48] animate-pulse'
+                ? 'text-[#E11D48] animate-timer-urgent'
                 : 'text-[#059669] dark:text-emerald-400'
             }`}
           >
@@ -391,7 +392,7 @@ export const BuzzerQuizGameFlow: React.FC<BuzzerQuizGameFlowProps> = ({
 
         {/* TOP EDGE BUZZERS (Rotated 180deg for opposite table players) */}
         <div
-          className="grid gap-2 shrink-0"
+          className="grid gap-1.5 sm:gap-2 shrink-0"
           style={{
             gridTemplateColumns: `repeat(${perimeterSeats.top.length}, minmax(0, 1fr))`,
           }}
@@ -399,32 +400,40 @@ export const BuzzerQuizGameFlow: React.FC<BuzzerQuizGameFlowProps> = ({
           {perimeterSeats.top.map((p) => renderBuzzerButton(p, 'top'))}
         </div>
 
-        {/* MIDDLE ROW: Optional Left/Right Buzzers + Center Question Arena */}
-        <div className="flex-1 min-h-0 flex items-stretch gap-2">
+        {/* MIDDLE ROW: Optional Left/Right Buzzers + Strictly Upright Center Question Card */}
+        <div className="flex-1 min-h-0 flex items-stretch gap-1.5 sm:gap-2">
           {perimeterSeats.right.length > 0 && (
-            <div className="flex flex-col gap-2 shrink-0">
+            <div className="flex flex-col gap-1.5 shrink-0">
               {perimeterSeats.right.map((p) => renderBuzzerButton(p, 'right'))}
             </div>
           )}
 
-          {/* Center Question Card */}
-          <div className="flex-1 min-w-0 rounded-3xl qada-card p-3 sm:p-5 flex flex-col items-center justify-center text-center gap-3 overflow-y-auto">
+          {/* Center Question Card — Strictly Upright 0deg RTL */}
+          <div
+            key={`${questionIdx}-${currentQuestion.id}`}
+            dir="rtl"
+            style={{ transform: 'none' }}
+            className="flex-1 min-w-0 rounded-3xl qada-card p-3 sm:p-5 flex flex-col items-center justify-center text-center gap-2.5 sm:gap-3 overflow-y-auto animate-card-enter"
+          >
             {questionStatusNote && (
-              <div className="text-xs font-black text-[#D97706] dark:text-[#FBBF24]">
+              <div className="text-xs font-black text-[#D97706] dark:text-[#FBBF24] leading-snug">
                 {questionStatusNote}
               </div>
             )}
 
-            <h2 className="text-lg sm:text-2xl font-black text-[#1E293B] dark:text-white leading-snug">
+            <h2 className="text-base sm:text-xl md:text-2xl font-black text-[#1E293B] dark:text-white leading-snug break-words w-full">
               {currentQuestion.question}
             </h2>
 
             {/* Locked Player Judging Controls */}
             {phase === 'ACTIVE_QUESTION' && lockedPlayer && (
-              <div className="w-full max-w-sm flex flex-col gap-2.5 pt-1 animate-screen-in">
-                <div className="text-sm font-black text-[#0D9488] dark:text-[#2DD4BF] flex items-center justify-center gap-1.5">
-                  <Zap className="w-4 h-4 text-[#F59E0B] fill-current" />
-                  <span>{lockedPlayer.name} لحق الزرار الأول!</span>
+              <div className="w-full max-w-sm flex flex-col gap-2 pt-0.5 animate-hit-flash">
+                <div
+                  style={{ borderColor: BANNER_COLOR_CLASSES[lockedPlayer.color].hex }}
+                  className="mx-auto inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-xl border-2 bg-white/80 dark:bg-[#0F172A]/80 text-xs sm:text-sm font-black text-[#1E293B] dark:text-white shadow-sm"
+                >
+                  <Zap className="w-4 h-4 text-[#F59E0B] fill-current shrink-0" />
+                  <span className="truncate">{lockedPlayer.name} لحق الزرار الأول!</span>
                 </div>
 
                 <button
@@ -433,28 +442,30 @@ export const BuzzerQuizGameFlow: React.FC<BuzzerQuizGameFlowProps> = ({
                     soundManager.play('click');
                     setShowAnswerPeek((v) => !v);
                   }}
-                  className="mx-auto min-h-[38px] px-3.5 rounded-xl qada-glass-pill text-xs font-black text-[#475569] dark:text-[#CBD5E1] flex items-center gap-1.5"
+                  className="mx-auto min-h-[38px] px-3 rounded-xl qada-glass-pill text-xs font-black text-[#475569] dark:text-[#CBD5E1] flex items-center gap-1.5 active:scale-95 transition-transform"
                 >
-                  {showAnswerPeek ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  <span>{showAnswerPeek ? currentQuestion.answer : 'اعرض الإجابة للتحقق'}</span>
+                  {showAnswerPeek ? <EyeOff className="w-4 h-4 shrink-0" /> : <Eye className="w-4 h-4 shrink-0" />}
+                  <span className="leading-snug">
+                    {showAnswerPeek ? currentQuestion.answer : 'اعرض الإجابة للتحقق'}
+                  </span>
                 </button>
 
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={handleJudgeCorrect}
-                    className="min-h-[50px] rounded-2xl bakasa-btn-green text-white text-sm sm:text-base font-black flex items-center justify-center gap-1.5"
+                    className="min-h-[46px] px-2 rounded-2xl bakasa-btn-green text-white text-xs sm:text-sm font-black flex items-center justify-center gap-1 active:scale-95 transition-transform"
                   >
-                    <Check className="w-5 h-5" />
-                    <span>إجابة صح (+2)</span>
+                    <Check className="w-4 h-4 shrink-0" />
+                    <span>صح (+2)</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleJudgeWrong}
-                    className="min-h-[50px] rounded-2xl bakasa-btn-red text-white text-sm sm:text-base font-black flex items-center justify-center gap-1.5"
+                    className="min-h-[46px] px-2 rounded-2xl bakasa-btn-red text-white text-xs sm:text-sm font-black flex items-center justify-center gap-1 active:scale-95 transition-transform"
                   >
-                    <XCircle className="w-5 h-5" />
-                    <span>إجابة غلط (-1)</span>
+                    <XCircle className="w-4 h-4 shrink-0" />
+                    <span>غلط (-1)</span>
                   </button>
                 </div>
               </div>
@@ -462,16 +473,16 @@ export const BuzzerQuizGameFlow: React.FC<BuzzerQuizGameFlowProps> = ({
 
             {/* Open Waiting Indicator + Instant Question Skip */}
             {phase === 'ACTIVE_QUESTION' && !lockedPlayer && (
-              <div className="flex flex-col items-center gap-2.5">
-                <div className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8]">
+              <div className="flex flex-col items-center gap-2">
+                <div className="text-[11px] sm:text-xs font-bold text-[#64748B] dark:text-[#94A3B8]">
                   أسرع واحد يدوس على لونه يجاوب فوراً!
                 </div>
                 <button
                   type="button"
                   onClick={handleSkipQuestion}
-                  className="min-h-[44px] px-4 rounded-xl qada-glass-pill text-xs sm:text-sm font-black text-[#475569] dark:text-[#E2E8F0] hover:brightness-105 active:scale-95 flex items-center justify-center gap-1.5 transition-all"
+                  className="min-h-[42px] px-3.5 rounded-xl qada-glass-pill text-xs sm:text-sm font-black text-[#475569] dark:text-[#E2E8F0] active:scale-95 flex items-center justify-center gap-1.5 transition-transform"
                 >
-                  <RefreshCw className="w-4 h-4 text-[#0D9488] dark:text-[#2DD4BF]" />
+                  <RefreshCw className="w-3.5 h-3.5 text-[#0D9488] dark:text-[#2DD4BF]" />
                   <span>تغيير السؤال 🔄</span>
                 </button>
               </div>
@@ -479,12 +490,18 @@ export const BuzzerQuizGameFlow: React.FC<BuzzerQuizGameFlowProps> = ({
 
             {/* Question Over (Answer Reveal + Advance) */}
             {phase === 'QUESTION_OVER' && (
-              <div className="w-full max-w-sm flex flex-col gap-3 pt-1 animate-screen-in">
-                <div className="rounded-2xl bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#6EE7B7] dark:border-emerald-700 px-3.5 py-2.5">
+              <div className="relative w-full max-w-sm flex flex-col gap-2.5 pt-0.5 animate-score-pop">
+                {questionStatusNote?.includes('+2') && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -inset-2 rounded-3xl border-4 border-emerald-400/75 animate-answer-burst"
+                  />
+                )}
+                <div className="rounded-2xl bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#6EE7B7] dark:border-emerald-700 px-3 py-2">
                   <div className="text-[11px] font-black text-[#047857] dark:text-emerald-300">
                     الإجابة الصحيحة:
                   </div>
-                  <div className="text-base sm:text-lg font-black text-[#065F46] dark:text-white">
+                  <div className="text-sm sm:text-base font-black text-[#065F46] dark:text-white leading-snug">
                     {currentQuestion.answer}
                   </div>
                 </div>
@@ -492,7 +509,7 @@ export const BuzzerQuizGameFlow: React.FC<BuzzerQuizGameFlowProps> = ({
                 <button
                   type="button"
                   onClick={handleNextQuestionOrFinish}
-                  className="w-full min-h-[50px] rounded-2xl bakasa-btn-green text-white text-base sm:text-lg font-black"
+                  className="w-full min-h-[48px] rounded-2xl bakasa-btn-green text-white text-sm sm:text-base font-black active:scale-[0.98] transition-transform"
                 >
                   {questionIdx < questionCount ? 'السؤال اللي بعده' : 'عرض النتيجة النهائية'}
                 </button>
@@ -501,7 +518,7 @@ export const BuzzerQuizGameFlow: React.FC<BuzzerQuizGameFlowProps> = ({
           </div>
 
           {perimeterSeats.left.length > 0 && (
-            <div className="flex flex-col gap-2 shrink-0">
+            <div className="flex flex-col gap-1.5 shrink-0">
               {perimeterSeats.left.map((p) => renderBuzzerButton(p, 'left'))}
             </div>
           )}
@@ -509,7 +526,7 @@ export const BuzzerQuizGameFlow: React.FC<BuzzerQuizGameFlowProps> = ({
 
         {/* BOTTOM EDGE BUZZERS */}
         <div
-          className="grid gap-2 shrink-0"
+          className="grid gap-1.5 sm:gap-2 shrink-0"
           style={{
             gridTemplateColumns: `repeat(${perimeterSeats.bottom.length}, minmax(0, 1fr))`,
           }}

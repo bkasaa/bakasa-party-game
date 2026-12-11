@@ -8,7 +8,7 @@ import {
   ArcadeDelta,
   ArcadePlayer,
   CornerSlot,
-  getCornerPlacements,
+  resolveCornerPlacements,
 } from '../../types/arcade';
 import { recordArcadeWin } from '../../utils/sessionStats';
 import { GameFX } from '../../utils/gameFX';
@@ -26,6 +26,9 @@ interface RacingGameProps {
   onApplyDeltas: (deltas: ArcadeDelta[]) => void;
   onExitToArcadeHub: () => void;
   onTournamentFinish?: (deltas: ArcadeDelta[]) => void;
+  onUpdatePlayerName?: (id: string, name: string) => void;
+  onAssignSeat?: (playerId: string, slot: CornerSlot) => void;
+  onEditPlayers?: () => void;
 }
 
 type MatchPhase =
@@ -418,6 +421,9 @@ export const RacingGame: React.FC<RacingGameProps> = ({
   onApplyDeltas,
   onExitToArcadeHub,
   onTournamentFinish,
+  onUpdatePlayerName,
+  onAssignSeat,
+  onEditPlayers,
 }) => {
   const [phase, setPhase] = useState<MatchPhase>('SETUP');
   const [selectedTrack, setSelectedTrack] = useState<TrackThemeId>('classic');
@@ -470,7 +476,7 @@ export const RacingGame: React.FC<RacingGameProps> = ({
   const lastTickSecRef = useRef<number>(ROUND_SAFETY_SECONDS);
   const finishedRef = useRef<boolean>(false);
 
-  const placements = getCornerPlacements(players.length);
+  const placements = resolveCornerPlacements(players);
   const isRoundActive = phase === 'COUNTDOWN' || phase === 'PLAYING';
   const circuitIdx = Math.min(CIRCUIT_DEFS.length - 1, currentRound - 1);
   const goHome = useGoHome();
@@ -1544,6 +1550,9 @@ export const RacingGame: React.FC<RacingGameProps> = ({
               setPhase('COUNTDOWN');
             }}
             onBack={onExitToArcadeHub}
+            onEditPlayers={onEditPlayers}
+            onUpdatePlayerName={onUpdatePlayerName}
+            onAssignSeat={onAssignSeat}
           />
         </div>
       )}

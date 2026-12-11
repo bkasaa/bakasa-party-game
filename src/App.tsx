@@ -59,10 +59,12 @@ import {
 } from './hooks/useNavigationGuard';
 import { useWakeLock } from './hooks/useWakeLock';
 import {
+  ALL_CORNER_SLOTS,
   ARCADE_COLOR_ORDER,
   ArcadeColorId,
   ArcadeDelta,
   ArcadePlayer,
+  CornerSlot,
   DEFAULT_ARCADE_PLAYERS,
 } from './types/arcade';
 import {
@@ -98,12 +100,19 @@ function createInitialPlayers(): Player[] {
             if (available) color = available;
           }
           usedColors.add(color);
+          const seatSlot =
+            p.seatSlot && ALL_CORNER_SLOTS.includes(p.seatSlot)
+              ? p.seatSlot
+              : idx < 4
+                ? ALL_CORNER_SLOTS[idx]
+                : undefined;
           return {
             id: typeof p.id === 'string' ? p.id : `p_${idx}_${Date.now()}`,
             name: typeof p.name === 'string' && p.name.trim() ? p.name : `لاعب ${idx + 1}`,
             score: typeof p.score === 'number' && Number.isFinite(p.score) ? p.score : 0,
             avatarId: typeof p.avatarId === 'number' ? Math.abs(p.avatarId) % AVATAR_OPTIONS.length : idx % AVATAR_OPTIONS.length,
             color,
+            seatSlot,
           };
         });
       }
@@ -118,6 +127,7 @@ function createInitialPlayers(): Player[] {
     score: 0,
     avatarId: idx % AVATAR_OPTIONS.length,
     color: PLAYER_COLOR_CYCLE[idx % PLAYER_COLOR_CYCLE.length],
+    seatSlot: idx < 4 ? ALL_CORNER_SLOTS[idx] : undefined,
   }));
 }
 
@@ -128,6 +138,7 @@ function createInitialArcadePlayers(): ArcadePlayer[] {
       const parsed = JSON.parse(raw) as ArcadePlayer[];
       if (Array.isArray(parsed) && parsed.length === 4) {
         const usedColors = new Set<ArcadeColorId>();
+        const usedSlots = new Set<CornerSlot>();
         return parsed.map((p, idx) => {
           let colorId: ArcadeColorId =
             p.colorId && ARCADE_COLOR_ORDER.includes(p.colorId)
@@ -137,11 +148,22 @@ function createInitialArcadePlayers(): ArcadePlayer[] {
             colorId = ARCADE_COLOR_ORDER.find((c) => !usedColors.has(c)) ?? ARCADE_COLOR_ORDER[idx];
           }
           usedColors.add(colorId);
+
+          let seatSlot: CornerSlot =
+            p.seatSlot && ALL_CORNER_SLOTS.includes(p.seatSlot)
+              ? p.seatSlot
+              : ALL_CORNER_SLOTS[idx];
+          if (usedSlots.has(seatSlot)) {
+            seatSlot = ALL_CORNER_SLOTS.find((s) => !usedSlots.has(s)) ?? ALL_CORNER_SLOTS[idx];
+          }
+          usedSlots.add(seatSlot);
+
           return {
             id: typeof p.id === 'string' ? p.id : `arc_${idx + 1}`,
             name: typeof p.name === 'string' && p.name.trim() ? p.name : `لاعب ${idx + 1}`,
             colorId,
             score: typeof p.score === 'number' && Number.isFinite(p.score) ? p.score : 0,
+            seatSlot,
           };
         });
       }
@@ -181,6 +203,7 @@ export default function App() {
     | 'ARCADE_LUCK'
     | 'ARCADE_BLIND'
   >('HUB');
+  const [arcadeSetupReturnTarget, setArcadeSetupReturnTarget] = useState<AppScreen>('ARCADE_HUB');
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showExitAppConfirm, setShowExitAppConfirm] = useState(false);
@@ -467,6 +490,25 @@ export default function App() {
     });
   };
 
+  const handleAssignArcadeSeat = (playerId: string, targetSlot: CornerSlot) => {
+    setArcadePlayers((prev) => {
+      const targetIdx = prev.findIndex((p) => p.id === playerId);
+      if (targetIdx === -1) return prev;
+      const currentSlot = prev[targetIdx].seatSlot ?? ALL_CORNER_SLOTS[targetIdx];
+      if (currentSlot === targetSlot) return prev;
+
+      const occupantIdx = prev.findIndex(
+        (p, idx) => idx !== targetIdx && (p.seatSlot ?? ALL_CORNER_SLOTS[idx]) === targetSlot
+      );
+
+      return prev.map((p, idx) => {
+        if (idx === targetIdx) return { ...p, seatSlot: targetSlot };
+        if (idx === occupantIdx) return { ...p, seatSlot: currentSlot };
+        return p;
+      });
+    });
+  };
+
   const handleResetArcadeScores = () => {
     resetArcadeSessionStats();
     setArcadePlayers((prev) => prev.map((p) => ({ ...p, score: 0 })));
@@ -530,7 +572,10 @@ export default function App() {
             setSetupReturnTarget('HUB');
             setScreen('SETUP');
           }}
-          onStartArcade={() => setScreen('ARCADE_SETUP')}
+          onStartArcade={() => {
+            setArcadeSetupReturnTarget('ARCADE_HUB');
+            setScreen('ARCADE_SETUP');
+          }}
           onStartFootball={() => setScreen('FOOTBALL_HUB')}
           onStartTournament={() => setScreen('TOURNAMENT_MODE')}
           onOpenCustomContent={() => setShowCustomModal(true)}
@@ -709,9 +754,12 @@ export default function App() {
           onChangePlayerCount={setArcadeCount}
           onUpdatePlayerName={handleUpdateArcadeName}
           onSelectPlayerColor={handleSelectArcadeColor}
+          onAssignSeat={handleAssignArcadeSeat}
           onResetScores={handleResetArcadeScores}
-          onContinue={() => setScreen('ARCADE_HUB')}
-          onBackToHome={() => setScreen('HOME')}
+          onContinue={() => setScreen(arcadeSetupReturnTarget)}
+          onBackToHome={() =>
+            setScreen(arcadeSetupReturnTarget === 'ARCADE_HUB' ? 'HOME' : arcadeSetupReturnTarget)
+          }
         />
       )}
 
@@ -719,7 +767,10 @@ export default function App() {
         <ArcadeHubScreen
           players={activeArcadePlayers}
           onSelectGame={handleSelectArcadeGame}
-          onEditPlayers={() => setScreen('ARCADE_SETUP')}
+          onEditPlayers={() => {
+            setArcadeSetupReturnTarget('ARCADE_HUB');
+            setScreen('ARCADE_SETUP');
+          }}
         />
       )}
 
@@ -728,6 +779,12 @@ export default function App() {
           players={activeArcadePlayers}
           onApplyDeltas={handleApplyArcadeDeltas}
           onExitToArcadeHub={() => setScreen('ARCADE_HUB')}
+          onUpdatePlayerName={handleUpdateArcadeName}
+          onAssignSeat={handleAssignArcadeSeat}
+          onEditPlayers={() => {
+            setArcadeSetupReturnTarget('ARCADE_PAINT');
+            setScreen('ARCADE_SETUP');
+          }}
         />
       )}
 
@@ -736,6 +793,12 @@ export default function App() {
           players={activeArcadePlayers}
           onApplyDeltas={handleApplyArcadeDeltas}
           onExitToArcadeHub={() => setScreen('ARCADE_HUB')}
+          onUpdatePlayerName={handleUpdateArcadeName}
+          onAssignSeat={handleAssignArcadeSeat}
+          onEditPlayers={() => {
+            setArcadeSetupReturnTarget('ARCADE_KNIFE');
+            setScreen('ARCADE_SETUP');
+          }}
         />
       )}
 
@@ -744,6 +807,12 @@ export default function App() {
           players={activeArcadePlayers}
           onApplyDeltas={handleApplyArcadeDeltas}
           onExitToArcadeHub={() => setScreen('ARCADE_HUB')}
+          onUpdatePlayerName={handleUpdateArcadeName}
+          onAssignSeat={handleAssignArcadeSeat}
+          onEditPlayers={() => {
+            setArcadeSetupReturnTarget('ARCADE_FROG');
+            setScreen('ARCADE_SETUP');
+          }}
         />
       )}
 
@@ -752,6 +821,12 @@ export default function App() {
           players={activeArcadePlayers}
           onApplyDeltas={handleApplyArcadeDeltas}
           onExitToArcadeHub={() => setScreen('ARCADE_HUB')}
+          onUpdatePlayerName={handleUpdateArcadeName}
+          onAssignSeat={handleAssignArcadeSeat}
+          onEditPlayers={() => {
+            setArcadeSetupReturnTarget('ARCADE_BIRDS');
+            setScreen('ARCADE_SETUP');
+          }}
         />
       )}
 
@@ -760,6 +835,12 @@ export default function App() {
           players={activeArcadePlayers}
           onApplyDeltas={handleApplyArcadeDeltas}
           onExitToArcadeHub={() => setScreen('ARCADE_HUB')}
+          onUpdatePlayerName={handleUpdateArcadeName}
+          onAssignSeat={handleAssignArcadeSeat}
+          onEditPlayers={() => {
+            setArcadeSetupReturnTarget('ARCADE_RACING');
+            setScreen('ARCADE_SETUP');
+          }}
         />
       )}
 
@@ -768,6 +849,12 @@ export default function App() {
           players={activeArcadePlayers}
           onApplyDeltas={handleApplyArcadeDeltas}
           onExitToArcadeHub={() => setScreen('ARCADE_HUB')}
+          onUpdatePlayerName={handleUpdateArcadeName}
+          onAssignSeat={handleAssignArcadeSeat}
+          onEditPlayers={() => {
+            setArcadeSetupReturnTarget('ARCADE_CHICKEN');
+            setScreen('ARCADE_SETUP');
+          }}
         />
       )}
 
@@ -776,6 +863,12 @@ export default function App() {
           players={activeArcadePlayers}
           onApplyDeltas={handleApplyArcadeDeltas}
           onExitToArcadeHub={() => setScreen('ARCADE_HUB')}
+          onUpdatePlayerName={handleUpdateArcadeName}
+          onAssignSeat={handleAssignArcadeSeat}
+          onEditPlayers={() => {
+            setArcadeSetupReturnTarget('ARCADE_SOCCER');
+            setScreen('ARCADE_SETUP');
+          }}
         />
       )}
 
@@ -784,6 +877,12 @@ export default function App() {
           players={activeArcadePlayers}
           onApplyDeltas={handleApplyArcadeDeltas}
           onExitToArcadeHub={() => setScreen('ARCADE_HUB')}
+          onUpdatePlayerName={handleUpdateArcadeName}
+          onAssignSeat={handleAssignArcadeSeat}
+          onEditPlayers={() => {
+            setArcadeSetupReturnTarget('ARCADE_STREET_SOCCER');
+            setScreen('ARCADE_SETUP');
+          }}
         />
       )}
 
@@ -792,6 +891,12 @@ export default function App() {
           players={activeArcadePlayers}
           onApplyDeltas={handleApplyArcadeDeltas}
           onExitToArcadeHub={() => setScreen('ARCADE_HUB')}
+          onUpdatePlayerName={handleUpdateArcadeName}
+          onAssignSeat={handleAssignArcadeSeat}
+          onEditPlayers={() => {
+            setArcadeSetupReturnTarget('ARCADE_STICKMAN');
+            setScreen('ARCADE_SETUP');
+          }}
         />
       )}
 
@@ -836,6 +941,12 @@ export default function App() {
           players={activeArcadePlayers}
           onApplyDeltas={handleApplyArcadeDeltas}
           onExitToArcadeHub={() => setScreen('ARCADE_HUB')}
+          onUpdatePlayerName={handleUpdateArcadeName}
+          onAssignSeat={handleAssignArcadeSeat}
+          onEditPlayers={() => {
+            setArcadeSetupReturnTarget('ARCADE_TANK');
+            setScreen('ARCADE_SETUP');
+          }}
         />
       )}
 

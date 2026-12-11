@@ -8,7 +8,7 @@ import {
   ArcadeDelta,
   ArcadePlayer,
   CornerSlot,
-  getCornerPlacements,
+  resolveCornerPlacements,
 } from '../../types/arcade';
 import { recordArcadeWin } from '../../utils/sessionStats';
 import { soundManager, triggerHaptic } from '../../utils/soundManager';
@@ -25,6 +25,9 @@ interface PaintFightGameProps {
   onApplyDeltas: (deltas: ArcadeDelta[]) => void;
   onExitToArcadeHub: () => void;
   onTournamentFinish?: (deltas: ArcadeDelta[]) => void;
+  onUpdatePlayerName?: (id: string, name: string) => void;
+  onAssignSeat?: (playerId: string, slot: CornerSlot) => void;
+  onEditPlayers?: () => void;
 }
 
 type MatchPhase =
@@ -119,6 +122,9 @@ export const PaintFightGame: React.FC<PaintFightGameProps> = ({
   onApplyDeltas,
   onExitToArcadeHub,
   onTournamentFinish,
+  onUpdatePlayerName,
+  onAssignSeat,
+  onEditPlayers,
 }) => {
   const [phase, setPhase] = useState<MatchPhase>('SETUP');
   const [totalRounds, setTotalRounds] = useState<number>(3);
@@ -166,7 +172,7 @@ export const PaintFightGame: React.FC<PaintFightGameProps> = ({
   const lastFrameRef = useRef<number>(0);
   const lastTickSecRef = useRef<number>(DEFAULT_MATCH_SECONDS);
 
-  const placements = getCornerPlacements(players.length);
+  const placements = resolveCornerPlacements(players);
   const goHome = useGoHome();
   const isRoundActive = phase === 'COUNTDOWN' || phase === 'PLAYING';
 
@@ -217,7 +223,7 @@ export const PaintFightGame: React.FC<PaintFightGameProps> = ({
       'top-right': { x: w * 0.74, y: h * 0.24, angle: Math.PI * 0.75 },
     };
 
-    const currentPlacements = getCornerPlacements(players.length);
+    const currentPlacements = resolveCornerPlacements(players);
     rollersRef.current = players.map((p, idx) => {
       const theme = ARCADE_COLORS[p.colorId];
       const slot = currentPlacements[idx]?.slot ?? 'bottom-right';
@@ -936,6 +942,9 @@ export const PaintFightGame: React.FC<PaintFightGameProps> = ({
               setPhase('COUNTDOWN');
             }}
             onBack={onExitToArcadeHub}
+            onEditPlayers={onEditPlayers}
+            onUpdatePlayerName={onUpdatePlayerName}
+            onAssignSeat={onAssignSeat}
           />
         </div>
       )}

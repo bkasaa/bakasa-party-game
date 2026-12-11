@@ -704,7 +704,22 @@ export const OneInMillionGameFlow: React.FC<OneInMillionGameFlowProps> = ({
 
             {/* Active Spotlight Card with Animated Vertical Rarity Meter */}
             {spotlightSub && spotlightPlayer && (
-              <div className="w-full max-w-md rounded-3xl qada-card p-4 mb-3 flex items-stretch gap-3.5 animate-screen-in">
+              <div
+                key={spotlightPlayer.id}
+                className="relative w-full max-w-md rounded-3xl qada-card p-4 mb-3 flex items-stretch gap-3.5 animate-screen-in"
+              >
+                {(spotlightSub.matched?.tier === 'jackpot' ||
+                  spotlightSub.matched?.tier === 'rare' ||
+                  spotlightSub.groupOverride === 'accepted_rare') && (
+                  <div
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute -inset-1.5 rounded-[28px] border-4 ${
+                      spotlightSub.matched?.tier === 'jackpot'
+                        ? 'border-amber-400/85'
+                        : 'border-violet-400/75'
+                    } animate-answer-burst`}
+                  />
+                )}
                 {/* Vertical Rarity Meter (100% top -> 0% bottom) */}
                 <div className="w-14 shrink-0 flex flex-col items-center">
                   <span className="text-[10px] font-black text-[#64748B] tabular-nums mb-1">

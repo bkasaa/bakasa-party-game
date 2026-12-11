@@ -567,9 +567,38 @@ export const BombGameFlow: React.FC<BombGameFlowProps> = ({
             )}
             <div className="flex-1 flex flex-col items-center justify-center w-full py-2">
               <div
-                style={{ transform: `scale(${bombScale})`, transition: 'transform 0.2s ease-out' }}
-                className="mb-2"
+                style={{
+                  transform: `scale(${bombScale})${
+                    bombProgress > 0.62
+                      ? ` translate3d(${(Math.sin(bombProgress * 95) * 2.5).toFixed(1)}px, ${(
+                          Math.cos(bombProgress * 120) * 1.8
+                        ).toFixed(1)}px, 0)`
+                      : ''
+                  }`,
+                  transition: 'transform 0.16s ease-out',
+                }}
+                className="relative mb-2"
               >
+                {/* Escalating tension radial glow + urgent danger ring */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    opacity: Number((0.14 + bombProgress * 0.68).toFixed(2)),
+                    background:
+                      urgencyLevel === 'urgent'
+                        ? 'radial-gradient(circle, rgba(239,68,68,0.58) 0%, rgba(249,115,22,0.18) 55%, rgba(0,0,0,0) 75%)'
+                        : 'radial-gradient(circle, rgba(245,158,11,0.45) 0%, rgba(245,158,11,0.08) 55%, rgba(0,0,0,0) 75%)',
+                  }}
+                  className="pointer-events-none absolute -inset-6 rounded-full"
+                />
+                {bombProgress > 0.45 && (
+                  <div
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-2 rounded-full border-4 ${
+                      urgencyLevel === 'urgent' ? 'border-rose-500/80' : 'border-amber-400/65'
+                    } animate-bomb-tension`}
+                  />
+                )}
                 <div
                   className={`relative w-44 h-44 sm:w-52 sm:h-52 flex items-center justify-center ${
                     urgencyLevel === 'urgent'
@@ -705,9 +734,13 @@ export const BombGameFlow: React.FC<BombGameFlowProps> = ({
 
               {/* Wrong-Answer Mode Rule Warning Banner */}
               {wrongAnswerMode && (
-                <div className="w-full max-w-md mb-2.5 rounded-2xl bg-gradient-to-r from-[#E11D48] to-[#F59E0B] text-white px-3.5 py-2 text-center shadow-md border border-amber-200/70">
+                <div
+                  className={`w-full max-w-md mb-2.5 rounded-2xl bg-gradient-to-r from-[#E11D48] to-[#F59E0B] text-white px-3.5 py-2 text-center shadow-md border border-amber-200/70 ${
+                    urgencyLevel === 'urgent' ? 'animate-timer-urgent' : ''
+                  }`}
+                >
                   <div className="text-xs sm:text-sm font-black flex items-center justify-center gap-1.5">
-                    <AlertTriangle className="w-4 h-4 shrink-0 animate-pulse" />
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
                     <span>⚠️ ممنوع الإجابة الصح! قول أي إجابة غلط بسرعة وباصي!</span>
                   </div>
                 </div>
@@ -745,7 +778,10 @@ export const BombGameFlow: React.FC<BombGameFlowProps> = ({
                     </>
                   )}
                 </div>
-                <p className="text-2xl sm:text-3xl font-black text-[#1E293B] dark:text-white leading-snug">
+                <p
+                  key={displayPrompt}
+                  className="text-2xl sm:text-3xl font-black text-[#1E293B] dark:text-white leading-snug animate-card-enter"
+                >
                   {displayPrompt}
                 </p>
               </div>

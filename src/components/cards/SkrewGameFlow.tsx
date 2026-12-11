@@ -19,6 +19,7 @@ import { soundManager, triggerHaptic } from '../../utils/soundManager';
 import { ConfirmModal } from '../ConfirmModal';
 import { LeaderboardScreen } from '../LeaderboardScreen';
 import { PlayerAvatar } from '../PlayerAvatar';
+import { SubtleConfettiBurst } from '../SubtleConfettiBurst';
 import { TopBar } from '../TopBar';
 import {
   SkrewBoxHeaderSvg,
@@ -156,9 +157,10 @@ function createSkrewDeck(): SkrewCard[] {
 interface SkrewCardViewProps {
   card?: SkrewCard | null;
   faceUp: boolean;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg';
   highlighted?: boolean;
   badgeText?: string;
+  dealDelayMs?: number;
   onClick?: () => void;
   disabled?: boolean;
 }
@@ -169,15 +171,18 @@ const SkrewCardView: React.FC<SkrewCardViewProps> = ({
   size = 'md',
   highlighted = false,
   badgeText,
+  dealDelayMs,
   onClick,
   disabled = false,
 }) => {
   const dims =
-    size === 'sm'
-      ? 'w-[54px] h-[78px] rounded-xl'
-      : size === 'lg'
-        ? 'w-[108px] h-[154px] rounded-2xl'
-        : 'w-[76px] h-[108px] rounded-xl';
+    size === 'xs'
+      ? 'w-[40px] h-[56px] rounded-lg'
+      : size === 'sm'
+        ? 'w-[54px] h-[78px] rounded-xl'
+        : size === 'lg'
+          ? 'w-[104px] h-[148px] rounded-2xl'
+          : 'w-[72px] h-[102px] rounded-xl';
 
   if (!card) {
     return (
@@ -194,7 +199,10 @@ const SkrewCardView: React.FC<SkrewCardViewProps> = ({
       type="button"
       disabled={disabled || !onClick}
       onClick={onClick}
+      style={dealDelayMs !== undefined ? { animationDelay: `${dealDelayMs}ms` } : undefined}
       className={`relative qada-flip-card ${dims} shrink-0 select-none ${
+        dealDelayMs !== undefined ? 'animate-card-deal' : ''
+      } ${
         onClick && !disabled ? 'cursor-pointer active:scale-95 transition-transform' : 'cursor-default'
       } ${
         highlighted
@@ -279,15 +287,36 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
   const [showExitConfirm, setShowExitConfirm] = useState<boolean>(false);
   const [roundDeltas, setRoundDeltas] = useState<RoundDelta[]>([]);
   const [roundHeadline, setRoundHeadline] = useState<string>('');
+  const [skrewBanner, setSkrewBanner] = useState<string | null>(null);
+  const [swapBanner, setSwapBanner] = useState<{ key: number; text: string } | null>(null);
 
   const peekTimeoutRef = useRef<number | null>(null);
+  const overlayTimerRef = useRef<number | null>(null);
   const clearPeekTimer = useCallback(() => {
     if (peekTimeoutRef.current !== null) {
       window.clearTimeout(peekTimeoutRef.current);
       peekTimeoutRef.current = null;
     }
   }, []);
-  useEffect(() => () => clearPeekTimer(), [clearPeekTimer]);
+  useEffect(() => {
+    return () => {
+      clearPeekTimer();
+      if (overlayTimerRef.current !== null) {
+        window.clearTimeout(overlayTimerRef.current);
+      }
+    };
+  }, [clearPeekTimer]);
+
+  const triggerSwapBanner = useCallback((text: string) => {
+    setSwapBanner({ key: Date.now(), text });
+    if (overlayTimerRef.current !== null) {
+      window.clearTimeout(overlayTimerRef.current);
+    }
+    overlayTimerRef.current = window.setTimeout(() => {
+      setSwapBanner(null);
+      setSkrewBanner(null);
+    }, 950);
+  }, []);
 
   const isRoundInProgress =
     phase !== 'READY' && phase !== 'FINAL_REVEAL' && phase !== 'LEADERBOARD';
@@ -453,6 +482,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
 
     GameFX.play('cardFlip');
     triggerHaptic(18);
+    triggerSwapBanner(`🔄 تم التبديل بـ ${cardToInsert.label}!`);
     setActionMessage(`تم استبدال الكارت بـ ${replaced.label}`);
     advanceTurn(nextHands);
   };
@@ -500,7 +530,13 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
   const handleCallSkrew = () => {
     if (skrewCallerId) return;
     GameFX.play('buzzerLock');
+    triggerHaptic([35, 25, 55]);
     setSkrewCallerId(currentPlayer.id);
+    setSkrewBanner(`✋ ${currentPlayer.name} أعلن سكرو!`);
+    if (overlayTimerRef.current !== null) {
+      window.clearTimeout(overlayTimerRef.current);
+    }
+    overlayTimerRef.current = window.setTimeout(() => setSkrewBanner(null), 1150);
     setActionMessage(`✋ ${currentPlayer.name} نادى "سكرو!" — دور أخير للباقي!`);
     setTurnsLeftAfterSkrew(activePlayers.length - 1);
     if (activePlayers.length - 1 <= 0) {
@@ -562,6 +598,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
       GameFX.play('successChime');
       triggerHaptic([20, 30]);
       const who = activePlayers.find((p) => p.id === matcherId)?.name ?? '';
+      triggerSwapBanner(`⚡ رمي سريع صح لـ ${who}!`);
       setActionMessage(`⚡ رمي سريع صح! ${who} تخلص من كارت ${picked.label}!`);
       if (hand.length === 0) {
         computeAndEnterReveal(nextHands, `${who} خلّص كروته بالرمي السريع!`);
@@ -589,6 +626,28 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
 
   return (
     <div className="min-h-[100dvh] w-full flex flex-col">
+      {skrewBanner && (
+        <div className="pointer-events-none fixed inset-x-0 top-1/3 z-50 flex justify-center px-4">
+          <div className="animate-skrew-banner rounded-3xl bg-gradient-to-r from-[#E11D48] via-[#F59E0B] to-[#E11D48] border-4 border-white px-7 py-4 text-center shadow-2xl">
+            <div className="text-2xl sm:text-3xl font-black text-white drop-shadow">
+              {skrewBanner}
+            </div>
+            <div className="text-xs font-black text-amber-100 mt-0.5">
+              اللفة الأخيرة بدأت! 🔥
+            </div>
+          </div>
+        </div>
+      )}
+      {!skrewBanner && swapBanner && (
+        <div
+          key={swapBanner.key}
+          className="pointer-events-none fixed inset-x-0 top-16 z-40 flex justify-center px-4"
+        >
+          <div className="animate-skrew-banner rounded-2xl bg-[#0F172A]/95 border-2 border-[#F59E0B] px-5 py-2 text-sm font-black text-[#FDE047] shadow-xl">
+            {swapBanner.text}
+          </div>
+        </div>
+      )}
       <TopBar
         title="سكرو — صاحب صاحبه"
         exitLabel="خروج"
@@ -689,7 +748,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
               سلّم الموبايل لـ {activePlayers[initialPeekIdx].name}
             </h2>
             <p className="text-sm font-bold text-[#64748B] dark:text-[#94A3B8] mb-5">
-              هتشوف كارتين من الـ 4 بتوعك لمدة 4 ثواني بس.. ركز واحفظهم!
+              هتشوف الكارتين اللي تحت من الـ 4 بتوعك لمدة 4 ثواني بس.. ركز واحفظهم!
             </p>
             <button
               type="button"
@@ -697,7 +756,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                 GameFX.play('cardFlip');
                 setPhase('INITIAL_PEEK');
               }}
-              className="w-full min-h-[54px] rounded-2xl qada-btn-teal text-white text-lg font-black flex items-center justify-center gap-2"
+              className="w-full min-h-[54px] rounded-2xl qada-btn-teal text-white text-lg font-black flex items-center justify-center gap-2 active:scale-95 transition-transform"
             >
               <Eye className="w-5 h-5" />
               <span>أنا {activePlayers[initialPeekIdx].name} — اكشف كروتي</span>
@@ -705,15 +764,26 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
           </div>
         )}
 
-        {/* INITIAL PEEK 4s */}
+        {/* INITIAL PEEK 4s (Strict 2x2 grid: top 2 face-down, bottom 2 face-up) */}
         {phase === 'INITIAL_PEEK' && (
-          <div className="w-full rounded-3xl qada-card p-5 text-center">
-            <div className="text-sm font-black text-[#D94E30] tabular-nums mb-3">
+          <div className="w-full rounded-3xl qada-card p-5 text-center animate-card-enter">
+            <div className="text-sm font-black text-[#D94E30] tabular-nums mb-1">
               بيتحفظ في {formatNumber(peekTimerSec)} ثواني 👀
             </div>
-            <div className="grid grid-cols-2 gap-3 justify-items-center max-w-[200px] mx-auto mb-4">
+            <div className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8] mb-3">
+              الكارتين اللي تحت مكشوفين لك — واللي فوق مقفولين!
+            </div>
+            <div
+              dir="ltr"
+              className="grid grid-cols-2 gap-3 justify-items-center w-fit mx-auto mb-4"
+            >
               {(hands[activePlayers[initialPeekIdx]?.id] ?? []).map((card, idx) => (
-                <SkrewCardView key={card.id} card={card} faceUp={idx >= 2} />
+                <SkrewCardView
+                  key={card.id}
+                  card={card}
+                  faceUp={idx >= 2}
+                  dealDelayMs={idx * 55}
+                />
               ))}
             </div>
             <button
@@ -726,7 +796,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                   setPhase('PASS_TURN');
                 }
               }}
-              className="w-full min-h-[46px] rounded-2xl bakasa-btn-green text-white text-sm font-black"
+              className="w-full min-h-[46px] rounded-2xl bakasa-btn-green text-white text-sm font-black active:scale-95 transition-transform"
             >
               حفظت! اخفي الكروت
             </button>
@@ -822,13 +892,17 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
             <p className="text-xs font-bold text-[#64748B] mb-4">
               اختار الكارت المطابق لـ ({topDiscard?.label}) — لو غلط هتاخد +1 كارت عقاب!
             </p>
-            <div className="grid grid-cols-2 gap-3 justify-items-center max-w-[200px] mx-auto mb-4">
+            <div
+              dir="ltr"
+              className="grid grid-cols-2 gap-3 justify-items-center w-fit mx-auto mb-4"
+            >
               {(hands[quickMatchPlayerId] ?? []).map((card, idx) => (
                 <SkrewCardView
                   key={card.id}
                   card={card}
                   faceUp={false}
                   badgeText={`كارت ${formatNumber(idx + 1)}`}
+                  dealDelayMs={idx * 45}
                   onClick={() => handleQuickMatchAttempt(quickMatchPlayerId, idx)}
                 />
               ))}
@@ -905,7 +979,10 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap justify-center gap-1">
+                      <div
+                        dir="ltr"
+                        className="grid grid-cols-2 gap-1.5 justify-items-center w-fit mx-auto"
+                      >
                         {(hands[opp.id] ?? []).map((c, idx) => {
                           const isTempVisible =
                             (tempPeekTarget?.playerId === opp.id &&
@@ -924,7 +1001,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                               key={c.id}
                               card={c}
                               faceUp={isTempVisible}
-                              size="sm"
+                              size="xs"
                               highlighted={canTapOpp}
                               onClick={
                                 canTapOpp
@@ -949,6 +1026,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                                         nextHands[opp.id] = oppHand;
                                         setHands(nextHands);
                                         GameFX.play('cardFlip');
+                                        triggerSwapBanner(`🥷 تبديل عمياني مع ${opp.name}!`);
                                         setActionMessage(
                                           `🥷 الحرامي: ${currentPlayer.name} بدّل كارت مع ${opp.name}!`
                                         );
@@ -1122,12 +1200,12 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                 )}
               </div>
 
-              {/* Bottom Active Player Seat with Avatar, Color Accent & Hand */}
+              {/* Bottom Active Player Seat with Avatar, Color Accent & Strict 2x2 Hand Grid */}
               <div
                 style={{
                   borderColor: BANNER_COLOR_CLASSES[currentPlayer.color].hex,
                 }}
-                className="w-full rounded-3xl bg-slate-950/65 backdrop-blur-sm border-2 p-3 text-center shadow-lg"
+                className="w-full rounded-3xl bg-slate-950/65 backdrop-blur-sm border-2 p-3 text-center shadow-lg animate-turn-glow"
               >
                 <div className="flex items-center justify-center gap-2 mb-2.5">
                   <div
@@ -1156,9 +1234,8 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                 </div>
 
                 <div
-                  className={`flex flex-wrap justify-center gap-2.5 ${
-                    (hands[currentPlayer.id]?.length ?? 4) <= 4 ? 'max-w-[340px] mx-auto' : ''
-                  }`}
+                  dir="ltr"
+                  className="grid grid-cols-2 gap-2.5 justify-items-center w-fit mx-auto"
                 >
                   {(hands[currentPlayer.id] ?? []).map((card, idx) => {
                     const isTempOwn =
@@ -1205,6 +1282,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                                   setHands(nextHands);
                                   setDiscardPile((prev) => [...prev, dropped]);
                                   GameFX.play('successChime');
+                                  triggerSwapBanner(`💥 بصرة! تخلّص من ${dropped.label}!`);
                                   setActionMessage(
                                     `💥 بصرة! ${currentPlayer.name} تخلّص من كارت ${dropped.label}!`
                                   );
@@ -1220,6 +1298,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                                   nextHands[tempPeekTarget.playerId] = oppH;
                                   setHands(nextHands);
                                   GameFX.play('cardFlip');
+                                  triggerSwapBanner('🔄 تم التبديل بنجاح!');
                                   advanceTurn(nextHands);
                                 }
                               }
@@ -1236,7 +1315,8 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
         {/* FINAL REVEAL */}
         {phase === 'FINAL_REVEAL' && (
           <div className="w-full flex flex-col gap-3">
-            <div className="rounded-3xl qada-card p-4 text-center">
+            <SubtleConfettiBurst active />
+            <div className="rounded-3xl qada-card p-4 text-center animate-card-enter">
               <Trophy className="w-8 h-8 text-[#F59E0B] mx-auto mb-1" />
               <h2 className="text-lg font-black text-[#1E293B] dark:text-[#F8FAFC]">
                 {roundHeadline}
@@ -1264,9 +1344,18 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                       المجموع: {formatNumber(sum)} نقطة
                     </span>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {pCards.map((c) => (
-                      <SkrewCardView key={c.id} card={c} faceUp size="sm" />
+                  <div
+                    dir="ltr"
+                    className="grid grid-cols-2 gap-2 justify-items-center w-fit mx-auto"
+                  >
+                    {pCards.map((c, idx) => (
+                      <SkrewCardView
+                        key={c.id}
+                        card={c}
+                        faceUp
+                        size="sm"
+                        dealDelayMs={idx * 45}
+                      />
                     ))}
                   </div>
                 </div>
