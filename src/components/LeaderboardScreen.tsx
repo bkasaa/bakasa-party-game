@@ -152,7 +152,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                         delta > 0 ? 'text-white/95' : 'text-rose-100'
                       }`}
                     >
-                      {formatSignedNumber(delta)} في الدور ده
+                      <span dir="ltr">{formatSignedNumber(delta)}</span> في الدور ده
                     </div>
                   )}
                 </div>

@@ -96,6 +96,16 @@ export const PlayerSetupScreen: React.FC<PlayerSetupScreenProps> = ({
       setErrorMsg('تأكد إن كل اللاعبين ليهم أسماء');
       return;
     }
+    const seenNames = new Set<string>();
+    for (const p of players) {
+      const key = p.name.trim();
+      if (seenNames.has(key)) {
+        soundManager.play('error');
+        setErrorMsg(`الاسم «${key}» مكرر، غيّر واحد منهم عشان النقط ما تتلخبطش`);
+        return;
+      }
+      seenNames.add(key);
+    }
     if (players.length < 2) {
       soundManager.play('error');
       setErrorMsg('لازم لاعبين (2) على الأقل عشان نبدأ');

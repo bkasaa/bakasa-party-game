@@ -1,6 +1,7 @@
 import React from 'react';
 import { GameId, SpyIconType } from '../types/game';
 import { RichIconBadge, RichPartyOrCategoryIcon } from './RichGameIcons';
+import { GameThumb } from './GameThumb';
 
 interface BannerThumbProps {
   type: GameId | SpyIconType;
@@ -41,6 +42,7 @@ const THUMB_GRADIENT: Record<GameId | SpyIconType, string> = {
 
 export const BannerThumb: React.FC<BannerThumbProps> = ({ type, locked, floatDelay = 0 }) => {
   return (
+    <GameThumb gameId={type} floatDelay={floatDelay} className="-my-2">
     <RichIconBadge
       gradientClass={THUMB_GRADIENT[type]}
       size="lg"
@@ -50,5 +52,6 @@ export const BannerThumb: React.FC<BannerThumbProps> = ({ type, locked, floatDel
     >
       <RichPartyOrCategoryIcon type={type} className="w-10 h-10" />
     </RichIconBadge>
+    </GameThumb>
   );
 };

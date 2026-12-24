@@ -22,7 +22,7 @@ import { formatNumber } from '../utils/formatNumber';
 import { soundManager } from '../utils/soundManager';
 import { useTheme } from '../utils/themeManager';
 import { getUsedItemsCount, resetAllUsedItems } from '../utils/usedItemsMemory';
-import { ARCADE_GAMES } from './arcade/ArcadeHubScreen';
+import { ARCADE_GAMES } from '../data/arcadeGames';
 import { ConfirmModal } from './ConfirmModal';
 import { PWAInstallButton } from './PWAInstallButton';
 import {
@@ -58,6 +58,8 @@ interface HomeScreenProps {
   onStartArcade: () => void;
   onStartFootball: () => void;
   onStartTournament: () => void;
+  lastGameLabel?: string;
+  onResumeLastGame?: () => void;
   onOpenCustomContent: () => void;
   onOpenSettings?: () => void;
 }
@@ -70,6 +72,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onStartArcade,
   onStartFootball,
   onStartTournament,
+  lastGameLabel,
+  onResumeLastGame,
   onOpenCustomContent,
   onOpenSettings,
 }) => {
@@ -268,7 +272,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <span className="tabular-nums">من 2 إلى 20 لاعب</span>
               <span className="text-[#CBD5E1] dark:text-[#475569]">·</span>
               <span className="text-[#0D9488] dark:text-[#2DD4BF] tabular-nums">
-                {formatNumber(totalGamesCount)} لعبة وتحدي
+                <bdi>{formatNumber(totalGamesCount)}</bdi> لعبة وتحدي
               </span>
             </div>
 
@@ -287,6 +291,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </button>
           </div>
         </div>
+
+        {lastGameLabel && onResumeLastGame && (
+          <button
+            type="button"
+            onClick={guard(() => {
+              soundManager.unlock();
+              soundManager.play('next');
+              onResumeLastGame();
+            })}
+            className="w-full max-w-md mb-3.5 min-h-[52px] rounded-2xl bg-[#0F172A] dark:bg-[#1E293B] border-2 border-[#F59E0B]/70 text-white font-black text-base flex items-center justify-center gap-2 shadow-[0_5px_0_rgba(146,64,14,0.9)] active:scale-[0.98] transition-transform"
+          >
+            <span aria-hidden="true">↩️</span>
+            <span>كمّل آخر لعبة: {lastGameLabel}</span>
+          </button>
+        )}
 
         {/* Liquid Glass Asymmetrical Bento Grid */}
         <div className="w-full max-w-md grid grid-cols-2 gap-3.5">
@@ -359,7 +378,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     ألعاب القعدة (2–20 لاعب)
                   </div>
                   <div className="text-xs sm:text-sm font-bold text-white/95 mt-0.5 tabular-nums line-clamp-2 leading-snug break-words">
-                    {formatNumber(partyGamesCount)} ألعاب: الجاسوس · بدون كلام · القنبلة ({formatNumber(playerCount)} مجهزين)
+                    <bdi>{formatNumber(partyGamesCount)}</bdi> ألعاب: الجاسوس · بدون كلام · القنبلة (<span className="whitespace-nowrap"><bdi>{formatNumber(playerCount)}</bdi> مجهزين</span>)
                   </div>
                 </div>
               </div>
@@ -516,7 +535,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
       <footer dir="ltr" className="w-full max-w-xl mx-auto px-4 pb-5 pt-2 text-center select-none">
         <p className="font-extrabold text-xs sm:text-sm text-[#64748B] dark:text-[#94A3B8] flex items-center justify-center gap-2 whitespace-nowrap">
-          <span>Made by Ibrahim &amp; Mina</span>
+          <span dir="rtl">صنعها إبراهيم &amp; مينا</span>
           <span aria-hidden="true" className="opacity-50">·</span>
           <span className="font-mono font-black text-[#475569] dark:text-[#CBD5E1] tabular-nums">
             {APP_VERSION_TAG}
@@ -677,7 +696,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <RichIconBadge tone="amber" size="sm">
                     <RichFootballGameIcon id="football_three" className="w-6 h-6" />
                   </RichIconBadge>
-                  <h3>8. قول 3 في العام 🎯</h3>
+                  <h3>8. قول 3 بسرعة 🎯</h3>
                 </div>
                 <p className="text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed tabular-nums">
                   تحدي سرعة في الأفلام والأكلات والدول والحيوانات والمواقف — قول 3 إجابات صح قبل
@@ -690,7 +709,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <RichIconBadge tone="royal" size="sm">
                     <RichFootballGameIcon id="football_charades" className="w-6 h-6" />
                   </RichIconBadge>
-                  <h3>9. خمن في العام 🎙️</h3>
+                  <h3>9. خمن الكلمة واوصفها 🎙️</h3>
                 </div>
                 <p className="text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed">
                   تقسيمة فرق (أحمر ضد أزرق) ووصف أفلام وأكلات ومهن ومواقف لفريقك من غير ما تقول
@@ -866,8 +885,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   • <strong>جاسوس الكورة:</strong> 220+ لاعب محلي وعالمي مع فلتر محلي/أجنبي.<br />
                   • <strong>كلمة السر:</strong> لفات تلميحات بمؤقت لكل لاعب قبل التصويت!<br />
                   • <strong>قول اسم لاعب:</strong> تحدي التوقيت للأندية والمنتخبات.<br />
-                  • <strong>تحدي الـ 3 في الكورة:</strong> قول 3 أسماء كروية بسرعة.<br />
-                  • <strong>خمن في الكورة:</strong> تقسيمة فرق ووصف لاعبين ومدربين وأندية وملاعب.<br />
+                  • <strong>قول 3 لاعيبة بسرعة:</strong> قول 3 أسماء كروية بسرعة.<br />
+                  • <strong>خمن اللاعب واوصفه:</strong> تقسيمة فرق ووصف لاعبين ومدربين وأندية وملاعب.<br />
                   • <strong>ضربات الجزاء:</strong> اختار من 3 لـ 10 جولات شوطة سرّية ضد الحارس!<br />
                   • <strong>تحدي المزاد:</strong> اتزايدوا على عدد الأسماء اللي تقدروا تقولوه قبل التايمر.<br />
                   • <strong>إكس أو الكورة:</strong> شبكة 3×3 نادي × شرط بمؤقت وأمثلة مساعدة.
@@ -1019,8 +1038,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </div>
                 <ul className="space-y-1.5 text-xs sm:text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed list-disc pr-4">
                   <li>
-                    إضافة لعبتي <strong>&quot;قول 3 في العام 🎯&quot;</strong> و{' '}
-                    <strong>&quot;خمن في العام 🎙️&quot;</strong> في قسم ألعاب القعدة بأكثر من 240
+                    إضافة لعبتي <strong>&quot;قول 3 بسرعة 🎯&quot;</strong> و{' '}
+                    <strong>&quot;خمن الكلمة واوصفها 🎙️&quot;</strong> في قسم ألعاب القعدة بأكثر من 240
                     كارت وتحدي منوع (أفلام، أكلات، دول، حيوانات، مهن، ومواقف).
                   </li>
                   <li>

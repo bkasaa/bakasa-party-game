@@ -357,7 +357,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {showAudioGuide && (
                 <div className="px-4 pb-4 pt-1 border-t border-[#E7DEC8]/70 dark:border-white/10 text-right animate-card-enter">
                   <p className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8] mb-2 leading-relaxed">
-                    حط ملفات الـ MP3 بالأسماء دي جوه الفولدر <span dir="ltr" className="font-mono text-indigo-600 dark:text-indigo-300">{AUDIO_BASE_FOLDER}</span> وهتشتغل تلقائياً من غير أي كود إضافي:
+                    الصوت شغال دلوقتي بمؤثرات متولّدة جوه اللعبة. لو عايز أصوات حقيقية، حط ملفات MP3 بالأسماء دي جوه الفولدر <span dir="ltr" className="font-mono text-indigo-600 dark:text-indigo-300">{AUDIO_BASE_FOLDER}</span> وهتشتغل تلقائياً من غير أي كود إضافي:
                   </p>
                   <div className="max-h-44 overflow-y-auto rounded-xl bg-[#FFF9F0] dark:bg-[#0F172A] border border-[#E7DEC8] dark:border-[#334155] p-2.5 flex flex-col gap-1.5">
                     {AUDIO_DESCRIPTORS.map((item) => (
