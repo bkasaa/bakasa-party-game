@@ -228,8 +228,8 @@ export const FootballThreeGameFlow: React.FC<FootballThreeGameFlowProps> = ({
           phase === 'LEADERBOARD'
             ? 'النتيجة'
             : isGeneral
-              ? 'قول 3 في العام 🎯'
-              : 'تحدي الـ 3 في الكورة 🔥'
+              ? 'قول 3 بسرعة 🎯'
+              : 'قول 3 لاعيبة بسرعة 🔥'
         }
         exitVariant={isRoundInProgress ? 'exit' : 'back'}
         exitLabel={isRoundInProgress ? 'خروج' : 'رجوع'}
@@ -517,7 +517,7 @@ export const FootballThreeGameFlow: React.FC<FootballThreeGameFlowProps> = ({
               </div>
 
               <h2 className="text-2xl font-black text-[#1E293B] dark:text-white mb-4">
-                {isGeneral ? 'نتائج قول 3 في العام' : 'نتائج تحدي الـ 3 في الكورة'}
+                {isGeneral ? 'نتائج قول 3 بسرعة' : 'نتائج قول 3 لاعيبة بسرعة'}
               </h2>
 
               <div className="flex flex-col gap-2 text-right">
@@ -561,7 +561,7 @@ export const FootballThreeGameFlow: React.FC<FootballThreeGameFlowProps> = ({
             players={players}
             deltas={roundDeltas}
             summaryHeadline={
-              isGeneral ? 'أبطال قول 3 في العام 🎯' : 'أبطال تحدي الـ 3 في الكورة ⚽'
+              isGeneral ? 'أبطال قول 3 بسرعة 🎯' : 'أبطال قول 3 لاعيبة بسرعة ⚽'
             }
             isTournamentMode={Boolean(onTournamentFinish)}
             onNewRound={() => setPhase('READY')}

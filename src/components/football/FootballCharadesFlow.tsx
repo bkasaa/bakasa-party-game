@@ -390,8 +390,8 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
           phase === 'LEADERBOARD'
             ? 'النتيجة'
             : isGeneral
-              ? 'خمن في العام 🎙️'
-              : 'خمن في الكورة 🎙️'
+              ? 'خمن الكلمة واوصفها 🎙️'
+              : 'خمن اللاعب واوصفه 🎙️'
         }
         exitVariant={isRoundInProgress ? 'exit' : 'back'}
         exitLabel={isRoundInProgress ? 'خروج' : 'رجوع'}
@@ -408,7 +408,7 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
               </div>
 
               <h2 className="text-2xl font-black text-[#1E293B] dark:text-white mb-2">
-                {isGeneral ? `خمن في العام (${turnDuration} ثانية!)` : `خمن في الكورة (${turnDuration} ثانية!)`}
+                {isGeneral ? `خمن الكلمة واوصفها (${turnDuration} ثانية!)` : `خمن اللاعب واوصفه (${turnDuration} ثانية!)`}
               </h2>
               <p className="text-xs sm:text-sm font-bold text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
                 {isGeneral
@@ -842,7 +842,7 @@ export const FootballCharadesFlow: React.FC<FootballCharadesFlowProps> = ({
           <LeaderboardScreen
             players={players}
             deltas={roundDeltas}
-            summaryHeadline={`${isGeneral ? 'خمن في العام' : 'خمن في الكورة'} 🎙️ · الأحمر ${teamScores.red} - ${teamScores.blue} الأزرق`}
+            summaryHeadline={`${isGeneral ? 'خمن الكلمة واوصفها' : 'خمن اللاعب واوصفه'} 🎙️ · الأحمر ${teamScores.red} - ${teamScores.blue} الأزرق`}
             isTournamentMode={Boolean(onTournamentFinish)}
             onNewRound={() => setPhase('READY')}
             onFinishGame={() => {
