@@ -128,8 +128,8 @@ const TOURNAMENT_CATALOG: TournamentGameMeta[] = [
   { id: 'bomb_classic', title: 'القنبلة', section: 'ألعاب القعدة' },
   { id: 'headsup', title: 'بدون كلام 🎭', section: 'ألعاب القعدة' },
   { id: 'zoom', title: 'زووم 🔍', section: 'ألعاب القعدة' },
-  { id: 'general_charades', title: 'خمن في العام 🎙️', section: 'ألعاب القعدة' },
-  { id: 'general_three', title: 'قول 3 في العام 🎯', section: 'ألعاب القعدة' },
+  { id: 'general_charades', title: 'خمن الكلمة واوصفها 🎙️', section: 'ألعاب القعدة' },
+  { id: 'general_three', title: 'قول 3 بسرعة 🎯', section: 'ألعاب القعدة' },
   { id: 'draw', title: 'رسمة في 10 ثواني 🎨', section: 'ألعاب القعدة' },
   { id: 'forger', title: 'المزور (3+)', section: 'ألعاب القعدة', minPlayers: 3 },
   { id: 'one_in_million', title: '١ في المليون ✨', section: 'ألعاب القعدة' },
@@ -145,8 +145,8 @@ const TOURNAMENT_CATALOG: TournamentGameMeta[] = [
   { id: 'football_spy', title: 'جاسوس الكورة', section: 'قعدة اللاعيبة ⚽' },
   { id: 'football_password', title: 'كلمة السر', section: 'قعدة اللاعيبة ⚽' },
   { id: 'football_chain', title: 'قول اسم لاعب', section: 'قعدة اللاعيبة ⚽' },
-  { id: 'football_three', title: 'تحدي الـ 3 في الكورة', section: 'قعدة اللاعيبة ⚽' },
-  { id: 'football_charades', title: 'خمن في الكورة', section: 'قعدة اللاعيبة ⚽' },
+  { id: 'football_three', title: 'قول 3 لاعيبة بسرعة', section: 'قعدة اللاعيبة ⚽' },
+  { id: 'football_charades', title: 'خمن اللاعب واوصفه', section: 'قعدة اللاعيبة ⚽' },
   { id: 'football_penalty', title: 'ضربات الجزاء 🥅', section: 'قعدة اللاعيبة ⚽' },
   { id: 'football_auction', title: 'تحدي المزاد 💰', section: 'قعدة اللاعيبة ⚽' },
   { id: 'football_tictactoe', title: 'إكس أو الكورة', section: 'قعدة اللاعيبة ⚽' },
@@ -647,7 +647,13 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
     );
   }
 
-  const champion = sortedStandings[0];
+  const topScore = sortedStandings[0]?.score;
+  const tiedChampions =
+    topScore === undefined
+      ? []
+      : sortedStandings.filter((p) => p.score === topScore);
+  const isTie = tiedChampions.length > 1;
+  const champion = isTie ? undefined : sortedStandings[0];
   const rankMap = getScoreboardRankMap(sortedStandings);
   const hasDistinctLoser =
     sortedStandings.length >= 2 &&
@@ -663,7 +669,7 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
     soundManager.play('click');
     setStoryStatus('sharing');
     const result = await shareStoryCardImage({
-      headline: champion ? `بطل السهرة الكاملة: ${champion.name} 👑` : 'نتائج السهرة الكاملة 🏆',
+      headline: isTie ? `تعادل في السهرة الكاملة: ${tiedChampions.map((p) => p.name).join(' و ')} 🤝` : champion ? `بطل السهرة الكاملة: ${champion.name} 👑` : 'نتائج السهرة الكاملة 🏆',
       subtitle: `بطولة من ${lineup.length} ألعاب متواصلة`,
       entries: sortedStandings.map((p) => ({ name: p.name, score: p.score })),
       loserName: loserNames.length > 0 ? loserNames.join(' و ') : null,
@@ -986,6 +992,24 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
         {phase === 'FINAL_PODIUM' && (
           <div className="w-full flex flex-col items-center animate-card-enter">
             <SubtleConfettiBurst active />
+
+            {isTie && (
+              <div className="w-full rounded-3xl qada-card p-6 text-center border-2 border-[#14B8A6] mb-5 relative overflow-hidden">
+                <div className="text-4xl mb-2" aria-hidden="true">🤝</div>
+                <div className="text-xs font-black text-[#0F766E] dark:text-[#2DD4BF] mb-1 tabular-nums">
+                  تعادل! ({formatNumber(lineup.length)} ألعاب)
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-black text-[#1E293B] dark:text-white leading-snug">
+                  {tiedChampions.map((p) => p.name).join(' و ')}
+                </h2>
+                <div className="mt-1 text-lg font-black text-[#16A34A] dark:text-[#34D399] tabular-nums">
+                  <bdi>{formatNumber(topScore ?? 0)}</bdi> نقطة لكل واحد 🏆
+                </div>
+                <p className="mt-2 text-xs font-bold text-[#64748B] dark:text-[#94A3B8]">
+                  محدش كسب لوحده المرة دي — العبوا جولة فاصلة!
+                </p>
+              </div>
+            )}
 
             {champion && (
               <div className="w-full rounded-3xl qada-card p-6 text-center border-2 border-[#F59E0B] mb-5 relative overflow-hidden">
