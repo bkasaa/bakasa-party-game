@@ -1,4 +1,4 @@
-export type ZoomCategoryId = 'أكلات' | 'حيوانات' | 'أماكن' | 'أدوات';
+export type ZoomCategoryId = 'أكلات' | 'حيوانات' | 'أماكن' | 'أدوات' | 'صور حقيقية';
 
 export interface ZoomItem {
   id: string;
@@ -10,6 +10,8 @@ export interface ZoomItem {
   focalY: number;
   bgFrom: string;
   bgTo: string;
+  /** Real illustrated/photo asset in public/; falls back to the drawn illustration on load error. */
+  image?: string;
 }
 
 export const ZOOM_CATEGORIES: ('الكل' | ZoomCategoryId)[] = [
@@ -18,6 +20,7 @@ export const ZOOM_CATEGORIES: ('الكل' | ZoomCategoryId)[] = [
   'حيوانات',
   'أماكن',
   'أدوات',
+  'صور حقيقية',
 ];
 
 export const ZOOM_ITEMS: ZoomItem[] = [
@@ -528,4 +531,16 @@ export const ZOOM_ITEMS: ZoomItem[] = [
     bgFrom: '#EEF2FF',
     bgTo: '#C7D2FE',
   },
+  // صور حقيقية من أصول اللعبة نفسها (public/assets) — تخمين من صورة فعلية مش رسمة
+  { id: 'photo_racing', name: 'سباق عربيات', category: 'صور حقيقية', hint: 'حلبة خضراء وعربيات بتتسابق حوالين الموبايل', focalX: 50, focalY: 45, bgFrom: '#0F172A', bgTo: '#14532D', image: '/assets/aistudio/08e42f74-da42-476c-be19-ee8cae2f37fe_ebb7ffbc.png' },
+  { id: 'photo_soccer', name: 'ماتش كورة قدم', category: 'صور حقيقية', hint: 'ملعب أخضر وجونين وكورة في النص', focalX: 50, focalY: 50, bgFrom: '#0F172A', bgTo: '#166534', image: '/assets/aistudio/a3b04cf9-e6f3-48d6-a83b-e00be9e43249_38da94bc.jpg' },
+  { id: 'photo_chicken', name: 'فرخة هربانة', category: 'صور حقيقية', hint: 'طائر أبيض بيجري في حوش ترابي', focalX: 72, focalY: 62, bgFrom: '#FFFBEB', bgTo: '#FDE68A', image: '/assets/aistudio/28ef5ccc-5097-4a48-9be6-a28724316d26_f5c2ca41.jpg' },
+  { id: 'photo_paint', name: 'رولات دهان ملونة', category: 'صور حقيقية', hint: 'أدوات دهان بألوان كتير على حيطة', focalX: 50, focalY: 42, bgFrom: '#FFF7ED', bgTo: '#FED7AA', image: '/assets/aistudio/3548c0be-c0fd-4f4e-9180-207f17d11ae2_fb928727.png' },
+  { id: 'photo_birds', name: 'طيور صغيرة بتطير', category: 'صور حقيقية', hint: 'عصافير ملونة في سما زرقا فاتحة', focalX: 48, focalY: 40, bgFrom: '#EFF6FF', bgTo: '#BFDBFE', image: '/assets/aistudio/4089c6cf-b4d6-4c94-9407-302ca34d84fa_5175d0df.png' },
+  { id: 'photo_frog', name: 'ضفدع بيصطاد', category: 'صور حقيقية', hint: 'ضفدع أخضر ولسانه طالع على دبانة', focalX: 52, focalY: 58, bgFrom: '#ECFDF5', bgTo: '#A7F3D0', image: '/assets/aistudio/ba7fa1ed-15b4-4ab8-8d84-2de5246ecb4b_5e4616c5.png' },
+  { id: 'photo_knife', name: 'سكاكين في خشبة دوارة', category: 'صور حقيقية', hint: 'سكاكين مغروزة حوالين جذع شجرة بيلف', focalX: 50, focalY: 46, bgFrom: '#FDF2F8', bgTo: '#FBCFE8', image: '/assets/aistudio/dbef3192-af64-45d9-9cf4-4a9f36f3d5fb_a3d82b4d.png' },
+  { id: 'photo_stickman', name: 'ستيك مان على التلج', category: 'صور حقيقية', hint: 'شخصيات عصيان بتتخانق فوق جليد', focalX: 55, focalY: 45, bgFrom: '#EFF6FF', bgTo: '#BAE6FD', image: '/assets/aistudio/34af343d-7c3d-420c-9368-32644248d7d1_48b0e234.png' },
+  { id: 'photo_bank', name: 'لوحة بنك الحظ', category: 'صور حقيقية', hint: 'لوحة صفراء فيها أحياء وفنادق وفلوس لعب', focalX: 50, focalY: 48, bgFrom: '#FFFBEB', bgTo: '#FDE68A', image: '/assets/aistudio/image_223ed37f.png' },
+  { id: 'photo_cards', name: 'علبة كوتشينة بصرة', category: 'صور حقيقية', hint: 'علبة كروت ملونة وكروت مفرودة تحتها', focalX: 50, focalY: 42, bgFrom: '#FDF2F8', bgTo: '#FBCFE8', image: '/assets/aistudio/image_ff067807.png' },
+  { id: 'photo_logo', name: 'لوجو قعدة الشلة', category: 'صور حقيقية', hint: 'صحاب متجمعين حوالين موبايل واحد', focalX: 50, focalY: 45, bgFrom: '#0F172A', bgTo: '#92400E', image: '/app-icon.png' },
 ];

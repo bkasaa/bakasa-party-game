@@ -72,14 +72,14 @@ export const FOOTBALL_GAMES: FootballHubItem[] = [
   },
   {
     id: 'football_three',
-    title: 'تحدي الـ 3 في الكورة',
+    title: 'قول 3 لاعيبة بسرعة',
     subtitle: 'قول 3 أسماء كروية بسرعة قبل ما العداد يخلص!',
     badgeText: 'تحدي سريع',
     color: 'orange',
   },
   {
     id: 'football_charades',
-    title: 'خمن في الكورة',
+    title: 'خمن اللاعب واوصفه',
     subtitle: 'اوصف اللاعب أو النادي أو الملعب لفريقك قبل ما الوقت يطير',
     badgeText: 'فرق وتحدي',
     color: 'pink',

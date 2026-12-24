@@ -205,7 +205,7 @@ export const HUB_GAMES: HubGameCard[] = [
   },
   {
     id: 'general_charades',
-    title: 'خمن في العام 🎙️',
+    title: 'خمن الكلمة واوصفها 🎙️',
     subtitle: 'اوصف الفيلم أو الأكلة أو الدولة لفريقك من غير الكلمات الممنوعة!',
     color: 'indigo',
     active: true,
@@ -213,7 +213,7 @@ export const HUB_GAMES: HubGameCard[] = [
   },
   {
     id: 'general_three',
-    title: 'قول 3 في العام 🎯',
+    title: 'قول 3 بسرعة 🎯',
     subtitle: 'قول 3 أسماء من أي مجال بسرعة قبل ما الـ 12 ثانية يخلصوا!',
     color: 'amber',
     active: true,
