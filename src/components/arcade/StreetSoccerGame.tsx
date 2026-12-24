@@ -181,6 +181,18 @@ const WORLD_CY = WORLD_H / 2;
 const WORLD_GOAL_DEPTH = 38;
 
 const JOYSTICK_MAX_R = 29;
+// Drag feedback thresholds: below RELEASE the shot/dash is cancelled on release,
+// so the aim arrow turns grey there; above it the arrow/meter show real power.
+const RELEASE_PULL_MIN = 0.26;
+const AIM_SHOW_PULL_MIN = 0.08;
+
+function getAimPowerColor(pull: number): string {
+  if (pull < RELEASE_PULL_MIN) return '#94A3B8'; // cancel zone
+  if (pull < 0.55) return '#22C55E';
+  if (pull < 0.8) return '#FACC15';
+  if (pull < 0.95) return '#F97316';
+  return '#EF4444';
+}
 const PLAYER_R = 19;
 const BALL_R = 12.5;
 const POST_R = 6;
@@ -389,6 +401,52 @@ function segmentIntersectsAABB(
   return checkAxis(x1, dx, box.minX, box.maxX) && checkAxis(y1, dy, box.minY, box.maxY);
 }
 
+// Swept circle vs AABB: earliest entry of the segment into the box expanded by r.
+// Returns null when the segment starts already inside the expanded box (the plain
+// resolveCircleAABB handles that case) or never enters it.
+function sweptCircleVsAABB(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  r: number,
+  box: StreetAABB
+): { t: number; nx: number; ny: number } | null {
+  const minX = box.minX - r;
+  const maxX = box.maxX + r;
+  const minY = box.minY - r;
+  const maxY = box.maxY + r;
+  if (x1 > minX && x1 < maxX && y1 > minY && y1 < maxY) return null;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  let tEnter = 0;
+  let tExit = 1;
+  let nx = 0;
+  let ny = 0;
+  const slab = (p0: number, dp: number, lo: number, hi: number, axis: 'x' | 'y'): boolean => {
+    if (Math.abs(dp) < 1e-8) return p0 >= lo && p0 <= hi;
+    let t1 = (lo - p0) / dp;
+    let t2 = (hi - p0) / dp;
+    const sign = dp > 0 ? -1 : 1;
+    if (t1 > t2) {
+      const tmp = t1;
+      t1 = t2;
+      t2 = tmp;
+    }
+    if (t1 > tEnter) {
+      tEnter = t1;
+      nx = axis === 'x' ? sign : 0;
+      ny = axis === 'y' ? sign : 0;
+    }
+    tExit = Math.min(tExit, t2);
+    return tEnter <= tExit;
+  };
+  if (!slab(x1, dx, minX, maxX, 'x')) return null;
+  if (!slab(y1, dy, minY, maxY, 'y')) return null;
+  if (tEnter < 0 || tEnter > 1 || (nx === 0 && ny === 0)) return null;
+  return { t: tEnter, nx, ny };
+}
+
 function constrainPlayerToPitch(
   p: { x: number; y: number },
   pb: StreetPitchBounds,
@@ -524,7 +582,8 @@ function drawStreetPlayer(
   aimMag: number,
   now: number,
   teamHex: string,
-  frame: StreetPerspectiveFrame
+  frame: StreetPerspectiveFrame,
+  reducedMotion: boolean
 ) {
   const isDashing = p.dashUntil > now;
   const isFrozen = p.frozenUntil > now;
@@ -544,36 +603,96 @@ function drawStreetPlayer(
   ctx.fill();
   ctx.restore();
 
+  // Possession marker: pulsing team ring on the ground so everyone can see
+  // at a glance who has the ball (this game is simultaneous, there are no turns).
+  if (hasBall) {
+    const pulse = reducedMotion ? 0 : Math.sin(now * 0.012) * 0.12;
+    ctx.save();
+    ctx.strokeStyle = teamHex;
+    ctx.lineWidth = Math.max(2.4, 3.4 * s);
+    ctx.beginPath();
+    ctx.ellipse(
+      ground.x,
+      ground.y + 2 * s,
+      pr * (1.45 + pulse),
+      pr * (1.45 + pulse) * 0.62,
+      0,
+      0,
+      Math.PI * 2
+    );
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // Neon aim/slingshot guide arrow projected directly onto the perspective ground
-  if (aimMag > 0.22 && !isFrozen) {
+  if (aimMag > AIM_SHOW_PULL_MIN && !isFrozen) {
+    const pull = Math.min(1, aimMag);
+    const willFire = pull >= RELEASE_PULL_MIN;
+    const powerColor = hasBall && hasFire && willFire ? '#F97316' : getAimPowerColor(pull);
     const startDist = PLAYER_R + 5;
-    const len = hasBall ? 40 + aimMag * 56 : 28 + aimMag * 30;
+    const len = hasBall ? 44 + pull * 92 : 30 + pull * 44;
     const p0 = projectWorldToScreen(p.x + aimDx * startDist, p.y + aimDy * startDist, 2, frame);
     const p1 = projectWorldToScreen(p.x + aimDx * len, p.y + aimDy * len, 2, frame);
     const ang = Math.atan2(p1.y - p0.y, p1.x - p0.x);
 
     ctx.save();
-    ctx.strokeStyle = hasBall
-      ? hasFire
-        ? '#F97316'
-        : '#FACC15'
-      : 'rgba(255,255,255,0.5)';
-    ctx.lineWidth = Math.max(1.8, (hasBall ? 3.5 : 2) * s);
-    ctx.setLineDash([5, 4]);
+    // Wide translucent under-stroke = cheap glow, core stroke carries the power color.
+    // Grey + dashed below the release threshold means "let go now = cancelled".
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = willFire ? powerColor : 'rgba(148,163,184,0.55)';
+    ctx.globalAlpha = willFire ? 0.32 : 0.5;
+    ctx.lineWidth = Math.max(5, (hasBall ? 9 : 6) * s) * (0.6 + pull * 0.7);
+    if (!willFire) ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = willFire ? powerColor : '#CBD5E1';
+    ctx.lineWidth = Math.max(2, (hasBall ? 4 : 2.6) * s) * (0.6 + pull * 0.7);
     ctx.beginPath();
     ctx.moveTo(p0.x, p0.y);
     ctx.lineTo(p1.x, p1.y);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    const headSz = Math.max(5, 7 * s);
-    ctx.fillStyle = hasBall ? (hasFire ? '#F97316' : '#FACC15') : 'rgba(255,255,255,0.7)';
+    const headSz = Math.max(6, (7 + pull * 6) * s);
+    ctx.fillStyle = willFire ? powerColor : '#CBD5E1';
     ctx.beginPath();
     ctx.moveTo(p1.x + Math.cos(ang) * headSz, p1.y + Math.sin(ang) * headSz);
     ctx.lineTo(p1.x + Math.cos(ang + 2.4) * headSz, p1.y + Math.sin(ang + 2.4) * headSz);
     ctx.lineTo(p1.x + Math.cos(ang - 2.4) * headSz, p1.y + Math.sin(ang - 2.4) * headSz);
     ctx.closePath();
     ctx.fill();
+
+    // Power arc around the player: filled fraction = current drag pull.
+    ctx.strokeStyle = 'rgba(15,23,42,0.65)';
+    ctx.lineWidth = Math.max(3, 4.5 * s);
+    ctx.beginPath();
+    ctx.arc(ground.x, ground.y, pr + 9 * s, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = powerColor;
+    ctx.beginPath();
+    ctx.arc(
+      ground.x,
+      ground.y,
+      pr + 9 * s,
+      -Math.PI / 2,
+      -Math.PI / 2 + pull * Math.PI * 2
+    );
+    ctx.stroke();
+
+    // Numeric power readout for the shooter (kick only, dash stays arrow-only).
+    if (hasBall && willFire) {
+      ctx.font = `900 ${Math.max(10, Math.round(12 * ground.depthScale))}px Cairo, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
+      const powerText = `⚡${Math.round(pull * 100)}%`;
+      ctx.strokeText(powerText, ground.x, ground.y + pr + 18 * s);
+      ctx.fillStyle = powerColor;
+      ctx.fillText(powerText, ground.x, ground.y + pr + 18 * s);
+    }
     ctx.restore();
   }
 
@@ -645,6 +764,25 @@ function drawStreetPlayer(
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.roundRect(-pr - 3, -pr - 3, (pr + 3) * 2, (pr + 3) * 2, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Bouncing chevron over the ball carrier (static under reduced motion)
+  if (hasBall) {
+    const bounce = reducedMotion ? 0 : Math.abs(Math.sin(now * 0.008)) * 4 * s;
+    const chevY = body.y - pr - 30 * s - bounce;
+    const chevW = Math.max(6, 8 * s);
+    ctx.save();
+    ctx.fillStyle = '#FACC15';
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(body.x - chevW, chevY - chevW * 0.7);
+    ctx.lineTo(body.x + chevW, chevY - chevW * 0.7);
+    ctx.lineTo(body.x, chevY + chevW * 0.5);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
     ctx.restore();
@@ -756,6 +894,16 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
   const [activePowerNotice, setActivePowerNotice] = useState<string | null>(null);
   const [activePowerHud, setActivePowerHud] = useState<ActivePowerHudItem[]>([]);
   const [muted, setMuted] = useState<boolean>(() => soundManager.isMuted());
+  // Who has the ball right now ('free' = loose ball). This game is simultaneous
+  // real-time, so possession is the honest equivalent of a turn indicator.
+  const [possession, setPossession] = useState<
+    { name: string; teamIdx: 0 | 1 } | 'free' | null
+  >(null);
+  const [reducedMotion] = useState<boolean>(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  );
   const [showExitConfirm, setShowExitConfirm] = useState<boolean>(false);
 
   const isRoundActive = phase === 'COUNTDOWN' || phase === 'PLAYING';
@@ -802,7 +950,12 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
   const joyRingRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const joyKnobRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const pointerToPlayerRef = useRef<Map<number, number>>(new Map());
-  const tapGuardRef = useRef<Map<number, { startMs: number; maxPull: number }>>(new Map());
+  const possessionKeyRef = useRef<string>('none');
+  // Timed barrier state machine: it only rises when its footprint is clear of
+  // the ball and every player, so it can never spawn on top of the center ball.
+  const barrierPhaseRef = useRef<'down' | 'up'>('down');
+  const barrierPhaseStartRef = useRef<number>(0);
+  const barrierProgressRef = useRef<number>(0);
 
   const cornerDefs = React.useMemo(
     () =>
@@ -851,17 +1004,20 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
   }, []);
 
   const applyJoyDom = useCallback(
-    (pIdx: number, kx: number, ky: number, active: boolean) => {
+    (pIdx: number, kx: number, ky: number, active: boolean, pull = 0) => {
       const knob = joyKnobRefs.current[pIdx];
       const ring = joyRingRefs.current[pIdx];
       if (knob) {
         knob.style.transform = `translate3d(${kx.toFixed(1)}px, ${ky.toFixed(1)}px, 0) scale(${
-          active ? 1.1 : 1
+          active ? 1.05 + pull * 0.3 : 1
         })`;
       }
       if (ring) {
-        ring.style.backgroundColor = active
-          ? 'rgba(15, 23, 42, 0.8)'
+        // Conic fill = power meter under the thumb; grey while in the cancel zone.
+        ring.style.background = active
+          ? `conic-gradient(${getAimPowerColor(pull)} ${Math.round(
+              pull * 360
+            )}deg, rgba(15, 23, 42, 0.8) 0deg)`
           : 'rgba(15, 23, 42, 0.52)';
       }
     },
@@ -1313,10 +1469,9 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
         active: true,
         lastValidDx: pull > 0.14 ? nx : prev?.lastValidDx || (cornerDefs[pIdx]?.teamIdx === 0 ? 1 : -1),
         lastValidDy: pull > 0.14 ? ny : prev?.lastValidDy || 0,
-        lastValidPull: pull > 0.14 ? pull : 0,
+        lastValidPull: pull,
       };
-      tapGuardRef.current.set(pIdx, { startMs: performance.now(), maxPull: pull });
-      applyJoyDom(pIdx, kx, ky, true);
+      applyJoyDom(pIdx, kx, ky, true, pull);
     },
     [phase, isRotatedPortrait, cornerDefs, applyJoyDom]
   );
@@ -1352,44 +1507,16 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
         active: true,
         lastValidDx: pull > 0.18 ? nx : prev?.lastValidDx ?? 1,
         lastValidDy: pull > 0.18 ? ny : prev?.lastValidDy ?? 0,
-        lastValidPull: pull > 0.18 ? Math.max(pull, prev?.lastValidPull ?? 0) : prev?.lastValidPull ?? 0,
+        lastValidPull: pull,
       };
-      const tap = tapGuardRef.current.get(pIdx);
-      if (tap && pull > tap.maxPull) tap.maxPull = pull;
-      applyJoyDom(pIdx, kx, ky, true);
+      applyJoyDom(pIdx, kx, ky, true, pull);
     },
     [isRotatedPortrait, applyJoyDom]
   );
 
-  const handleJoyUp = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      const pIdx = pointerToPlayerRef.current.get(e.pointerId);
-      if (pIdx === undefined) return;
-      e.preventDefault();
-      e.stopPropagation();
-      try {
-        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-          e.currentTarget.releasePointerCapture(e.pointerId);
-        }
-      } catch {
-        // ignore
-      }
-      pointerToPlayerRef.current.delete(e.pointerId);
-      delete joyRectCacheRef.current[pIdx];
-
+  const resetJoy = useCallback(
+    (pIdx: number) => {
       const joy = joysRef.current[pIdx];
-      const tap = tapGuardRef.current.get(pIdx);
-      tapGuardRef.current.delete(pIdx);
-
-      if (joy && (joy.lastValidPull >= 0.26 || (tap && tap.maxPull >= 0.26))) {
-        triggerReleaseAction(
-          pIdx,
-          joy.lastValidDx || (cornerDefs[pIdx]?.teamIdx === 0 ? 1 : -1),
-          joy.lastValidDy || 0,
-          Math.min(1, joy.lastValidPull || tap?.maxPull || 0.45)
-        );
-      }
-
       joysRef.current[pIdx] = {
         dx: 0,
         dy: 0,
@@ -1402,7 +1529,63 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
       };
       applyJoyDom(pIdx, 0, 0, false);
     },
-    [cornerDefs, triggerReleaseAction, applyJoyDom]
+    [applyJoyDom]
+  );
+
+  const handleJoyUp = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const pIdx = pointerToPlayerRef.current.get(e.pointerId);
+      if (pIdx === undefined) return;
+      e.preventDefault();
+      e.stopPropagation();
+      // Measure the release point itself (not the furthest drag): pulling back
+      // into the grey zone before letting go cancels the kick/dash.
+      const rect = joyRectCacheRef.current[pIdx];
+      const joy = joysRef.current[pIdx];
+      let pull = joy ? Math.hypot(joy.dx, joy.dy) : 0;
+      let aimDx = joy?.lastValidDx || (cornerDefs[pIdx]?.teamIdx === 0 ? 1 : -1);
+      let aimDy = joy?.lastValidDy || 0;
+      if (rect) {
+        const { dx: mapDx, dy: mapDy } = mapScreenDeltaToLandscape(
+          e.clientX - (rect.left + rect.width / 2),
+          e.clientY - (rect.top + rect.height / 2),
+          isRotatedPortrait
+        );
+        const dist = Math.hypot(mapDx, mapDy);
+        pull = Math.min(dist, JOYSTICK_MAX_R) / JOYSTICK_MAX_R;
+        if (dist > 0) {
+          aimDx = mapDx / dist;
+          aimDy = mapDy / dist;
+        }
+      }
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // ignore
+      }
+      pointerToPlayerRef.current.delete(e.pointerId);
+      delete joyRectCacheRef.current[pIdx];
+
+      if (pull >= RELEASE_PULL_MIN) {
+        triggerReleaseAction(pIdx, aimDx, aimDy, Math.min(1, pull));
+      }
+      resetJoy(pIdx);
+    },
+    [cornerDefs, isRotatedPortrait, triggerReleaseAction, resetJoy]
+  );
+
+  // Pointer cancelled / capture lost = abort the drag, never fire a kick.
+  const handleJoyCancel = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const pIdx = pointerToPlayerRef.current.get(e.pointerId);
+      if (pIdx === undefined) return;
+      pointerToPlayerRef.current.delete(e.pointerId);
+      delete joyRectCacheRef.current[pIdx];
+      resetJoy(pIdx);
+    },
+    [resetJoy]
   );
 
   // Main physics + canvas loop
@@ -1445,24 +1628,59 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
         matchStartMs = now;
       }
 
-      // Timed midfield street barrier (cycles smoothly 3.5s DOWN -> 3.5s UP away from initial kickoff)
-      const cycleElapsedSec = Math.max(0, (now - matchStartMs) / 1000);
-      const cyclePhase = cycleElapsedSec % 7.0;
-      const barrierActive = phase === 'PLAYING' && cyclePhase >= 3.5;
-      const barrierProgress = barrierActive
-        ? Math.min(1, (cyclePhase - 3.5) / 0.35)
-        : Math.max(0, 1 - (cyclePhase % 3.5) / 0.3);
+      // Timed midfield street barrier: 3.5s down -> 3.5s up, but it only rises
+      // once its footprint is clear of the ball and every player (exclusion zone),
+      // so it can never spawn overlapping the center ball after a kickoff reset.
       const barrierHalfH = 54;
       const barrierHalfW = 9;
+      const barrierFootprint: StreetAABB = {
+        minX: cx - barrierHalfW,
+        maxX: cx + barrierHalfW,
+        minY: cy - barrierHalfH,
+        maxY: cy + barrierHalfH,
+      };
+      const insideExpanded = (x: number, y: number, pad: number) =>
+        x > barrierFootprint.minX - pad &&
+        x < barrierFootprint.maxX + pad &&
+        y > barrierFootprint.minY - pad &&
+        y < barrierFootprint.maxY + pad;
+      const barrierFootprintClear =
+        !ballsRef.current.some(
+          (b) => b.visible && !b.goalLocked && insideExpanded(b.x, b.y, BALL_R + 10)
+        ) &&
+        !entitiesRef.current.some((pl) => insideExpanded(pl.x, pl.y, PLAYER_R + 6));
+
+      let barrierWaiting = false;
+      if (phase === 'COUNTDOWN') {
+        barrierPhaseRef.current = 'down';
+        barrierPhaseStartRef.current = now;
+        barrierProgressRef.current = 0;
+      } else if (phase === 'PLAYING') {
+        const phaseAgeMs = now - barrierPhaseStartRef.current;
+        if (barrierPhaseRef.current === 'down' && phaseAgeMs >= 3500) {
+          if (barrierFootprintClear) {
+            barrierPhaseRef.current = 'up';
+            barrierPhaseStartRef.current = now;
+          } else {
+            barrierWaiting = true; // hold down, retry next frame
+          }
+        } else if (barrierPhaseRef.current === 'up' && phaseAgeMs >= 3500) {
+          barrierPhaseRef.current = 'down';
+          barrierPhaseStartRef.current = now;
+        }
+      }
+      const barrierActive = phase === 'PLAYING' && barrierPhaseRef.current === 'up';
+      {
+        const target = barrierActive ? 1 : 0;
+        const step = dt / (barrierActive ? 0.35 : 0.3);
+        barrierProgressRef.current += Math.max(
+          -step,
+          Math.min(step, target - barrierProgressRef.current)
+        );
+      }
+      const barrierProgress = barrierProgressRef.current;
       const barrierBox: StreetAABB | null =
-        barrierActive && barrierProgress > 0.35
-          ? {
-              minX: cx - barrierHalfW,
-              maxX: cx + barrierHalfW,
-              minY: cy - barrierHalfH,
-              maxY: cy + barrierHalfH,
-            }
-          : null;
+        barrierActive && barrierProgress > 0.35 ? barrierFootprint : null;
       activeBarrierBoxRef.current = barrierBox;
 
       if (phase === 'PLAYING' && now - lastHudSyncMsRef.current >= 200) {
@@ -1550,7 +1768,8 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
         }
       }
 
-      // 2. Spawn Street Power-Up Crates
+      // 2. Spawn Street Power-Up Crates (exclusion zone: never on/near the ball,
+      // any player, another crate, a bumper, or the barrier footprint)
       if (
         phase === 'PLAYING' &&
         !matchEndLockRef.current &&
@@ -1558,21 +1777,79 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
         now >= nextCrateAtRef.current &&
         cratesRef.current.length < 2
       ) {
-        const types: StreetPowerType[] = ['fire_shot', 'goal_resize', 'freeze_opp', 'turbo_boost'];
-        const chosen = types[Math.floor(Math.random() * types.length)];
-        const laneOffsets = [-0.17, 0.17];
-        const laneY = cy + laneOffsets[Math.floor(Math.random() * laneOffsets.length)] * (pb.bottom - pb.top);
-        const sideX =
-          cx + (Math.random() < 0.5 ? -1 : 1) * (pb.right - pb.left) * (0.15 + Math.random() * 0.14);
+        const crateSpotClear = (x: number, y: number, margin: number): boolean => {
+          if (
+            ballsRef.current.some(
+              (b) =>
+                b.visible &&
+                Math.hypot(b.x - x, b.y - y) < CRATE_R + BALL_R + 46 * margin
+            )
+          )
+            return false;
+          if (
+            entitiesRef.current.some(
+              (pl) => Math.hypot(pl.x - x, pl.y - y) < CRATE_R + PLAYER_R + 42 * margin
+            )
+          )
+            return false;
+          if (
+            cratesRef.current.some((c) => Math.hypot(c.x - x, c.y - y) < 76 * margin)
+          )
+            return false;
+          if (
+            bumpers.some((bm) => Math.hypot(bm.x - x, bm.y - y) < CRATE_R + bm.r + 26 * margin)
+          )
+            return false;
+          // Barrier footprint (even while down: it may rise onto the crate)
+          const qx = Math.max(barrierFootprint.minX, Math.min(barrierFootprint.maxX, x));
+          const qy = Math.max(barrierFootprint.minY, Math.min(barrierFootprint.maxY, y));
+          if (Math.hypot(x - qx, y - qy) < CRATE_R + 24 * margin) return false;
+          return true;
+        };
 
-        cratesRef.current.push({
-          id: nextCrateIdRef.current++,
-          type: chosen,
-          x: Math.max(pb.left + 44, Math.min(pb.right - 44, sideX)),
-          y: Math.max(pb.top + 38, Math.min(pb.bottom - 38, laneY)),
-          spawnedAt: now,
-        });
-        nextCrateAtRef.current = now + 8500 + Math.random() * 3500;
+        const laneOffsets = [-0.17, 0.17];
+        let spot: { x: number; y: number } | null = null;
+        for (let attempt = 0; attempt < 24 && !spot; attempt++) {
+          const laneY =
+            cy +
+            laneOffsets[Math.floor(Math.random() * laneOffsets.length)] *
+              (pb.bottom - pb.top) +
+            (Math.random() - 0.5) * 36;
+          const sideX =
+            cx +
+            (Math.random() < 0.5 ? -1 : 1) * (pb.right - pb.left) * (0.15 + Math.random() * 0.14);
+          const x = Math.max(pb.left + 44, Math.min(pb.right - 44, sideX));
+          const y = Math.max(pb.top + 38, Math.min(pb.bottom - 38, laneY));
+          if (crateSpotClear(x, y, 1)) spot = { x, y };
+        }
+        if (!spot) {
+          // Deterministic fallback grid with relaxed margins
+          outer: for (const xOff of [150, -150, 220, -220, 285, -285]) {
+            for (const yOff of [-95, 95, -45, 45, -140, 140]) {
+              const x = cx + xOff;
+              const y = cy + yOff;
+              if (crateSpotClear(x, y, 0.55)) {
+                spot = { x, y };
+                break outer;
+              }
+            }
+          }
+        }
+
+        if (spot) {
+          const types: StreetPowerType[] = ['fire_shot', 'goal_resize', 'freeze_opp', 'turbo_boost'];
+          cratesRef.current.push({
+            id: nextCrateIdRef.current++,
+            type: types[Math.floor(Math.random() * types.length)],
+            x: spot.x,
+            y: spot.y,
+            spawnedAt: now,
+          });
+          nextCrateAtRef.current = now + 8500 + Math.random() * 3500;
+        } else {
+          // Nowhere fair to spawn right now: retry shortly instead of overlapping.
+          nextCrateAtRef.current = now + 1200;
+        }
       }
 
       // 3. Player Movement & Crate Pickup
@@ -1604,8 +1881,12 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
             );
             const turboMult = p.turboUntil > now ? 1.35 : 1;
             const speed = (hasAnyBall ? RUN_SPEED * 0.92 : RUN_SPEED) * turboMult;
-            p.vx = joy.dx * speed;
-            p.vy = joy.dy * speed;
+            // Response curve: a short drag already moves meaningfully (audit:
+            // "drags barely move"), full drag still tops out at the same speed.
+            const joyMag = Math.hypot(joy.dx, joy.dy);
+            const curved = joyMag > 0.01 ? Math.pow(joyMag, 0.65) / joyMag : 0;
+            p.vx = joy.dx * curved * speed;
+            p.vy = joy.dy * curved * speed;
             if (Math.hypot(joy.dx, joy.dy) > 0.15) {
               p.angle = Math.atan2(joy.dy, joy.dx);
             }
@@ -1614,9 +1895,16 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
             p.vy *= 0.78;
           }
 
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          constrainPlayerToPitch(p, pb, bumpers, barrierBox);
+          const moveDist = Math.hypot(p.vx, p.vy) * dt;
+          const moveSteps = Math.max(
+            1,
+            Math.min(6, Math.ceil(moveDist / (PLAYER_R * 0.5)))
+          );
+          for (let ms = 0; ms < moveSteps; ms++) {
+            p.x += (p.vx * dt) / moveSteps;
+            p.y += (p.vy * dt) / moveSteps;
+            constrainPlayerToPitch(p, pb, bumpers, barrierBox);
+          }
 
           // Power-up crate pickup
           for (let cIdx = cratesRef.current.length - 1; cIdx >= 0; cIdx--) {
@@ -1789,10 +2077,12 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
               });
             }
 
-            const subSteps = Math.max(1, Math.min(12, Math.ceil((spd * dt) / (BALL_R * 0.4))));
+            const subSteps = Math.max(1, Math.min(16, Math.ceil((spd * dt) / (BALL_R * 0.35))));
             const subDt = dt / subSteps;
 
             for (let stepIdx = 0; stepIdx < subSteps; stepIdx++) {
+              const prevBallX = ball.x;
+              const prevBallY = ball.y;
               ball.x += ball.vx * subDt;
               ball.y += ball.vy * subDt;
 
@@ -1827,17 +2117,38 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
                 }
               }
 
-              // Timed Mid-Pitch Street Barrier exact circle-vs-AABB resolution + normal reflection
+              // Timed Mid-Pitch Street Barrier: swept segment test first (a fast
+              // shot from close range can never jump over/through it), then the
+              // exact circle-vs-AABB resolution as a safety net.
               if (barrierBox) {
-                const res = resolveCircleAABB(ball.x, ball.y, BALL_R, barrierBox);
-                if (res.hit) {
-                  ball.x = res.x;
-                  ball.y = res.y;
-                  const dot = ball.vx * res.nx + ball.vy * res.ny;
+                const swept = sweptCircleVsAABB(
+                  prevBallX,
+                  prevBallY,
+                  ball.x,
+                  ball.y,
+                  BALL_R,
+                  barrierBox
+                );
+                if (swept) {
+                  ball.x = prevBallX + (ball.x - prevBallX) * swept.t + swept.nx * 0.5;
+                  ball.y = prevBallY + (ball.y - prevBallY) * swept.t + swept.ny * 0.5;
+                  const dot = ball.vx * swept.nx + ball.vy * swept.ny;
                   if (dot < 0) {
-                    ball.vx = (ball.vx - 2 * dot * res.nx) * 0.9;
-                    ball.vy = (ball.vy - 2 * dot * res.ny) * 0.9;
+                    ball.vx = (ball.vx - 2 * dot * swept.nx) * 0.9;
+                    ball.vy = (ball.vy - 2 * dot * swept.ny) * 0.9;
                     playWallBounce();
+                  }
+                } else {
+                  const res = resolveCircleAABB(ball.x, ball.y, BALL_R, barrierBox);
+                  if (res.hit) {
+                    ball.x = res.x;
+                    ball.y = res.y;
+                    const dot = ball.vx * res.nx + ball.vy * res.ny;
+                    if (dot < 0) {
+                      ball.vx = (ball.vx - 2 * dot * res.nx) * 0.9;
+                      ball.vy = (ball.vy - 2 * dot * res.ny) * 0.9;
+                      playWallBounce();
+                    }
                   }
                 }
               }
@@ -2146,11 +2457,36 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
         return bn.life > 0;
       });
 
+      // Possession indicator sync (setState only when the carrier actually changes)
+      {
+        const liveBall = ballsRef.current.find((b) => b.visible && !b.goalLocked);
+        const carrier =
+          phase === 'PLAYING' && liveBall && liveBall.possessorIdx !== null
+            ? entitiesRef.current[liveBall.possessorIdx]
+            : undefined;
+        const key =
+          phase !== 'PLAYING' || !liveBall
+            ? 'none'
+            : carrier
+              ? `p${carrier.playerIdx}`
+              : 'free';
+        if (key !== possessionKeyRef.current) {
+          possessionKeyRef.current = key;
+          setPossession(
+            key === 'none'
+              ? null
+              : key === 'free' || !carrier
+                ? 'free'
+                : { name: carrier.name, teamIdx: carrier.teamIdx }
+          );
+        }
+      }
+
       // ======================== DRAW COMPLETE 2.5D STREET ARENA ========================
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      if (now < shakeUntilRef.current) {
+      if (!reducedMotion && now < shakeUntilRef.current) {
         const frac = Math.max(0, (shakeUntilRef.current - now) / 260);
         const mag = shakeMagRef.current * frac;
         ctx.translate((Math.random() - 0.5) * 2 * mag, (Math.random() - 0.5) * 2 * mag);
@@ -2625,7 +2961,9 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
           ctx.restore();
         } else {
           ctx.save();
-          ctx.strokeStyle = 'rgba(250, 204, 21, 0.35)';
+          ctx.strokeStyle = barrierWaiting
+            ? `rgba(250, 204, 21, ${reducedMotion ? 0.75 : 0.45 + Math.abs(Math.sin(now * 0.01)) * 0.45})`
+            : 'rgba(250, 204, 21, 0.35)';
           ctx.lineWidth = 1.6;
           ctx.setLineDash([4, 4]);
           ctx.beginPath();
@@ -2753,7 +3091,8 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
         const aimDy = aimMag > 0 ? joy.dy / aimMag : Math.sin(p.angle);
         renderItems.push({
           y: p.y,
-          draw: () => drawStreetPlayer(ctx, p, hasBall, aimDx, aimDy, aimMag, now, teamHex, frame),
+          draw: () =>
+            drawStreetPlayer(ctx, p, hasBall, aimDx, aimDy, aimMag, now, teamHex, frame, reducedMotion),
         });
       });
       ballsRef.current.forEach((ball) => {
@@ -2780,7 +3119,7 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
         ctx.restore();
       });
 
-      if (now < goalFlashUntilRef.current) {
+      if (!reducedMotion && now < goalFlashUntilRef.current) {
         const flashAlpha = Math.max(0, ((goalFlashUntilRef.current - now) / 220) * 0.28);
         ctx.fillStyle = `rgba(250, 204, 21, ${flashAlpha.toFixed(3)})`;
         ctx.fillRect(-16, -16, w + 32, h + 32);
@@ -2802,6 +3141,7 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
     finishMatch,
     resetPositions,
     showPowerToast,
+    reducedMotion,
   ]);
 
   const sortedLeaderboardPlayers = React.useMemo(
@@ -2961,7 +3301,8 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
 
           <div
             dir="ltr"
-            className="pointer-events-none absolute top-[34px] left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-full bg-black/85 border border-white/15 px-3 py-0.5 shadow-md text-[11px] sm:text-xs font-black text-white tabular-nums whitespace-nowrap"
+            style={{ top: 'calc(34px + env(safe-area-inset-top, 0px))' }}
+            className="pointer-events-none absolute left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-full bg-black/85 border border-white/15 px-3 py-0.5 shadow-md text-[11px] sm:text-xs font-black text-white tabular-nums whitespace-nowrap"
           >
             <span className="flex items-center gap-1">
               <span
@@ -2989,6 +3330,48 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
             )}
           </div>
 
+          {/* Possession indicator: who has the ball, in their team color.
+              Simultaneous real-time game, so this replaces a turn indicator. */}
+          {phase === 'PLAYING' && possession && (
+            <div
+              className="pointer-events-none absolute inset-x-0 z-30 flex justify-center px-4"
+              style={{ top: 'calc(62px + env(safe-area-inset-top, 0px))' }}
+            >
+              <div
+                key={possession === 'free' ? 'free' : possession.name}
+                dir="rtl"
+                style={{
+                  borderColor:
+                    possession === 'free'
+                      ? 'rgba(255,255,255,0.35)'
+                      : possession.teamIdx === 0
+                        ? teamThemes.left.hex
+                        : teamThemes.right.hex,
+                }}
+                className="animate-card-enter flex items-center gap-1.5 rounded-full bg-slate-950/90 border-2 px-3 py-0.5 text-[11px] sm:text-xs font-black text-white shadow-lg whitespace-nowrap max-w-full"
+              >
+                <span aria-hidden="true">⚽</span>
+                {possession === 'free' ? (
+                  <span>الكورة حرة — اجري عليها!</span>
+                ) : (
+                  <>
+                    <span className="truncate max-w-[110px]">الكورة مع {possession.name}</span>
+                    <span
+                      style={{
+                        color:
+                          possession.teamIdx === 0
+                            ? teamThemes.left.hex
+                            : teamThemes.right.hex,
+                      }}
+                    >
+                      · {TEAM_LABELS[possession.teamIdx].name}
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
           {activePowerHud.length > 0 && (
             <div
               dir="rtl"
@@ -3011,7 +3394,7 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
           {activePowerNotice && (
             <div
               dir="rtl"
-              className="pointer-events-none absolute top-[58px] left-1/2 -translate-x-1/2 z-30 rounded-full bg-amber-500/95 border border-white/50 px-3 py-0.5 text-[11px] font-black text-slate-950 shadow-lg whitespace-nowrap animate-card-enter"
+              className="pointer-events-none absolute top-[92px] left-1/2 -translate-x-1/2 z-30 rounded-full bg-amber-500/95 border border-white/50 px-3 py-0.5 text-[11px] font-black text-slate-950 shadow-lg whitespace-nowrap animate-card-enter"
             >
               {activePowerNotice}
             </div>
@@ -3087,8 +3470,8 @@ export const StreetSoccerGame: React.FC<StreetSoccerGameProps> = ({
                 onPointerDown={(e) => handleJoyDown(e, idx)}
                 onPointerMove={handleJoyMove}
                 onPointerUp={handleJoyUp}
-                onPointerCancel={handleJoyUp}
-                onLostPointerCapture={handleJoyUp}
+                onPointerCancel={handleJoyCancel}
+                onLostPointerCapture={handleJoyCancel}
                 className={`absolute ${SLOT_CORNER_POS[def.slot]} z-20 w-[72px] h-[72px] sm:w-[82px] sm:h-[82px] rounded-full cursor-pointer select-none flex items-center justify-center`}
               >
                 <div

@@ -91,7 +91,7 @@ export const ArcadeSeriesOverlay: React.FC<ArcadeSeriesOverlayProps> = ({
                 <div className="flex items-center gap-2 shrink-0 tabular-nums">
                   {gained > 0 && (
                     <span className="text-xs font-black text-[#059669] dark:text-[#34D399]">
-                      {formatSignedNumber(gained)}
+                      <span dir="ltr">{formatSignedNumber(gained)}</span>
                     </span>
                   )}
                   <span className="text-base font-black text-[#D94E30] dark:text-[#FF8C73]">

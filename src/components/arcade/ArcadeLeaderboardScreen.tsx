@@ -166,7 +166,7 @@ export const ArcadeLeaderboardScreen: React.FC<ArcadeLeaderboardScreenProps> = (
                       style={{ color: theme.textOnColor }}
                       className="text-xs font-extrabold opacity-90 tabular-nums"
                     >
-                      {formatSignedNumber(delta)} نقطة في الدور ده
+                      <span dir="ltr">{formatSignedNumber(delta)}</span> نقطة في الدور ده
                     </div>
                   )}
                 </div>

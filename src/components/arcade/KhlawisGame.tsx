@@ -1987,7 +1987,7 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
           ctx.setLineDash([]);
 
           // Fringe tassels on left and right edges
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
           ctx.lineWidth = 2.4;
           for (let fy = r.y + 22; fy <= r.y + r.h - 22; fy += 14) {
             ctx.beginPath();
@@ -2449,6 +2449,15 @@ export const KhlawisGame: React.FC<KhlawisGameProps> = ({
           ctx.restore();
         }
       }
+
+      // Ambient navy vignette + warm gold center glow: one lighting pass over
+      // every viewport (cheap radial gradients, no per-object cost).
+      const vig = ctx.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.42, vw / 2, vh / 2, Math.max(vw, vh) * 0.78);
+      vig.addColorStop(0, 'rgba(245, 158, 11, 0.05)');
+      vig.addColorStop(0.62, 'rgba(15, 23, 42, 0)');
+      vig.addColorStop(1, 'rgba(2, 6, 23, 0.42)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, vw, vh);
     };
 
     const pushFootstep = (x: number, y: number, angle: number, walkPhase: number, color: string) => {

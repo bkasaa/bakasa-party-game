@@ -89,6 +89,12 @@ export const ArcadeSetupScreen: React.FC<ArcadeSetupScreenProps> = ({
       setErrorMsg('اكتب اسم كل لاعب قبل ما تبدأ');
       return;
     }
+    const names = activePlayers.map((p) => p.name.trim());
+    if (new Set(names).size !== names.length) {
+      soundManager.play('error');
+      setErrorMsg('في اسم مكرر، غيّر واحد منهم عشان النقط ما تتلخبطش');
+      return;
+    }
     soundManager.play('next');
     onContinue();
   });
