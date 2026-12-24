@@ -1,52 +1,52 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { soundEngine } from './utils/soundEngine';
 import { soundManager } from './utils/soundManager';
 import { ConfirmModal } from './components/ConfirmModal';
-import { CustomContentModal } from './components/CustomContentModal';
+const CustomContentModal = lazy(() => import('./components/CustomContentModal').then((m) => ({ default: m.CustomContentModal })));
 import { HomeScreen } from './components/HomeScreen';
-import { MainHubScreen } from './components/MainHubScreen';
+const MainHubScreen = lazy(() => import('./components/MainHubScreen').then((m) => ({ default: m.MainHubScreen })));
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { AVATAR_OPTIONS } from './components/PlayerAvatar';
-import { PlayerSetupScreen } from './components/PlayerSetupScreen';
-import { SettingsModal } from './components/SettingsModal';
+const PlayerSetupScreen = lazy(() => import('./components/PlayerSetupScreen').then((m) => ({ default: m.PlayerSetupScreen })));
+const SettingsModal = lazy(() => import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })));
 import { SplashIntro } from './components/SplashIntro';
-import { ArcadeHubScreen } from './components/arcade/ArcadeHubScreen';
-import { ArcadeSetupScreen } from './components/arcade/ArcadeSetupScreen';
-import { BlindHitGame } from './components/arcade/BlindHitGame';
-import { ChickenCatchGame } from './components/arcade/ChickenCatchGame';
-import { BalanceTowerGame } from './components/arcade/BalanceTowerGame';
-import { FrogFlyCatchGame } from './components/arcade/FrogFlyCatchGame';
-import { HappyBirdsGame } from './components/arcade/HappyBirdsGame';
-import { KhlawisGame } from './components/arcade/KhlawisGame';
-import { KnifeHitGame } from './components/arcade/KnifeHitGame';
-import { PaintFightGame } from './components/arcade/PaintFightGame';
-import { RacingGame } from './components/arcade/RacingGame';
-import { SoccerGame } from './components/arcade/SoccerGame';
-import { StreetSoccerGame } from './components/arcade/StreetSoccerGame';
-import { StickmanBattleGame } from './components/arcade/StickmanBattleGame';
-import { TankBattleGame } from './components/arcade/TankBattleGame';
-import { YouAndYourLuckGame } from './components/arcade/YouAndYourLuckGame';
-import { BankElHazzGameFlow } from './components/board/BankElHazzGameFlow';
-import { BombGameFlow } from './components/bomb/BombGameFlow';
-import { BasraGameFlow } from './components/cards/BasraGameFlow';
-import { SkrewGameFlow } from './components/cards/SkrewGameFlow';
-import { CourtGameFlow } from './components/court/CourtGameFlow';
-import { DrawGameFlow } from './components/draw/DrawGameFlow';
-import { ClubChainGameFlow } from './components/football/ClubChainGameFlow';
-import { FootballAuctionFlow } from './components/football/FootballAuctionFlow';
-import { FootballCharadesFlow } from './components/football/FootballCharadesFlow';
-import { FootballHubScreen } from './components/football/FootballHubScreen';
-import { FootballPasswordFlow } from './components/football/FootballPasswordFlow';
-import { FootballThreeGameFlow } from './components/football/FootballThreeGameFlow';
-import { FootballTicTacToeFlow } from './components/football/FootballTicTacToeFlow';
-import { PenaltyShootoutFlow } from './components/football/PenaltyShootoutFlow';
-import { BuzzerQuizGameFlow } from './components/buzzer/BuzzerQuizGameFlow';
-import { ForgerGameFlow } from './components/forger/ForgerGameFlow';
-import { HeadsUpGameFlow } from './components/headsup/HeadsUpGameFlow';
-import { OneInMillionGameFlow } from './components/million/OneInMillionGameFlow';
-import { SpyGameFlow } from './components/spy/SpyGameFlow';
-import { TournamentModeFlow } from './components/tournament/TournamentModeFlow';
-import { ZoomGameFlow } from './components/zoom/ZoomGameFlow';
+const ArcadeHubScreen = lazy(() => import('./components/arcade/ArcadeHubScreen').then((m) => ({ default: m.ArcadeHubScreen })));
+const ArcadeSetupScreen = lazy(() => import('./components/arcade/ArcadeSetupScreen').then((m) => ({ default: m.ArcadeSetupScreen })));
+const BlindHitGame = lazy(() => import('./components/arcade/BlindHitGame').then((m) => ({ default: m.BlindHitGame })));
+const ChickenCatchGame = lazy(() => import('./components/arcade/ChickenCatchGame').then((m) => ({ default: m.ChickenCatchGame })));
+const BalanceTowerGame = lazy(() => import('./components/arcade/BalanceTowerGame').then((m) => ({ default: m.BalanceTowerGame })));
+const FrogFlyCatchGame = lazy(() => import('./components/arcade/FrogFlyCatchGame').then((m) => ({ default: m.FrogFlyCatchGame })));
+const HappyBirdsGame = lazy(() => import('./components/arcade/HappyBirdsGame').then((m) => ({ default: m.HappyBirdsGame })));
+const KhlawisGame = lazy(() => import('./components/arcade/KhlawisGame').then((m) => ({ default: m.KhlawisGame })));
+const KnifeHitGame = lazy(() => import('./components/arcade/KnifeHitGame').then((m) => ({ default: m.KnifeHitGame })));
+const PaintFightGame = lazy(() => import('./components/arcade/PaintFightGame').then((m) => ({ default: m.PaintFightGame })));
+const RacingGame = lazy(() => import('./components/arcade/RacingGame').then((m) => ({ default: m.RacingGame })));
+const SoccerGame = lazy(() => import('./components/arcade/SoccerGame').then((m) => ({ default: m.SoccerGame })));
+const StreetSoccerGame = lazy(() => import('./components/arcade/StreetSoccerGame').then((m) => ({ default: m.StreetSoccerGame })));
+const StickmanBattleGame = lazy(() => import('./components/arcade/StickmanBattleGame').then((m) => ({ default: m.StickmanBattleGame })));
+const TankBattleGame = lazy(() => import('./components/arcade/TankBattleGame').then((m) => ({ default: m.TankBattleGame })));
+const YouAndYourLuckGame = lazy(() => import('./components/arcade/YouAndYourLuckGame').then((m) => ({ default: m.YouAndYourLuckGame })));
+const BankElHazzGameFlow = lazy(() => import('./components/board/BankElHazzGameFlow').then((m) => ({ default: m.BankElHazzGameFlow })));
+const BombGameFlow = lazy(() => import('./components/bomb/BombGameFlow').then((m) => ({ default: m.BombGameFlow })));
+const BasraGameFlow = lazy(() => import('./components/cards/BasraGameFlow').then((m) => ({ default: m.BasraGameFlow })));
+const SkrewGameFlow = lazy(() => import('./components/cards/SkrewGameFlow').then((m) => ({ default: m.SkrewGameFlow })));
+const CourtGameFlow = lazy(() => import('./components/court/CourtGameFlow').then((m) => ({ default: m.CourtGameFlow })));
+const DrawGameFlow = lazy(() => import('./components/draw/DrawGameFlow').then((m) => ({ default: m.DrawGameFlow })));
+const ClubChainGameFlow = lazy(() => import('./components/football/ClubChainGameFlow').then((m) => ({ default: m.ClubChainGameFlow })));
+const FootballAuctionFlow = lazy(() => import('./components/football/FootballAuctionFlow').then((m) => ({ default: m.FootballAuctionFlow })));
+const FootballCharadesFlow = lazy(() => import('./components/football/FootballCharadesFlow').then((m) => ({ default: m.FootballCharadesFlow })));
+const FootballHubScreen = lazy(() => import('./components/football/FootballHubScreen').then((m) => ({ default: m.FootballHubScreen })));
+const FootballPasswordFlow = lazy(() => import('./components/football/FootballPasswordFlow').then((m) => ({ default: m.FootballPasswordFlow })));
+const FootballThreeGameFlow = lazy(() => import('./components/football/FootballThreeGameFlow').then((m) => ({ default: m.FootballThreeGameFlow })));
+const FootballTicTacToeFlow = lazy(() => import('./components/football/FootballTicTacToeFlow').then((m) => ({ default: m.FootballTicTacToeFlow })));
+const PenaltyShootoutFlow = lazy(() => import('./components/football/PenaltyShootoutFlow').then((m) => ({ default: m.PenaltyShootoutFlow })));
+const BuzzerQuizGameFlow = lazy(() => import('./components/buzzer/BuzzerQuizGameFlow').then((m) => ({ default: m.BuzzerQuizGameFlow })));
+const ForgerGameFlow = lazy(() => import('./components/forger/ForgerGameFlow').then((m) => ({ default: m.ForgerGameFlow })));
+const HeadsUpGameFlow = lazy(() => import('./components/headsup/HeadsUpGameFlow').then((m) => ({ default: m.HeadsUpGameFlow })));
+const OneInMillionGameFlow = lazy(() => import('./components/million/OneInMillionGameFlow').then((m) => ({ default: m.OneInMillionGameFlow })));
+const SpyGameFlow = lazy(() => import('./components/spy/SpyGameFlow').then((m) => ({ default: m.SpyGameFlow })));
+const TournamentModeFlow = lazy(() => import('./components/tournament/TournamentModeFlow').then((m) => ({ default: m.TournamentModeFlow })));
+const ZoomGameFlow = lazy(() => import('./components/zoom/ZoomGameFlow').then((m) => ({ default: m.ZoomGameFlow })));
 import { HomeNavigationProvider } from './contexts/NavigationContext';
 import { DEFAULT_FOOTBALL_SETTINGS, FootballGlobalSettings } from './data/footballData';
 import { DEFAULT_PLAYER_NAMES, PLAYER_COLOR_CYCLE } from './data/gameData';
@@ -82,6 +82,24 @@ import { useTheme } from './utils/themeManager';
 const PLAYERS_STORAGE_KEY = 'bakasa_players_v1';
 const ARCADE_PLAYERS_STORAGE_KEY = 'bakasa_arcade_players_v1';
 const ARCADE_COUNT_STORAGE_KEY = 'bakasa_arcade_count_v1';
+const LAST_GAME_STORAGE_KEY = 'qada_last_game_v1';
+
+const GAME_SCREEN_LABELS: Partial<Record<AppScreen, string>> = {
+  SPY_GAME: 'الجاسوس', BOMB_QUESTIONS_GAME: 'أسئلة القنبلة', BOMB_CLASSIC_GAME: 'القنبلة',
+  DRAW_GAME: 'رسمة في 10 ثواني', FORGER_GAME: 'المزور', COURT_GAME: 'محكمة الصحاب',
+  HEADSUP_GAME: 'بدون كلام', GENERAL_THREE_GAME: 'قول 3 بسرعة',
+  GENERAL_CHARADES_GAME: 'خمن الكلمة واوصفها', ZOOM_GAME: 'زووم',
+  ONE_IN_MILLION_GAME: '١ في المليون', BUZZER_QUIZ_GAME: 'تحدي الأسئلة',
+  SKREW_GAME: 'سكرو', BASRA_GAME: 'بصرة', BANK_EL_HAZZ_GAME: 'بنك الحظ',
+  ARCADE_PAINT: 'حرب الرولات', ARCADE_KNIFE: 'تحدي السكاكين', ARCADE_FROG: 'صيد الضفادع',
+  ARCADE_BIRDS: 'الطيور الطائرة', ARCADE_RACING: 'سباق العربيات', ARCADE_CHICKEN: 'اصطياد الدجاج',
+  ARCADE_SOCCER: 'كرة القدم', ARCADE_STREET_SOCCER: 'كورة الشارع', ARCADE_STICKMAN: 'حرب الستيك مان',
+  ARCADE_BALANCE: 'برج التوازن', ARCADE_KHLAWIS: 'خلاويص', ARCADE_LUCK: 'إنت ورزقك',
+  ARCADE_TANK: 'حرب الدبابات', ARCADE_BLIND: 'الضرب العمياني',
+  FOOTBALL_SPY: 'جاسوس الكورة', FOOTBALL_CHAIN: 'قول اسم لاعب', FOOTBALL_THREE: 'قول 3 لاعيبة بسرعة',
+  FOOTBALL_CHARADES: 'خمن اللاعب واوصفه', FOOTBALL_PENALTY: 'ضربات الجزاء',
+  FOOTBALL_PASSWORD: 'كلمة السر', FOOTBALL_AUCTION: 'تحدي المزاد', FOOTBALL_TICTACTOE: 'إكس أو الكورة',
+};
 
 function createInitialPlayers(): Player[] {
   try {
@@ -184,11 +202,31 @@ function createInitialArcadeCount(): 2 | 3 | 4 {
   return 4;
 }
 
+/**
+ * Overlays the shared party roster (names + seats) onto the four arcade
+ * slots. Arcade scores/colors stay category-local; identity is shared.
+ */
+function syncArcadeRoster(arcade: ArcadePlayer[], party: Player[]): ArcadePlayer[] {
+  return arcade.map((slot, idx) => {
+    const person = party[idx];
+    if (!person) return slot;
+    return {
+      ...slot,
+      name: person.name,
+      seatSlot: person.seatSlot ?? slot.seatSlot ?? ALL_CORNER_SLOTS[idx],
+    };
+  });
+}
+
 export default function App() {
   useTheme();
   const [showSplash, setShowSplash] = useState(true);
   const [players, setPlayers] = useState<Player[]>(createInitialPlayers);
-  const [arcadePlayers, setArcadePlayers] = useState<ArcadePlayer[]>(createInitialArcadePlayers);
+  // One shared roster: party/football names+seats are canonical for the first
+  // four slots, so entering 2D never resets the group to generic names.
+  const [arcadePlayers, setArcadePlayers] = useState<ArcadePlayer[]>(() =>
+    syncArcadeRoster(createInitialArcadePlayers(), players)
+  );
   const [arcadeCount, setArcadeCount] = useState<2 | 3 | 4>(createInitialArcadeCount);
   const [footballSettings, setFootballSettings] = useState<FootballGlobalSettings>(
     DEFAULT_FOOTBALL_SETTINGS
@@ -208,6 +246,25 @@ export default function App() {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showExitAppConfirm, setShowExitAppConfirm] = useState(false);
   const [customTotalCount, setCustomTotalCount] = useState<number>(() => getCustomTotalCount());
+  const [lastGameScreen, setLastGameScreen] = useState<AppScreen | null>(() => {
+    try {
+      const saved = localStorage.getItem(LAST_GAME_STORAGE_KEY) as AppScreen | null;
+      return saved && GAME_SCREEN_LABELS[saved] ? saved : null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    if (GAME_SCREEN_LABELS[screen]) {
+      setLastGameScreen(screen);
+      try {
+        localStorage.setItem(LAST_GAME_STORAGE_KEY, screen);
+      } catch {
+        // Ignore storage failures
+      }
+    }
+  }, [screen]);
 
   const isGameActive =
     screen !== 'HOME' &&
@@ -386,7 +443,7 @@ export default function App() {
       const uniqueColor =
         PLAYER_COLOR_CYCLE.find((c) => !usedColors.has(c)) ??
         PLAYER_COLOR_CYCLE[nextIdx % PLAYER_COLOR_CYCLE.length];
-      return [
+      const next = [
         ...prev,
         {
           id: `player_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -396,10 +453,16 @@ export default function App() {
           color: uniqueColor,
         },
       ];
+      setArcadePlayers((arc) => syncArcadeRoster(arc, next));
+      return next;
     });
   };
 
   const handleUpdatePlayerName = (id: string, name: string) => {
+    const idx = players.findIndex((p) => p.id === id);
+    if (idx >= 0 && idx < 4) {
+      setArcadePlayers((arc) => arc.map((a, i) => (i === idx ? { ...a, name } : a)));
+    }
     setPlayers((prev) => prev.map((p) => (p.id === id ? { ...p, name } : p)));
   };
 
@@ -419,7 +482,10 @@ export default function App() {
   const handleRemovePlayer = (id: string) => {
     setPlayers((prev) => {
       if (prev.length <= 2) return prev;
-      return prev.filter((p) => p.id !== id);
+      const next = prev.filter((p) => p.id !== id);
+      // Keep 2D names/seats following the group after a removal shifts slots.
+      setArcadePlayers((arc) => syncArcadeRoster(arc, next));
+      return next;
     });
   };
 
@@ -474,6 +540,10 @@ export default function App() {
 
   // 2D Arcade handlers
   const handleUpdateArcadeName = (id: string, name: string) => {
+    const idx = arcadePlayers.findIndex((p) => p.id === id);
+    if (idx >= 0) {
+      setPlayers((party) => party.map((p, i) => (i === idx ? { ...p, name } : p)));
+    }
     setArcadePlayers((prev) => prev.map((p) => (p.id === id ? { ...p, name } : p)));
   };
 
@@ -501,6 +571,13 @@ export default function App() {
         (p, idx) => idx !== targetIdx && (p.seatSlot ?? ALL_CORNER_SLOTS[idx]) === targetSlot
       );
 
+      setPlayers((party) =>
+        party.map((p, idx) => {
+          if (idx === targetIdx) return { ...p, seatSlot: targetSlot };
+          if (idx === occupantIdx) return { ...p, seatSlot: currentSlot };
+          return p;
+        })
+      );
       return prev.map((p, idx) => {
         if (idx === targetIdx) return { ...p, seatSlot: targetSlot };
         if (idx === occupantIdx) return { ...p, seatSlot: currentSlot };
@@ -563,6 +640,7 @@ export default function App() {
         {showSplash && <SplashIntro onComplete={() => setShowSplash(false)} />}
 
         <div key={screen} className="animate-screen-in min-h-screen w-full">
+        <Suspense fallback={<div className="min-h-[100dvh] w-full flex items-center justify-center text-base font-black text-[#64748B] dark:text-[#94A3B8]">بنجهّز اللعبة… 🎲</div>}>
       {screen === 'HOME' && (
         <HomeScreen
           playerCount={players.length}
@@ -578,6 +656,8 @@ export default function App() {
           }}
           onStartFootball={() => setScreen('FOOTBALL_HUB')}
           onStartTournament={() => setScreen('TOURNAMENT_MODE')}
+          lastGameLabel={lastGameScreen ? GAME_SCREEN_LABELS[lastGameScreen] : undefined}
+          onResumeLastGame={lastGameScreen ? () => setScreen(lastGameScreen) : undefined}
           onOpenCustomContent={() => setShowCustomModal(true)}
           onOpenSettings={() => setShowSettingsModal(true)}
         />
@@ -1068,8 +1148,10 @@ export default function App() {
           onExitToHome={() => setScreen('HOME')}
         />
       )}
+        </Suspense>
         </div>
 
+      <Suspense fallback={null}>
       <CustomContentModal
         open={showCustomModal}
         onClose={() => {
@@ -1086,6 +1168,7 @@ export default function App() {
           setScreen('SETUP');
         }}
       />
+      </Suspense>
 
       <ConfirmModal
         open={showExitAppConfirm}
