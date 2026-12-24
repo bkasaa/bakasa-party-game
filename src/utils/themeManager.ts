@@ -5,7 +5,8 @@ export type ThemeMode = 'light' | 'dark';
 const THEME_STORAGE_KEY = 'qada_theme_v1';
 
 class ThemeManager {
-  private theme: ThemeMode = 'light';
+  // Navy + gold is the game identity, so new players start dark; saved choice wins.
+  private theme: ThemeMode = 'dark';
   private listeners: Set<(theme: ThemeMode) => void> = new Set();
 
   constructor() {
@@ -15,7 +16,7 @@ class ThemeManager {
         this.theme = saved;
       }
     } catch {
-      this.theme = 'light';
+      this.theme = 'dark';
     }
     this.applyToDom(this.theme);
   }
