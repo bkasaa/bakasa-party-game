@@ -665,7 +665,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
               كروت سكرو المصرية الأصلية
             </h2>
             <p className="text-sm font-bold text-[#64748B] dark:text-[#94A3B8] mb-4 leading-relaxed">
-              اقلب كروتك في السِر وجمّع أقل نقط! كارت <strong className="text-emerald-600">-1</strong> بيقلّلك، وكارت <strong className="text-rose-600">سكرو = 0</strong>، واحذر من <strong className="text-rose-600">+20 عقاب</strong>!
+              اقلب كروتك في السِر وجمّع أقل نقط! كارت <strong dir="ltr" className="text-emerald-600">-1</strong> بيقلّلك، وكارت <strong className="text-rose-600">سكرو = <span dir="ltr">0</span></strong>، واحذر من <strong className="text-rose-600"><span dir="ltr">+20</span> عقاب</strong>!
             </p>
 
             {players.length > 6 && (
@@ -745,7 +745,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
               <span>حفظ الكروت السري</span>
             </div>
             <h2 className="text-2xl font-black text-[#1E293B] dark:text-[#F8FAFC] mb-2">
-              سلّم الموبايل لـ {activePlayers[initialPeekIdx].name}
+              سلّم الموبايل لـ <bdi>{activePlayers[initialPeekIdx].name}</bdi>
             </h2>
             <p className="text-sm font-bold text-[#64748B] dark:text-[#94A3B8] mb-5">
               هتشوف الكارتين اللي تحت من الـ 4 بتوعك لمدة 4 ثواني بس.. ركز واحفظهم!
@@ -759,7 +759,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
               className="w-full min-h-[54px] rounded-2xl qada-btn-teal text-white text-lg font-black flex items-center justify-center gap-2 active:scale-95 transition-transform"
             >
               <Eye className="w-5 h-5" />
-              <span>أنا {activePlayers[initialPeekIdx].name} — اكشف كروتي</span>
+              <span>أنا <bdi>{activePlayers[initialPeekIdx].name}</bdi> — اكشف كروتي</span>
             </button>
           </div>
         )}
@@ -850,7 +850,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
                 }}
                 className="w-full min-h-[54px] rounded-2xl bakasa-btn-green text-white text-lg font-black mb-3"
               >
-                أنا {currentPlayer.name} — ابدأ دوري
+                أنا <bdi>{currentPlayer.name}</bdi> — ابدأ دوري
               </button>
 
               {topDiscard && (
@@ -933,7 +933,7 @@ export const SkrewGameFlow: React.FC<SkrewGameFlowProps> = ({
           phase === 'POWER_ALA_KEFAK') &&
           currentPlayer && (
             <div
-              className="w-full rounded-[28px] border-4 border-[#92400E]/50 bg-gradient-to-b from-[#064E3B] via-[#065F46] to-[#047857] dark:from-[#1E1B4B] dark:via-[#2E1065] dark:to-[#0F172A] p-3 shadow-xl flex flex-col gap-3"
+              className="w-full rounded-[28px] qada-felt p-3 flex flex-col gap-3"
               style={{ touchAction: 'manipulation' }}
             >
               {/* Seated Opponents Around Top & Side Edges */}

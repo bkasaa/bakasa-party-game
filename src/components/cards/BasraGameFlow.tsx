@@ -608,11 +608,11 @@ export const BasraGameFlow: React.FC<BasraGameFlowProps> = ({
                       <PlayerAvatar avatarId={p.avatarId} name={p.name} size="sm" />
                     </div>
                     <div className="min-w-0 text-right leading-tight flex-1">
-                      <div className="text-[11px] font-black truncate text-[#1E293B] dark:text-[#F8FAFC]">
+                      <div title={p.name} className="text-[11px] font-black truncate text-[#1E293B] dark:text-[#F8FAFC]">
                         {p.name}
                       </div>
                       <div className="text-[10px] font-extrabold text-[#059669] dark:text-[#34D399] tabular-nums">
-                        {formatNumber(capturedCounts[p.id] ?? 0)} ورق · {formatNumber(basraCounts[p.id] ?? 0)} بصرة
+                        <bdi>{formatNumber(capturedCounts[p.id] ?? 0)}</bdi> ورق · <bdi>{formatNumber(basraCounts[p.id] ?? 0)}</bdi> بصرة
                       </div>
                     </div>
                   </div>
@@ -621,7 +621,7 @@ export const BasraGameFlow: React.FC<BasraGameFlowProps> = ({
             </div>
 
             {/* Table Area */}
-            <div className="relative w-full rounded-3xl bg-gradient-to-br from-[#065F46] to-[#064E3B] border-4 border-[#047857] p-4 shadow-xl min-h-[150px] flex flex-col items-center justify-center overflow-visible">
+            <div className="relative w-full rounded-3xl qada-felt p-4 min-h-[150px] flex flex-col items-center justify-center overflow-visible">
               {flyingCapture && (
                 <div
                   aria-hidden="true"
