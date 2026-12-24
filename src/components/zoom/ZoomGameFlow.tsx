@@ -68,6 +68,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
     null
   );
   const [showExitConfirm, setShowExitConfirm] = useState<boolean>(false);
+  const [imageFailedId, setImageFailedId] = useState<string | null>(null);
 
   const startTimeRef = useRef<number>(0);
   const liveElapsedRef = useRef<number>(0);
@@ -398,7 +399,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
                 تخمين من الزووم 500%!
               </h2>
               <p className="text-sm font-bold text-[#64748B] dark:text-[#94A3B8] leading-relaxed tabular-nums">
-                {formatNumber(ZOOM_ITEMS.length)} رسمة مخصصة بتبدأ مقربة 500% على جزء من الصورة وبتتفك
+                {formatNumber(ZOOM_ITEMS.length)} صورة ورسمة بتبدأ مقربة 500% على جزء من الصورة وبتتفك
                 تدريجياً في {ZOOM_DURATION_SEC} ثانية: ×3 نقاط (أول 6ث) · ×2 نقاط (6-12ث) · ×1 نقطة
                 (آخر 6ث)!
               </p>
@@ -522,7 +523,17 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
                         : 'none',
                   }}
                 >
-                  <ZoomIllustration item={currentItem} className="w-full h-full" />
+                  {currentItem.image && imageFailedId !== currentItem.id ? (
+                    <img
+                      src={currentItem.image}
+                      alt=""
+                      draggable={false}
+                      onError={() => setImageFailedId(currentItem.id)}
+                      className="w-full h-full object-cover select-none"
+                    />
+                  ) : (
+                    <ZoomIllustration item={currentItem} className="w-full h-full" />
+                  )}
                 </div>
 
                 {/* Expanding Answer Reveal Burst Ring on Reveal */}
