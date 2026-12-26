@@ -49,6 +49,12 @@ export const SFX_FILE_MAP: Record<SoundKey, string> = {
   cardFlip: '/audio/sfx-card-flip.mp3',
   diceRoll: '/audio/sfx-dice-roll.mp3',
   buzzerLock: '/audio/sfx-buzzer-lock.mp3',
+  confirm: '/audio/sfx-confirm.mp3',
+  countdown: '/audio/sfx-countdown.mp3',
+  buzzer: '/audio/sfx-buzzer.mp3',
+  kick: '/audio/sfx-kick.mp3',
+  whistle: '/audio/sfx-whistle.mp3',
+  win: '/audio/sfx-win.mp3',
 };
 
 export const AUDIO_DESCRIPTORS: AudioFileDescriptor[] = [
@@ -105,4 +111,10 @@ export const AUDIO_DESCRIPTORS: AudioFileDescriptor[] = [
   { key: 'cardFlip', category: 'sfx', url: SFX_FILE_MAP.cardFlip, filename: 'sfx-card-flip.mp3', labelAr: 'تقليب كارت كوتشينة' },
   { key: 'diceRoll', category: 'sfx', url: SFX_FILE_MAP.diceRoll, filename: 'sfx-dice-roll.mp3', labelAr: 'رمي زهر النرد' },
   { key: 'buzzerLock', category: 'sfx', url: SFX_FILE_MAP.buzzerLock, filename: 'sfx-buzzer-lock.mp3', labelAr: 'ضغطة الجرس' },
+  { key: 'confirm', category: 'sfx', url: SFX_FILE_MAP.confirm, filename: 'sfx-confirm.mp3', labelAr: 'تأكيد اختيار' },
+  { key: 'countdown', category: 'sfx', url: SFX_FILE_MAP.countdown, filename: 'sfx-countdown.mp3', labelAr: 'بيب العد التنازلي' },
+  { key: 'buzzer', category: 'sfx', url: SFX_FILE_MAP.buzzer, filename: 'sfx-buzzer.mp3', labelAr: 'بازر غلط / انتهاء الوقت' },
+  { key: 'kick', category: 'sfx', url: SFX_FILE_MAP.kick, filename: 'sfx-kick.mp3', labelAr: 'شوتة كورة' },
+  { key: 'whistle', category: 'sfx', url: SFX_FILE_MAP.whistle, filename: 'sfx-whistle.mp3', labelAr: 'صفارة حكم' },
+  { key: 'win', category: 'sfx', url: SFX_FILE_MAP.win, filename: 'sfx-win.mp3', labelAr: 'فانفار الفوز الكبير' },
 ];

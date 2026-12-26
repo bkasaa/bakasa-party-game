@@ -18,6 +18,32 @@ class FallbackAudioSynth {
   private activeTheme: MusicTheme | null = null;
   private musicTimerId: number | null = null;
   private stepIndex = 0;
+  private sfxVolume = 1;
+  private musicVolume = 1;
+  private lastCtx: AudioContext | null = null;
+
+  public setSfxVolume(value: number): void {
+    this.sfxVolume = Math.max(0, Math.min(1, value));
+    if (this.sfxBus && this.lastCtx) {
+      this.sfxBus.gain.setTargetAtTime(0.68 * this.sfxVolume, this.lastCtx.currentTime, 0.03);
+    }
+  }
+
+  public setMusicVolume(value: number): void {
+    this.musicVolume = Math.max(0, Math.min(1, value));
+    if (this.musicGain && this.lastCtx && this.activeTheme) {
+      this.musicGain.gain.setTargetAtTime(
+        this.musicTargetVol(this.activeTheme),
+        this.lastCtx.currentTime,
+        0.08
+      );
+    }
+  }
+
+  private musicTargetVol(theme: MusicTheme): number {
+    const base = theme === 'arcade' ? 0.34 : theme === 'spy' ? 0.32 : 0.35;
+    return base * this.musicVolume;
+  }
 
   private ensureSfxBus(ctx: AudioContext): GainNode {
     if (!this.compressor) {
@@ -42,7 +68,7 @@ class FallbackAudioSynth {
 
     if (!this.sfxBus) {
       const bus = ctx.createGain();
-      bus.gain.setValueAtTime(0.68, ctx.currentTime);
+      bus.gain.setValueAtTime(0.68 * this.sfxVolume, ctx.currentTime);
       bus.connect(this.sfxFilter);
       this.sfxBus = bus;
     }
@@ -170,6 +196,7 @@ class FallbackAudioSynth {
     rateJitter = 1
   ): void {
     if (ctx.state !== 'running') return;
+    this.lastCtx = ctx;
     const bus = this.ensureSfxBus(ctx);
     const now = ctx.currentTime;
     const urg = Math.max(0, Math.min(1, urgency));
@@ -767,6 +794,141 @@ class FallbackAudioSynth {
         });
         break;
       }
+
+      case 'confirm': {
+        this.playTone(ctx, bus, { type: 'sine', freq: 659.25, attack: 0.006, duration: 0.11, gain: 0.17 });
+        this.playTone(ctx, bus, {
+          type: 'sine',
+          freq: 987.77,
+          startAt: now + 0.06,
+          attack: 0.006,
+          duration: 0.18,
+          gain: 0.17,
+          filterHz: 2200,
+        });
+        break;
+      }
+
+      case 'countdown': {
+        // Single countdown beep; urgency (0..1) raises pitch for 3-2-1, use urgency=1 for "go"
+        const pitch = 660 + urg * 440;
+        this.playTone(ctx, bus, {
+          type: 'sine',
+          freq: pitch,
+          attack: 0.005,
+          duration: urg >= 1 ? 0.32 : 0.14,
+          gain: 0.18,
+          filterHz: 2000,
+        });
+        break;
+      }
+
+      case 'buzzer': {
+        // Game-show wrong/time-up buzzer: low square-ish buzz, softened by filter
+        [0, 0.16].forEach((offset) => {
+          this.playTone(ctx, bus, {
+            type: 'sawtooth',
+            freq: 138,
+            endFreq: 124,
+            startAt: now + offset,
+            attack: 0.008,
+            duration: 0.15,
+            gain: 0.13,
+            filterHz: 620,
+          });
+          this.playTone(ctx, bus, {
+            type: 'triangle',
+            freq: 207,
+            startAt: now + offset,
+            attack: 0.008,
+            duration: 0.15,
+            gain: 0.1,
+            filterHz: 700,
+          });
+        });
+        break;
+      }
+
+      case 'kick': {
+        this.playTone(ctx, bus, {
+          type: 'sine',
+          freq: 150 * r,
+          endFreq: 52 * r,
+          attack: 0.003,
+          duration: 0.13,
+          gain: 0.3,
+        });
+        this.playFilteredNoise(ctx, bus, {
+          filterType: 'lowpass',
+          freq: 900,
+          endFreq: 240,
+          attack: 0.002,
+          duration: 0.06,
+          gain: 0.14,
+        });
+        break;
+      }
+
+      case 'whistle': {
+        // Referee whistle: high warbling tone + breath noise
+        for (let i = 0; i < 6; i++) {
+          this.playTone(ctx, bus, {
+            type: 'sine',
+            freq: i % 2 === 0 ? 2350 : 2050,
+            startAt: now + i * 0.045,
+            attack: 0.006,
+            duration: 0.055,
+            gain: 0.075,
+            filterHz: 3200,
+          });
+        }
+        this.playFilteredNoise(ctx, bus, {
+          filterType: 'bandpass',
+          freq: 2200,
+          q: 6,
+          attack: 0.01,
+          duration: 0.3,
+          gain: 0.05,
+        });
+        break;
+      }
+
+      case 'win': {
+        // Bigger fanfare than 'victory': rising arpeggio into a held chord + sparkle
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          this.playTone(ctx, bus, {
+            type: 'triangle',
+            freq: f,
+            startAt: now + i * 0.09,
+            attack: 0.012,
+            duration: 0.3,
+            gain: 0.16,
+            filterHz: 2200,
+          });
+        });
+        [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f) => {
+          this.playTone(ctx, bus, {
+            type: 'triangle',
+            freq: f,
+            startAt: now + 0.4,
+            attack: 0.02,
+            duration: 0.75,
+            gain: 0.13,
+            filterHz: 2300,
+          });
+        });
+        this.playFilteredNoise(ctx, bus, {
+          filterType: 'bandpass',
+          freq: 700,
+          endFreq: 1100,
+          q: 0.8,
+          startAt: now + 0.36,
+          attack: 0.08,
+          duration: 0.6,
+          gain: 0.1,
+        });
+        break;
+      }
     }
   }
 
@@ -956,10 +1118,11 @@ class FallbackAudioSynth {
 
   public startMusic(ctx: AudioContext, theme: MusicTheme): void {
     if (typeof window === 'undefined' || ctx.state !== 'running') return;
+    this.lastCtx = ctx;
     if (this.activeTheme === theme && this.musicTimerId !== null) {
       // Ensure volume is gently restored if resumed
       const bus = this.ensureMusicBus(ctx, theme);
-      const targetVol = theme === 'arcade' ? 0.34 : theme === 'spy' ? 0.32 : 0.35;
+      const targetVol = this.musicTargetVol(theme);
       bus.gain.setTargetAtTime(targetVol, ctx.currentTime, 0.25);
       return;
     }
@@ -969,7 +1132,7 @@ class FallbackAudioSynth {
     this.stepIndex = 0;
 
     const bus = this.ensureMusicBus(ctx, theme);
-    const targetVol = theme === 'arcade' ? 0.34 : theme === 'spy' ? 0.32 : 0.35;
+    const targetVol = this.musicTargetVol(theme);
     bus.gain.cancelScheduledValues(ctx.currentTime);
     bus.gain.setValueAtTime(0.0001, ctx.currentTime);
     bus.gain.linearRampToValueAtTime(targetVol, ctx.currentTime + 0.55);

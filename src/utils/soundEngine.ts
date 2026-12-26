@@ -33,12 +33,31 @@ export type SoundKey =
   | 'splash'
   | 'cardFlip'
   | 'diceRoll'
-  | 'buzzerLock';
+  | 'buzzerLock'
+  | 'confirm'
+  | 'countdown'
+  | 'buzzer'
+  | 'kick'
+  | 'whistle'
+  | 'win';
 
 export type MusicTheme = 'ambient' | 'spy' | 'arcade';
 
 const MUTE_STORAGE_KEY = 'bakasa_sound_muted';
 const MUSIC_MUTE_STORAGE_KEY = 'qada_music_muted';
+const SFX_VOLUME_STORAGE_KEY = 'qada_sfx_volume_v1';
+const MUSIC_VOLUME_STORAGE_KEY = 'qada_music_volume_v1';
+
+function loadVolume(key: string, fallback: number): number {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return fallback;
+    const v = Number(raw);
+    return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 const PITCH_JITTER_SOUNDS = new Set<SoundKey>([
   'click',
@@ -52,6 +71,7 @@ const PITCH_JITTER_SOUNDS = new Set<SoundKey>([
   'catch',
   'cardFlip',
   'laser',
+  'kick',
 ]);
 
 const DEFAULT_SFX_VOLUME: Partial<Record<SoundKey, number>> = {
@@ -63,6 +83,12 @@ const DEFAULT_SFX_VOLUME: Partial<Record<SoundKey, number>> = {
   victory: 0.88,
   goal: 0.88,
   explosion: 0.9,
+  confirm: 0.7,
+  countdown: 0.65,
+  buzzer: 0.85,
+  kick: 0.8,
+  whistle: 0.7,
+  win: 0.92,
 };
 
 let lastHapticAt = 0;
@@ -86,6 +112,9 @@ class SoundEngine {
   private sfxMasterGain: GainNode | null = null;
   private muted: boolean = false;
   private musicMuted: boolean = false;
+  private sfxVolume: number = loadVolume(SFX_VOLUME_STORAGE_KEY, 1);
+  private musicVolume: number = loadVolume(MUSIC_VOLUME_STORAGE_KEY, 1);
+  private volumeListeners: Set<(sfx: number, music: number) => void> = new Set();
 
   // External manifest overrides + decoded buffer & audio pool caches
   private customUrls: Partial<Record<SoundKey, string>> = { ...SFX_FILE_MAP };
@@ -121,6 +150,8 @@ class SoundEngine {
       this.muted = false;
       this.musicMuted = false;
     }
+    fallbackAudioSynth.setSfxVolume(this.sfxVolume);
+    fallbackAudioSynth.setMusicVolume(this.musicVolume);
     this.installGlobalInteractions();
   }
 
@@ -147,7 +178,7 @@ class SoundEngine {
     }
     if (this.ctx && !this.sfxMasterGain) {
       this.sfxMasterGain = this.ctx.createGain();
-      this.sfxMasterGain.gain.setValueAtTime(0.9, this.ctx.currentTime);
+      this.sfxMasterGain.gain.setValueAtTime(0.9 * this.sfxVolume, this.ctx.currentTime);
       this.sfxMasterGain.connect(this.ctx.destination);
     }
     return this.ctx;
@@ -309,6 +340,7 @@ class SoundEngine {
   }
 
   private syncMusicPlayback(): void {
+    if (!this.unlocked) return; // no audio before the first user gesture
     const target = this.getTargetMusicTheme();
     this.activeMusic = target;
 
@@ -323,7 +355,7 @@ class SoundEngine {
       fallbackAudioSynth.stopMusic(this.ctx);
       const bgm = this.ensureBgmAudio(url);
       if (!bgm) return;
-      bgm.volume = target === 'arcade' ? 0.22 : target === 'spy' ? 0.24 : 0.25;
+      bgm.volume = (target === 'arcade' ? 0.22 : target === 'spy' ? 0.24 : 0.25) * this.musicVolume;
       if (bgm.paused) {
         bgm.play().catch(() => {
           // Wait for first user gesture
@@ -468,6 +500,7 @@ class SoundEngine {
   }
 
   public unlock(): void {
+    this.unlocked = true;
     const ctx = this.getAudioContext();
     if (ctx && !this.unlocked) {
       try {
@@ -541,6 +574,50 @@ class SoundEngine {
   public toggleMusicMute(): boolean {
     this.setMusicMuted(!this.musicMuted);
     return this.musicMuted;
+  }
+
+  public getSfxVolume(): number {
+    return this.sfxVolume;
+  }
+
+  public getMusicVolume(): number {
+    return this.musicVolume;
+  }
+
+  public setSfxVolume(value: number): void {
+    this.sfxVolume = Math.max(0, Math.min(1, value));
+    try {
+      localStorage.setItem(SFX_VOLUME_STORAGE_KEY, String(this.sfxVolume));
+    } catch {
+      // Ignore storage failures
+    }
+    if (this.ctx && this.sfxMasterGain) {
+      this.sfxMasterGain.gain.setTargetAtTime(0.9 * this.sfxVolume, this.ctx.currentTime, 0.03);
+    }
+    fallbackAudioSynth.setSfxVolume(this.sfxVolume);
+    this.volumeListeners.forEach((cb) => cb(this.sfxVolume, this.musicVolume));
+  }
+
+  public setMusicVolume(value: number): void {
+    this.musicVolume = Math.max(0, Math.min(1, value));
+    try {
+      localStorage.setItem(MUSIC_VOLUME_STORAGE_KEY, String(this.musicVolume));
+    } catch {
+      // Ignore storage failures
+    }
+    fallbackAudioSynth.setMusicVolume(this.musicVolume);
+    if (this.bgmAudio && this.activeMusic) {
+      const base = this.activeMusic === 'arcade' ? 0.22 : this.activeMusic === 'spy' ? 0.24 : 0.25;
+      this.bgmAudio.volume = base * this.musicVolume;
+    }
+    this.volumeListeners.forEach((cb) => cb(this.sfxVolume, this.musicVolume));
+  }
+
+  public subscribeVolumes(cb: (sfx: number, music: number) => void): () => void {
+    this.volumeListeners.add(cb);
+    return () => {
+      this.volumeListeners.delete(cb);
+    };
   }
 
   public subscribe(cb: (muted: boolean) => void): () => void {
@@ -619,7 +696,7 @@ class SoundEngine {
 
   public play(sound: SoundKey, urgency = 0): void {
     this.lastPlayAt = performance.now();
-    if (this.muted || this.pageHidden) return;
+    if (!this.unlocked || this.muted || this.pageHidden) return;
 
     const url = this.customUrls[sound];
     const baseVolume = DEFAULT_SFX_VOLUME[sound] ?? 0.78;
@@ -636,7 +713,7 @@ class SoundEngine {
     const buffer = this.decodedBuffers.get(url);
     if (buffer) {
       if (!this.playBufferSfx(buffer, volume, rate)) {
-        this.playHtmlPooled(url, volume, rate);
+        this.playHtmlPooled(url, volume * this.sfxVolume, rate);
       }
       return;
     }
@@ -646,7 +723,7 @@ class SoundEngine {
       if (this.muted || this.pageHidden) return;
       if (loaded) {
         if (!this.playBufferSfx(loaded, volume, rate)) {
-          this.playHtmlPooled(url, volume, rate);
+          this.playHtmlPooled(url, volume * this.sfxVolume, rate);
         }
       } else {
         this.playWarmFallback(sound, urgency, rate);

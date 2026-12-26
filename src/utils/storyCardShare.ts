@@ -8,12 +8,19 @@ export interface StoryRankingEntry {
   accentHex?: string;
 }
 
+export interface StoryTitleEntry {
+  label: string; // e.g. 'MVP السهرة ⭐'
+  name: string;
+}
+
 export interface StoryShareOptions {
   headline: string;
   entries: StoryRankingEntry[];
   loserName?: string | null;
   dareText?: string | null;
   subtitle?: string;
+  /** End-of-night titles (MVP / ملك العقوبات / أسرع إصبع), max 3 chips drawn. */
+  titles?: StoryTitleEntry[];
 }
 
 function drawRoundedRect(
@@ -83,6 +90,16 @@ export async function generateStoryCardBlob(options: StoryShareOptions): Promise
   if (!ctx) return null;
 
   const fontStack = '"Cairo", "Tajawal", "Segoe UI", Tahoma, Arial, sans-serif';
+
+  // Make sure Cairo is loaded so Arabic renders in the app font, not a fallback
+  try {
+    await Promise.race([
+      document.fonts.load(`900 62px Cairo`),
+      new Promise((resolve) => window.setTimeout(resolve, 900)),
+    ]);
+  } catch {
+    // Fall back to system fonts
+  }
 
   // Rich evening party gradient backdrop
   const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1920);
@@ -271,6 +288,33 @@ export async function generateStoryCardBlob(options: StoryShareOptions): Promise
     const dareLines = wrapArabicLines(ctx, finalDare, 780, 4);
     dareLines.forEach((line, i) => {
       ctx.fillText(line, 540, boxTop + 178 + i * 48);
+    });
+  }
+
+  // End-of-night titles chips (MVP / ملك العقوبات / أسرع إصبع)
+  const titles = (options.titles ?? []).filter((t) => t.label && t.name).slice(0, 3);
+  if (titles.length > 0) {
+    const chipY = 1572;
+    const chipH = 88;
+    const gap = 18;
+    const chipW = (872 - gap * (titles.length - 1)) / titles.length;
+    titles.forEach((title, i) => {
+      // RTL: first title on the right
+      const x = 104 + (titles.length - 1 - i) * (chipW + gap);
+      drawRoundedRect(ctx, x, chipY, chipW, chipH, 26);
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#FDE68A';
+      ctx.font = `800 23px ${fontStack}`;
+      ctx.fillText(title.label, x + chipW / 2, chipY + 30);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `900 30px ${fontStack}`;
+      const displayName = title.name.length > 14 ? `${title.name.slice(0, 13)}…` : title.name;
+      ctx.fillText(displayName, x + chipW / 2, chipY + 64);
     });
   }
 
