@@ -12,13 +12,64 @@
   :root {
     font-family: 'Cairo', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     color-scheme: light;
-    /* قعدة الشلة visual system: navy night + gold, cream only as a light surface */
-    --qada-navy: #0F172A;
-    --qada-navy-2: #1E293B;
-    --qada-gold: #F59E0B;
-    --qada-gold-soft: #FDE68A;
+    /* ── قعدة الشلة design tokens (v3.4 P0, CONSULT-2026-12-26) ──
+       One system: navy surfaces, gold ONLY for the primary action and key
+       moments, category accents for identity. Cards stay navy. */
+    /* Surfaces */
+    --qada-navy-950: #091020;
+    --qada-navy-900: #0F172A;
+    --qada-navy-800: #1E293B;
+    --qada-navy-700: #334155;
+    --qada-navy: var(--qada-navy-900);
+    --qada-navy-2: var(--qada-navy-800);
     --qada-cream: #FFF9F0;
-    --qada-coral: #FF6B4A;
+    --qada-surface-light: #FFFFFF;
+    /* Primary (gold) — reserved, never decorative */
+    --qada-gold: #F59E0B;
+    --qada-gold-deep: #D97706;
+    --qada-gold-soft: #FDE68A;
+    --qada-gold-ink: #451A03;
+    /* Category accents (identity only: icon badge, edge, meta pill) */
+    --qada-accent-party: #FF6B4A;
+    --qada-accent-arcade: #14B8A6;
+    --qada-accent-football: #22C55E;
+    --qada-accent-board: #818CF8;
+    --qada-coral: var(--qada-accent-party);
+    /* Text */
+    --qada-ink: #1E293B;
+    --qada-ink-muted: #64748B;
+    --qada-on-navy: #F8FAFC;
+    --qada-on-navy-muted: #CBD5E1;
+    /* Status */
+    --qada-success: #10B981;
+    --qada-danger: #E11D48;
+    /* Spacing scale */
+    --qada-space-1: 4px;
+    --qada-space-2: 8px;
+    --qada-space-3: 12px;
+    --qada-space-4: 16px;
+    --qada-space-5: 20px;
+    --qada-space-6: 24px;
+    --qada-space-8: 32px;
+    --qada-space-10: 40px;
+    /* Radius scale */
+    --qada-radius-sm: 12px;
+    --qada-radius-md: 16px;
+    --qada-radius-lg: 20px;
+    --qada-radius-xl: 24px;
+    --qada-radius-pill: 999px;
+    /* Type scale — 14px is the floor for readable text */
+    --qada-text-caption: 14px;
+    --qada-text-body: 16px;
+    --qada-text-title: 20px;
+    --qada-text-hero: 28px;
+    /* Touch targets */
+    --qada-touch: 48px;
+    --qada-touch-lg: 56px;
+    --qada-buzzer-min: 72px;
+    /* Motion */
+    --qada-press-ms: 160ms;
+    --qada-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   html.dark {
@@ -65,6 +116,200 @@
     transform: scale(0.95);
   }
 }
+
+/* ── Design-system utilities (v3.4 P0) ───────────────────────────────
+   In @layer components so Tailwind utilities (sm:text-base, h-auto, …)
+   can still override them; unlayered CSS would win over every utility. */
+@layer components {
+
+/* Safe areas: notch / home indicator never clips a card or a buzzer */
+.qada-safe-top { padding-top: max(var(--qada-space-4), env(safe-area-inset-top)); }
+.qada-safe-bottom { padding-bottom: max(var(--qada-space-5), env(safe-area-inset-bottom)); }
+.qada-safe-x {
+  padding-left: max(var(--qada-space-4), env(safe-area-inset-left));
+  padding-right: max(var(--qada-space-4), env(safe-area-inset-right));
+}
+.qada-safe-frame {
+  padding-top: max(var(--qada-space-2), env(safe-area-inset-top));
+  padding-bottom: max(var(--qada-space-3), env(safe-area-inset-bottom));
+  padding-left: max(var(--qada-space-2), env(safe-area-inset-left));
+  padding-right: max(var(--qada-space-2), env(safe-area-inset-right));
+}
+
+/* 48px minimum touch target */
+.qada-touch { min-width: var(--qada-touch); min-height: var(--qada-touch); }
+
+/* Type helpers on the token scale (14px floor) */
+.qada-text-caption { font-size: var(--qada-text-caption); line-height: 1.45; }
+.qada-text-body { font-size: var(--qada-text-body); line-height: 1.5; }
+.qada-text-title { font-size: var(--qada-text-title); line-height: 1.35; }
+.qada-text-hero { font-size: var(--qada-text-hero); line-height: 1.25; }
+
+/* Primary action — the one gold surface on a screen */
+.qada-btn-primary {
+  background: linear-gradient(180deg, #FCD34D 0%, var(--qada-gold) 100%);
+  color: var(--qada-gold-ink);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: var(--qada-radius-xl);
+  box-shadow:
+    0 5px 0 var(--qada-gold-deep),
+    0 14px 28px rgba(217, 119, 6, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.qada-btn-primary:active:not(:disabled) {
+  transform: translateY(3px) scale(0.99);
+  box-shadow: 0 2px 0 var(--qada-gold-deep), 0 6px 14px rgba(217, 119, 6, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+/* Secondary action — navy surface, quiet outline, never gold */
+.qada-btn-secondary {
+  background: linear-gradient(155deg, var(--qada-navy-800) 0%, var(--qada-navy-900) 100%);
+  color: var(--qada-on-navy);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  border-bottom-width: 4px;
+  border-bottom-color: var(--qada-navy-950);
+  border-radius: var(--qada-radius-xl);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* Round 48px icon button (sound / settings) */
+.qada-icon-btn {
+  width: var(--qada-touch);
+  height: var(--qada-touch);
+  border-radius: var(--qada-radius-pill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Unified game card: navy surface everywhere, category accent via
+   --qada-accent (edge bar + meta pill), same anatomy in every hub. */
+.qada-game-card {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  text-align: right;
+  color: var(--qada-on-navy);
+  background: linear-gradient(155deg, var(--qada-navy-800) 0%, var(--qada-navy-900) 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 4px solid var(--qada-navy-950);
+  border-radius: var(--qada-radius-xl);
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.qada-game-card::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  background: var(--qada-accent, var(--qada-accent-party));
+}
+.qada-game-card__title {
+  font-size: var(--qada-text-title);
+  font-weight: 900;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+.qada-game-card__desc {
+  font-size: var(--qada-text-caption);
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--qada-on-navy-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qada-game-card__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--qada-space-1);
+  max-width: 100%;
+  font-size: var(--qada-text-caption);
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--qada-on-navy);
+  background: color-mix(in srgb, var(--qada-accent, var(--qada-accent-party)) 32%, var(--qada-navy-900));
+  border: 1px solid color-mix(in srgb, var(--qada-accent, var(--qada-accent-party)) 65%, transparent);
+  border-radius: var(--qada-radius-pill);
+  padding: 2px 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Roster avatar stack with +N overflow */
+.qada-roster-stack { display: flex; align-items: center; }
+.qada-roster-stack > * + * { margin-inline-start: -12px; }
+.qada-roster-overflow {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--qada-radius-pill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: var(--qada-text-caption);
+  font-weight: 900;
+  color: var(--qada-on-navy);
+  background: var(--qada-navy-700);
+  border: 2.5px solid var(--qada-navy-900);
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.3);
+}
+
+/* Buzzer press feedback: transform/opacity only, 120–220ms window.
+   Buttons opt out of the global tactile rule via data-no-tactile. */
+.qada-buzzer {
+  transition: transform var(--qada-press-ms) var(--qada-ease-out), opacity var(--qada-press-ms) ease;
+  will-change: transform, opacity;
+}
+.qada-buzzer:active:not(:disabled) {
+  transform: scale(0.96);
+  opacity: 0.92;
+}
+
+/* Zoom reveal moment: image pop + flash + confetti-lite */
+@keyframes qada-reveal-pop {
+  0% { transform: scale(0.94); opacity: 0.6; }
+  55% { transform: scale(1.03); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.animate-qada-reveal-pop { animation: qada-reveal-pop 420ms var(--qada-ease-out) both; will-change: transform, opacity; }
+
+@keyframes qada-reveal-flash {
+  0% { opacity: 0.55; }
+  100% { opacity: 0; }
+}
+.animate-qada-reveal-flash {
+  background: radial-gradient(circle at center, rgba(253, 230, 138, 0.9) 0%, rgba(245, 158, 11, 0.25) 55%, transparent 75%);
+  animation: qada-reveal-flash 520ms ease-out both;
+  will-change: opacity;
+}
+
+@keyframes qada-confetti-lite {
+  0% { opacity: 0; transform: translate3d(0, -6px, 0) rotate(0deg) scale(0.7); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--confetti-dx, 0px), 46vh, 0) rotate(var(--confetti-rot, 320deg)) scale(1); }
+}
+.animate-qada-confetti-lite {
+  animation: qada-confetti-lite 1100ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-qada-reveal-pop,
+  .animate-qada-reveal-flash,
+  .animate-qada-confetti-lite {
+    animation: none;
+  }
+  .qada-buzzer { transition: none; }
+  .qada-buzzer:active:not(:disabled) { transform: none; }
+}
+} /* end @layer components */
 
 .bakasa-bg {
   background-color: #FFF9F0;
