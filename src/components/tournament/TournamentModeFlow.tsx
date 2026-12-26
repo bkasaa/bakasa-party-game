@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Check,
@@ -14,6 +14,7 @@ import {
 import { FootballGlobalSettings } from '../../data/footballData';
 import { BANNER_COLOR_CLASSES } from '../../data/gameData';
 import { useTapGuard } from '../../hooks/useAntiDoubleTap';
+import { useWakeLock } from '../../hooks/useWakeLock';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 import {
   ALL_CORNER_SLOTS,
@@ -26,6 +27,7 @@ import { Player, RoundDelta } from '../../types/game';
 import { formatNumber } from '../../utils/formatNumber';
 import { getScoreboardRankMap } from '../../utils/scoreboardMood';
 import { soundManager, triggerHaptic } from '../../utils/soundManager';
+import { GameFX, ensureFxStyles } from '../../utils/gameFX';
 import { shareStoryCardImage } from '../../utils/storyCardShare';
 import { ConfirmModal } from '../ConfirmModal';
 import { LoserPunishmentCard } from '../LoserPunishmentCard';
@@ -169,6 +171,22 @@ const TOURNAMENT_CATALOG: TournamentGameMeta[] = [
 ];
 
 type TournamentPhase = 'SETUP' | 'TRANSITION' | 'PLAYING' | 'FINAL_PODIUM';
+
+interface NightStats {
+  wins: number; // finished a game with the top delta
+  lasts: number; // finished a game with the lowest delta
+  speedWins: number; // top delta in a reflex/speed game
+  penaltyPoints: number; // total negative delta (عقوبات)
+}
+
+// Games where the fastest finger usually wins -> أسرع إصبع
+const SPEED_GAME_IDS = new Set<TournamentGameId>([
+  'buzzer_quiz',
+  'general_three',
+  'football_three',
+  'zoom',
+  'headsup',
+]);
 type GameCountOption = 3 | 5 | 7 | 10 | 'all';
 
 function shuffleFisherYates<T>(items: T[]): T[] {
@@ -208,6 +226,15 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
   const [showExitConfirm, setShowExitConfirm] = useState<boolean>(false);
   const [selectedDare, setSelectedDare] = useState<string | null>(null);
   const [storyStatus, setStoryStatus] = useState<'idle' | 'sharing' | 'done'>('idle');
+  const [nightStats, setNightStats] = useState<Record<string, NightStats>>({});
+  const celebratedRef = useRef(false);
+
+  // Keep the screen awake through the whole night (games + transitions + podium)
+  useWakeLock(phase !== 'SETUP');
+
+  useEffect(() => {
+    ensureFxStyles();
+  }, []);
 
   useEffect(() => {
     if (phase === 'SETUP') {
@@ -220,6 +247,20 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
     const t = window.setTimeout(() => setStoryStatus('idle'), 2600);
     return () => window.clearTimeout(t);
   }, [storyStatus]);
+
+  useEffect(() => {
+    if (phase === 'TRANSITION') {
+      GameFX.play('reveal');
+    }
+    if (phase === 'FINAL_PODIUM' && !celebratedRef.current) {
+      celebratedRef.current = true;
+      GameFX.play('win');
+      GameFX.confettiLite();
+    }
+    if (phase === 'SETUP') {
+      celebratedRef.current = false;
+    }
+  }, [phase, currentIdx]);
 
   useNavigationGuard(phase === 'TRANSITION' || phase === 'PLAYING', () => {
     setShowExitConfirm(true);
@@ -261,7 +302,7 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
 
   const handleStartTournament = guard(() => {
     soundManager.unlock();
-    soundManager.play('victory');
+    GameFX.play('confirm');
     triggerHaptic([25, 35, 45]);
 
     let finalLineup: TournamentGameId[] = [];
@@ -278,6 +319,8 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
     }
 
     setTournamentPlayers(players.map((p) => ({ ...p, score: 0 })));
+    setNightStats({});
+    celebratedRef.current = false;
     setLineup(finalLineup);
     setCurrentIdx(0);
     setSelectedDare(null);
@@ -286,6 +329,30 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
 
   const handleApplyGameDeltas = (deltas: RoundDelta[] | ArcadeDelta[]) => {
     const map = new Map(deltas.map((d) => [d.playerId, d.delta]));
+
+    // Per-game night stats for end titles (only when the game actually spread points)
+    if (deltas.length > 1) {
+      const values = deltas.map((d) => d.delta);
+      const top = Math.max(...values);
+      const bottom = Math.min(...values);
+      if (top > bottom) {
+        const gid = lineup[currentIdx];
+        const isSpeed = gid ? SPEED_GAME_IDS.has(gid) : false;
+        setNightStats((prev) => {
+          const next = { ...prev };
+          deltas.forEach((d) => {
+            const cur = next[d.playerId] ?? { wins: 0, lasts: 0, speedWins: 0, penaltyPoints: 0 };
+            next[d.playerId] = {
+              wins: cur.wins + (d.delta === top ? 1 : 0),
+              lasts: cur.lasts + (d.delta === bottom ? 1 : 0),
+              speedWins: cur.speedWins + (isSpeed && d.delta === top ? 1 : 0),
+              penaltyPoints: cur.penaltyPoints + (d.delta < 0 ? -d.delta : 0),
+            };
+          });
+          return next;
+        });
+      }
+    }
     setTournamentPlayers((prev) =>
       prev.map((p) => ({
         ...p,
@@ -299,9 +366,7 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
       setCurrentIdx((idx) => idx + 1);
       setPhase('TRANSITION');
     } else {
-      soundManager.play('victory');
-      triggerHaptic([40, 50, 80]);
-      setPhase('FINAL_PODIUM');
+      setPhase('FINAL_PODIUM'); // win fanfare + confetti fire from the podium effect
     }
   };
 
@@ -312,6 +377,70 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
     () => [...tournamentPlayers].sort((a, b) => b.score - a.score),
     [tournamentPlayers]
   );
+
+  // End-of-night titles from per-game stats, falling back to standings.
+  // Ties: higher total score breaks MVP/speed ties; ملك العقوبات prefers a
+  // different person than MVP when someone else also collected punishments.
+  const nightTitles = useMemo(() => {
+    const stat = (id: string): NightStats =>
+      nightStats[id] ?? { wins: 0, lasts: 0, speedWins: 0, penaltyPoints: 0 };
+    const pick = (
+      score: (p: Player) => number,
+      tiebreak: (p: Player) => number,
+      excludeId?: string
+    ): Player | undefined => {
+      const pool = sortedStandings.filter((p) => p.id !== excludeId && score(p) > 0);
+      if (pool.length === 0) return undefined;
+      return [...pool].sort((a, b) => score(b) - score(a) || tiebreak(b) - tiebreak(a))[0];
+    };
+
+    const mvp =
+      pick(
+        (p) => stat(p.id).wins,
+        (p) => p.score
+      ) ?? sortedStandings[0];
+    const punishmentKing =
+      pick(
+        (p) => stat(p.id).lasts,
+        (p) => stat(p.id).penaltyPoints,
+        mvp?.id
+      ) ??
+      pick(
+        (p) => stat(p.id).lasts,
+        (p) => stat(p.id).penaltyPoints
+      );
+    const fastestFinger = pick(
+      (p) => stat(p.id).speedWins,
+      (p) => p.score
+    );
+
+    const titles: { label: string; name: string; detail: string }[] = [];
+    if (mvp) {
+      const w = stat(mvp.id).wins;
+      titles.push({
+        label: 'MVP السهرة ⭐',
+        name: mvp.name,
+        detail: w > 0 ? `كسب ${formatNumber(w)} ${w === 1 ? 'لعبة' : 'ألعاب'}` : 'الأعلى نقطاً',
+      });
+    }
+    if (punishmentKing) {
+      const l = stat(punishmentKing.id).lasts;
+      titles.push({
+        label: 'ملك العقوبات 🎭',
+        name: punishmentKing.name,
+        detail: `آخر واحد ${formatNumber(l)} ${l === 1 ? 'مرة' : 'مرات'}`,
+      });
+    }
+    if (fastestFinger) {
+      const sw = stat(fastestFinger.id).speedWins;
+      titles.push({
+        label: 'أسرع إصبع ⚡',
+        name: fastestFinger.name,
+        detail: `كسب ${formatNumber(sw)} ${sw === 1 ? 'لعبة سرعة' : 'ألعاب سرعة'}`,
+      });
+    }
+    return titles;
+  }, [nightStats, sortedStandings]);
 
   // Render active sub-game inside Tournament Mode
   if (phase === 'PLAYING' && currentGameId) {
@@ -674,6 +803,7 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
       entries: sortedStandings.map((p) => ({ name: p.name, score: p.score })),
       loserName: loserNames.length > 0 ? loserNames.join(' و ') : null,
       dareText: selectedDare,
+      titles: nightTitles.map((t) => ({ label: t.label, name: t.name })),
     });
     if (result === 'error') {
       soundManager.play('error');
@@ -908,8 +1038,31 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
         )}
 
         {phase === 'TRANSITION' && currentMeta && (
-          <div className="w-full flex flex-col gap-4 animate-card-enter">
-            <div className="rounded-3xl qada-card p-6 text-center border-2 border-[#F59E0B]/55">
+          <div className="w-full flex flex-col gap-4">
+            {/* Night progress rhythm */}
+            <div className="flex items-center justify-center gap-1.5" aria-hidden="true">
+              {lineup.map((gid, i) => (
+                <span
+                  key={`${gid}-${i}`}
+                  className={`h-2 rounded-full transition-all duration-300 ${
+                    i < currentIdx
+                      ? 'w-2 bg-[#14B8A6]'
+                      : i === currentIdx
+                        ? 'w-7 bg-[#F59E0B]'
+                        : 'w-2 bg-[#CBD5E1] dark:bg-[#334155]'
+                  }`}
+                />
+              ))}
+            </div>
+            {currentIdx > 0 && sortedStandings[0] && (
+              <div className="text-center text-sm font-black text-[#D97706] dark:text-[#FBBF24] fx-pop-in tabular-nums">
+                👑 {sortedStandings[0].name} متصدر السهرة بـ {formatNumber(sortedStandings[0].score)} نقطة
+                {sortedStandings[1] && sortedStandings[0].score === sortedStandings[1].score
+                  ? ' (متعادل!)'
+                  : ''}
+              </div>
+            )}
+            <div key={currentIdx} className="rounded-3xl qada-card p-6 text-center border-2 border-[#F59E0B]/55 fx-reveal">
               <div className="inline-flex items-center gap-1.5 rounded-xl bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 px-3 py-1 text-xs font-black text-amber-800 dark:text-amber-300 mb-3">
                 <Sparkles className="w-3.5 h-3.5" />
                 <span className="tabular-nums">
@@ -942,8 +1095,9 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
               <div className="flex flex-col gap-2">
                 {sortedStandings.map((p, idx) => (
                   <div
-                    key={p.id}
-                    className="flex items-center justify-between rounded-2xl bg-[#FFF9F0] dark:bg-[#0F172A] border border-[#E7DEC8] dark:border-[#334155] px-3 py-2"
+                    key={`${p.id}-${p.score}`}
+                    className="flex items-center justify-between rounded-2xl bg-[#FFF9F0] dark:bg-[#0F172A] border border-[#E7DEC8] dark:border-[#334155] px-3 py-2 fx-pop-in"
+                    style={{ animationDelay: `${idx * 60}ms` }}
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="text-sm font-black w-5 text-center tabular-nums">
@@ -964,10 +1118,10 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
             <button
               type="button"
               onClick={guard(() => {
-                soundManager.play('next');
+                GameFX.play('whistle');
                 setPhase('PLAYING');
               })}
-              className="w-full min-h-[58px] rounded-2xl bakasa-btn-green text-white text-xl font-black flex items-center justify-center gap-2"
+              className="w-full min-h-[58px] rounded-2xl bakasa-btn-green text-white text-xl font-black flex items-center justify-center gap-2 fx-press"
             >
               <Play className="w-5 h-5 fill-current" />
               <span>ابدأ {currentMeta.title}! 🔥</span>
@@ -1012,7 +1166,7 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
             )}
 
             {champion && (
-              <div className="w-full rounded-3xl qada-card p-6 text-center border-2 border-[#F59E0B] mb-5 relative overflow-hidden">
+              <div className="w-full rounded-3xl qada-card p-6 text-center border-2 border-[#F59E0B] mb-5 relative overflow-hidden fx-win-pop">
                 <div className="w-12 h-12 mx-auto mb-2 rounded-2xl bg-amber-100 dark:bg-amber-950/70 border-2 border-amber-400 flex items-center justify-center text-amber-500 animate-bounce">
                   <Crown className="w-7 h-7" />
                 </div>
@@ -1040,7 +1194,7 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
 
             {/* Full Podium List */}
             <div className="w-full flex flex-col gap-3 mb-5">
-              {sortedStandings.map((player) => {
+              {sortedStandings.map((player, idx) => {
                 const style = BANNER_COLOR_CLASSES[player.color];
                 const rankInfo = rankMap.get(player.id);
                 const isLastPlace =
@@ -1048,9 +1202,10 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
                 return (
                   <div
                     key={player.id}
-                    className={`w-full min-h-[64px] rounded-2xl ${style.bg} ${style.shadow} border ${style.border} px-4 py-2 flex items-center justify-between gap-3 ${
+                    className={`w-full min-h-[64px] rounded-2xl ${style.bg} ${style.shadow} border ${style.border} px-4 py-2 flex items-center justify-between gap-3 fx-pop-in ${
                       isLastPlace ? 'ring-3 ring-rose-300/90' : ''
                     }`}
+                    style={{ animationDelay: `${150 + idx * 90}ms` }}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <PlayerAvatar
@@ -1073,6 +1228,35 @@ export const TournamentModeFlow: React.FC<TournamentModeFlowProps> = ({
                 );
               })}
             </div>
+
+            {nightTitles.length > 0 && (
+              <div className="w-full mb-5">
+                <div className="text-center text-sm font-black text-[#1E293B] dark:text-[#F8FAFC] mb-2.5">
+                  ألقاب السهرة 🏅
+                </div>
+                <div
+                  className={`grid gap-2 ${nightTitles.length === 1 ? 'grid-cols-1' : nightTitles.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}
+                >
+                  {nightTitles.map((t, i) => (
+                    <div
+                      key={t.label}
+                      className="rounded-2xl qada-card border-2 border-[#F59E0B]/50 px-2 py-3 text-center fx-pop-in"
+                      style={{ animationDelay: `${350 + i * 120}ms` }}
+                    >
+                      <div className="text-[11px] font-black text-[#D97706] dark:text-[#FBBF24]">
+                        {t.label}
+                      </div>
+                      <div className="text-base font-black text-[#1E293B] dark:text-white truncate">
+                        {t.name}
+                      </div>
+                      <div className="text-[11px] font-bold text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+                        {t.detail}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <LoserPunishmentCard loserNames={loserNames} onDareChange={setSelectedDare} />
 
