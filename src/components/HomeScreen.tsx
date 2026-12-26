@@ -3,11 +3,8 @@ import {
   ChevronLeft,
   Eraser,
   History,
-  Moon,
-  RotateCcw,
   Settings,
   Sparkles,
-  Sun,
   Users,
   Volume2,
   VolumeX,
@@ -20,7 +17,6 @@ import { useTapGuard } from '../hooks/useAntiDoubleTap';
 import { useNavigationGuard } from '../hooks/useNavigationGuard';
 import { formatNumber } from '../utils/formatNumber';
 import { soundManager } from '../utils/soundManager';
-import { useTheme } from '../utils/themeManager';
 import { getUsedItemsCount, resetAllUsedItems } from '../utils/usedItemsMemory';
 import { ARCADE_GAMES } from '../data/arcadeGames';
 import { ConfirmModal } from './ConfirmModal';
@@ -78,7 +74,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenSettings,
 }) => {
   const guard = useTapGuard(400);
-  const { isDark, toggleTheme } = useTheme();
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [closingRulesModal, setClosingRulesModal] = useState(false);
   const [showChangelogModal, setShowChangelogModal] = useState(false);
@@ -169,106 +164,66 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   }, [resetToast]);
 
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* Clean Modern Liquid Glass Top Bar with Settings, Sound & Theme Toggle */}
-      <header className="w-full max-w-xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          {onOpenSettings && (
-            <button
-              type="button"
-              aria-label="الإعدادات"
-              onClick={guard(() => {
-                soundManager.unlock();
-                soundManager.play('click');
-                onOpenSettings();
-              })}
-              className="w-11 h-11 rounded-full qada-glass-pill hover:brightness-105 active:scale-95 flex items-center justify-center text-[#1E293B] dark:text-[#F8FAFC] transition-all"
-            >
-              <Settings className="w-5 h-5 text-[#14B8A6]" />
-            </button>
-          )}
+    <div className="min-h-[100dvh] flex flex-col">
+      {/* Top bar: sound + settings only (theme lives in Settings, rules/reset
+          live in the bottom utility row) — one hierarchy, no icon clutter. */}
+      <header className="w-full max-w-xl mx-auto qada-safe-x qada-safe-top pb-2 flex items-center justify-start gap-2">
+        <button
+          type="button"
+          aria-label={muted ? 'تشغيل الصوت' : 'كتم الصوت'}
+          onClick={() => {
+            soundManager.unlock();
+            soundManager.toggleMute();
+          }}
+          className={`qada-icon-btn transition-transform active:scale-95 ${
+            muted
+              ? 'bg-[#FFF1F2]/95 dark:bg-[#4C0519]/95 border-2 border-[#FECDD3] dark:border-[#9F1239] text-[#E11D48] dark:text-[#FDA4AF]'
+              : 'qada-glass-pill hover:brightness-105 text-[var(--qada-ink)] dark:text-[var(--qada-on-navy)]'
+          }`}
+        >
+          {muted ? <VolumeX className="w-6 h-6" /> : <Volume2 className="w-6 h-6" />}
+        </button>
 
+        {onOpenSettings && (
           <button
             type="button"
-            aria-label={muted ? 'تشغيل الصوت' : 'كتم الصوت'}
-            onClick={() => {
-              soundManager.unlock();
-              soundManager.toggleMute();
-            }}
-            className={`w-11 h-11 rounded-full flex items-center justify-center transition-all active:scale-95 ${
-              muted
-                ? 'bg-[#FFF1F2]/95 dark:bg-[#4C0519]/95 border-2 border-[#FECDD3] dark:border-[#9F1239] border-b-4 border-b-[#FDA4AF] dark:border-b-[#881337] text-[#E11D48] dark:text-[#FDA4AF]'
-                : 'qada-glass-pill hover:brightness-105 text-[#1E293B] dark:text-[#F8FAFC]'
-            }`}
-          >
-            {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
-          </button>
-
-          <button
-            type="button"
-            aria-label={isDark ? 'الوضع النهاري' : 'الوضع الليلي'}
-            onClick={() => {
-              soundManager.unlock();
-              soundManager.play('click');
-              toggleTheme();
-            }}
-            className="w-11 h-11 rounded-full qada-glass-pill hover:brightness-105 active:scale-95 flex items-center justify-center transition-all"
-          >
-            {isDark ? (
-              <Sun className="w-5 h-5 text-[#FBBF24]" />
-            ) : (
-              <Moon className="w-5 h-5 text-[#475569]" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            aria-label="إعادة تصفير الأسئلة المحفوظة"
+            aria-label="الإعدادات"
             onClick={guard(() => {
               soundManager.unlock();
               soundManager.play('click');
-              setShowResetHistoryModal(true);
+              onOpenSettings();
             })}
-            className="w-11 h-11 rounded-full qada-glass-pill hover:brightness-105 active:scale-95 flex items-center justify-center text-[#1E293B] dark:text-[#F8FAFC] transition-all"
+            className="qada-icon-btn qada-glass-pill hover:brightness-105 active:scale-95 text-[var(--qada-ink)] dark:text-[var(--qada-on-navy)] transition-transform"
           >
-            <RotateCcw className="w-5 h-5 text-[#FF6B4A]" />
+            <Settings className="w-6 h-6 text-[var(--qada-accent-arcade)]" />
           </button>
-        </div>
-
-        <button
-          type="button"
-          onClick={guard(openRulesModal)}
-          className="min-h-[44px] px-4 rounded-full qada-glass-pill hover:brightness-105 active:scale-95 text-[#1E293B] dark:text-[#F8FAFC] text-sm font-black flex items-center gap-2 transition-all"
-        >
-          <RichBookRulesIcon className="w-5 h-5 shrink-0" />
-          <span>قواعد الألعاب</span>
-        </button>
+        )}
       </header>
 
-      <main className="flex-1 w-full max-w-xl mx-auto px-4 pb-4 pt-1 flex flex-col items-center justify-center">
+      <main className="flex-1 w-full max-w-xl mx-auto qada-safe-x pb-4 pt-1 flex flex-col items-center justify-center">
         {/* Custom App Logo Hero */}
         <div className="w-full max-w-md px-2 pb-4 pt-1 text-center relative flex flex-col items-center">
           <div
-            className="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-44 rounded-full opacity-30 dark:opacity-40 pointer-events-none"
+            className="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-44 rounded-full opacity-25 dark:opacity-35 pointer-events-none"
             style={{
               background:
-                'radial-gradient(circle, rgba(255,107,74,0.55) 0%, rgba(245,158,11,0.3) 45%, rgba(20,184,166,0) 72%)',
+                'radial-gradient(circle, rgba(255,107,74,0.5) 0%, rgba(20,184,166,0.18) 55%, rgba(20,184,166,0) 75%)',
             }}
           />
 
           <img
             src="/app-icon.png"
             alt="قعدة الشلة"
-            className="animate-logo-float relative w-[136px] h-[136px] sm:w-[148px] sm:h-[148px] object-contain drop-shadow-[0_14px_24px_rgba(217,78,48,0.26)] dark:drop-shadow-[0_14px_28px_rgba(255,107,74,0.34)] mb-2 select-none pointer-events-none"
+            className="animate-logo-float relative w-[128px] h-[128px] sm:w-[144px] sm:h-[144px] object-contain drop-shadow-[0_14px_24px_rgba(15,23,42,0.3)] mb-2 select-none pointer-events-none"
           />
 
-          <p className="relative text-sm sm:text-base font-black text-[#64748B] dark:text-[#94A3B8] mb-2.5">
+          <p className="relative qada-text-body font-black text-[var(--qada-ink-muted)] dark:text-[var(--qada-on-navy-muted)] mb-2.5">
             ألعاب القعدة والتحدي على موبايل واحد
           </p>
 
           <div className="relative flex flex-wrap items-center justify-center gap-2">
-            <div className="inline-flex items-center gap-2 rounded-2xl qada-glass-pill px-4 py-1.5 text-xs sm:text-sm font-black text-[#1E293B] dark:text-[#F8FAFC]">
-              <Users className="w-4 h-4 text-[#FF6B4A]" />
+            <div className="inline-flex min-h-[var(--qada-touch)] items-center gap-2 rounded-2xl qada-glass-pill px-4 py-1.5 qada-text-caption font-black text-[var(--qada-ink)] dark:text-[var(--qada-on-navy)]">
+              <Users className="w-4 h-4 text-[var(--qada-accent-party)]" />
               <span className="tabular-nums">من 2 إلى 20 لاعب</span>
               <span className="text-[#CBD5E1] dark:text-[#475569]">·</span>
               <span className="text-[#0D9488] dark:text-[#2DD4BF] tabular-nums">
@@ -279,37 +234,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={guard(openChangelogModal)}
-              className="inline-flex items-center gap-1.5 rounded-2xl qada-glass-pill hover:brightness-105 active:scale-95 px-3.5 py-1.5 text-xs sm:text-sm font-black text-[#0F766E] dark:text-[#2DD4BF] transition-all border-[#10B981]/50"
+              className="inline-flex min-h-[var(--qada-touch)] items-center gap-1.5 rounded-2xl qada-glass-pill hover:brightness-105 active:scale-95 px-3.5 py-1.5 qada-text-caption font-black text-[#0F766E] dark:text-[#2DD4BF] transition-transform"
             >
               <span className="relative flex h-2.5 w-2.5 shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10B981] opacity-75" />
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#10B981]" />
               </span>
-              <Sparkles className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
+              <Sparkles className="w-4 h-4 text-[var(--qada-accent-arcade)] shrink-0" />
               <span dir="ltr" className="tabular-nums">{APP_VERSION_TAG}</span>
               <span>· التحديثات</span>
             </button>
           </div>
         </div>
 
-        {lastGameLabel && onResumeLastGame && (
-          <button
-            type="button"
-            onClick={guard(() => {
-              soundManager.unlock();
-              soundManager.play('next');
-              onResumeLastGame();
-            })}
-            className="w-full max-w-md mb-3.5 min-h-[52px] rounded-2xl bg-[#0F172A] dark:bg-[#1E293B] border-2 border-[#F59E0B]/70 text-white font-black text-base flex items-center justify-center gap-2 shadow-[0_5px_0_rgba(146,64,14,0.9)] active:scale-[0.98] transition-transform"
-          >
-            <span aria-hidden="true">↩️</span>
-            <span>كمّل آخر لعبة: {lastGameLabel}</span>
-          </button>
-        )}
-
-        {/* Liquid Glass Asymmetrical Bento Grid */}
         <div className="w-full max-w-md grid grid-cols-2 gap-3.5">
-          {/* Bento Tile 1 (Span 2): Full Party Night Tournament Hero */}
+          {/* PRIMARY (the one gold action): full party night */}
           <button
             type="button"
             onClick={guard(() => {
@@ -318,158 +257,134 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               onStartTournament();
             })}
             style={{ animationDelay: '30ms' }}
-            className="col-span-2 relative overflow-hidden min-h-[68px] rounded-3xl qada-btn-amber qada-spring-card animate-stagger-in px-4 py-3 flex items-center justify-between gap-3 text-[#1E293B] shadow-[0_0_24px_rgba(245,158,11,0.32)] hover:brightness-105"
+            className="col-span-2 relative overflow-hidden min-h-[88px] qada-btn-primary qada-spring-card animate-stagger-in px-5 py-4 flex items-center justify-between gap-3 hover:brightness-105"
           >
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/45 to-transparent animate-shimmer-sweep"
             />
-            <div className="relative flex items-center gap-3 min-w-0 flex-1 text-right">
-              <RichIconBadge tone="amber" size="sm" floatDelay={0.1}>
-                <RichTrophyIcon className="w-6 h-6" />
+            <div className="relative flex items-center gap-3.5 min-w-0 flex-1 text-right">
+              <RichIconBadge tone="amber" size="md" floatDelay={0.1}>
+                <RichTrophyIcon className="w-8 h-8" />
               </RichIconBadge>
               <div className="min-w-0 flex-1">
-                <div className="text-base sm:text-lg font-black leading-snug line-clamp-2">
+                <div className="qada-text-hero font-black break-words">
                   ابدأ سهرة كاملة 🏆
                 </div>
-                <div className="text-[11px] sm:text-xs font-extrabold text-[#78350F] leading-snug line-clamp-2 mt-0.5 break-words">
+                <div className="qada-text-caption font-extrabold text-[#78350F] mt-0.5 break-words">
                   بطولة متواصلة من 3 أو 5 أو 7 ألعاب وتتويج البطل!
                 </div>
               </div>
             </div>
-            <ChevronLeft className="relative w-5 h-5 text-[#78350F] shrink-0" />
+            <ChevronLeft className="relative w-7 h-7 text-[#78350F] shrink-0" />
           </button>
 
-          {/* Bento Tile 2 (Span 2 Featured): Party Games */}
-          <div className="col-span-2 animate-card-float" style={{ animationDelay: '0s' }}>
+          {/* SECONDARY: continue last game — navy, quiet, never gold */}
+          {lastGameLabel && onResumeLastGame && (
             <button
               type="button"
               onClick={guard(() => {
                 soundManager.unlock();
                 soundManager.play('next');
-                onStartPlay();
+                onResumeLastGame();
               })}
-              style={{ animationDelay: '80ms' }}
-              className="group relative overflow-hidden w-full min-h-[92px] rounded-3xl qada-btn-coral qada-spring-card animate-stagger-in text-white px-4 sm:px-5 py-4 flex items-center justify-between gap-3 hover:brightness-[1.04]"
+              style={{ animationDelay: '55ms' }}
+              title={`كمّل آخر لعبة: ${lastGameLabel}`}
+              className="col-span-2 qada-btn-secondary qada-spring-card animate-stagger-in min-h-[var(--qada-touch-lg)] px-5 py-3 font-black qada-text-body flex items-center justify-center gap-2"
             >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 240 90"
-                className="pointer-events-none absolute inset-0 w-full h-full opacity-20"
-                preserveAspectRatio="none"
-              >
-                <rect x="14" y="18" width="30" height="44" rx="6" fill="none" stroke="white" strokeWidth="2" transform="rotate(-12 29 40)" />
-                <rect x="28" y="14" width="30" height="44" rx="6" fill="none" stroke="white" strokeWidth="2" transform="rotate(8 43 36)" />
-                <path d="M95 16 H145 Q155 16 155 26 V44 Q155 54 145 54 H116 L104 65 V54 H95 Q85 54 85 44 V26 Q85 16 95 16 Z" fill="none" stroke="white" strokeWidth="2" />
-                <circle cx="108" cy="35" r="2.5" fill="white" />
-                <circle cx="120" cy="35" r="2.5" fill="white" />
-                <circle cx="132" cy="35" r="2.5" fill="white" />
-                <circle cx="195" cy="30" r="10" fill="none" stroke="white" strokeWidth="2" />
-                <path d="M179 60 Q195 45 211 60" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" />
-              </svg>
-              <div className="pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent animate-shimmer-sweep" />
-
-              <div className="relative flex items-center gap-3.5 text-right min-w-0 flex-1">
-                <RichIconBadge tone="coral" size="md" floatDelay={0}>
-                  <RichPartyIcon className="w-8 h-8" />
-                </RichIconBadge>
-                <div className="min-w-0 flex-1">
-                  <div className="text-lg sm:text-xl font-black leading-snug tabular-nums line-clamp-2">
-                    ألعاب القعدة (2–20 لاعب)
-                  </div>
-                  <div className="text-xs sm:text-sm font-bold text-white/95 mt-0.5 tabular-nums line-clamp-2 leading-snug break-words">
-                    <bdi>{formatNumber(partyGamesCount)}</bdi> ألعاب: الجاسوس · بدون كلام · القنبلة (<span className="whitespace-nowrap"><bdi>{formatNumber(playerCount)}</bdi> مجهزين</span>)
-                  </div>
-                </div>
-              </div>
-              <ChevronLeft className="relative w-6 h-6 text-white/95 shrink-0 transition-transform group-hover:-translate-x-1" />
+              <span aria-hidden="true">↩️</span>
+              <span className="min-w-0 truncate">كمّل آخر لعبة: <bdi>{lastGameLabel}</bdi></span>
             </button>
-          </div>
+          )}
 
-          {/* Bento Tile 3 (Left Half): 2D Arcade */}
-          <div className="animate-card-float h-full" style={{ animationDelay: '0.5s' }}>
-            <button
-              type="button"
-              onClick={guard(() => {
-                soundManager.unlock();
-                soundManager.play('next');
-                onStartArcade();
-              })}
-              style={{ animationDelay: '130ms' }}
-              className="group relative overflow-hidden w-full h-full min-h-[164px] rounded-3xl qada-btn-teal qada-spring-card animate-stagger-in text-white p-4 flex flex-col justify-between text-right hover:brightness-[1.04]"
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 140 120"
-                className="pointer-events-none absolute inset-0 w-full h-full opacity-20"
-                preserveAspectRatio="none"
-              >
-                <path
-                  d="M22 46 Q28 34 46 38 H74 Q92 34 98 46 L104 72 Q102 82 88 80 L76 66 H44 L32 80 Q18 82 16 72 Z"
-                  fill="none"
-                  stroke="white"
-                  strokeWidth="2.2"
-                />
-                <circle cx="116" cy="28" r="10" fill="none" stroke="white" strokeWidth="2" />
-              </svg>
-              <div className="relative flex items-center justify-between w-full">
-                <RichIconBadge tone="teal" size="md" floatDelay={0.5}>
-                  <RichArcadeIcon className="w-8 h-8" />
-                </RichIconBadge>
-                <ChevronLeft className="w-5 h-5 text-white/90 transition-transform group-hover:-translate-x-1" />
-              </div>
-              <div className="relative mt-3 w-full min-w-0">
-                <div className="text-base sm:text-lg font-black leading-snug line-clamp-2 break-words">
-                  تحدي الشاشة 2D
+          {/* Category tiles: navy cards, accent identity only */}
+          <button
+            type="button"
+            onClick={guard(() => {
+              soundManager.unlock();
+              soundManager.play('next');
+              onStartPlay();
+            })}
+            style={{ animationDelay: '80ms', '--qada-accent': 'var(--qada-accent-party)' } as React.CSSProperties}
+            className="group col-span-2 qada-game-card qada-spring-card animate-stagger-in min-h-[96px] px-5 py-4 flex items-center justify-between gap-3"
+          >
+            <div className="relative flex items-center gap-3.5 text-right min-w-0 flex-1">
+              <RichIconBadge tone="coral" size="md" floatDelay={0}>
+                <RichPartyIcon className="w-8 h-8" />
+              </RichIconBadge>
+              <div className="min-w-0 flex-1">
+                <div className="qada-game-card__title tabular-nums">
+                  ألعاب القعدة (2–20 لاعب)
                 </div>
-                <div className="text-[11px] font-bold text-white/90 mt-1 tabular-nums leading-snug line-clamp-2 break-words">
-                  {formatNumber(arcadeGamesCount)} ألعاب حماسية · {formatNumber(arcadePlayerCount)}–4 و20 بالدور
-                </div>
+                <p
+                  className="qada-game-card__desc tabular-nums mt-0.5"
+                  title={`${formatNumber(partyGamesCount)} ألعاب: الجاسوس · بدون كلام · القنبلة`}
+                >
+                  <bdi>{formatNumber(partyGamesCount)}</bdi> ألعاب: الجاسوس · بدون كلام · القنبلة
+                </p>
+                <span className="qada-game-card__meta tabular-nums mt-1.5">
+                  <bdi>{formatNumber(playerCount)}</bdi> مجهزين
+                </span>
               </div>
-            </button>
-          </div>
+            </div>
+            <ChevronLeft className="relative w-6 h-6 text-white/90 shrink-0 transition-transform group-hover:-translate-x-1" />
+          </button>
 
-          {/* Bento Tile 4 (Right Half): قعدة اللاعيبة ⚽ */}
-          <div className="animate-card-float h-full" style={{ animationDelay: '1s' }}>
-            <button
-              type="button"
-              onClick={guard(() => {
-                soundManager.unlock();
-                soundManager.play('next');
-                onStartFootball();
-              })}
-              style={{ animationDelay: '175ms' }}
-              className="group relative overflow-hidden w-full h-full min-h-[164px] rounded-3xl qada-btn-pitch qada-spring-card animate-stagger-in text-white p-4 flex flex-col justify-between text-right hover:brightness-[1.06]"
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 140 120"
-                className="pointer-events-none absolute inset-0 w-full h-full opacity-20"
-                preserveAspectRatio="none"
-              >
-                <line x1="70" y1="0" x2="70" y2="120" stroke="white" strokeWidth="2" />
-                <circle cx="70" cy="60" r="24" fill="none" stroke="white" strokeWidth="2" />
-                <rect x="0" y="34" width="18" height="52" fill="none" stroke="white" strokeWidth="2" />
-                <rect x="122" y="34" width="18" height="52" fill="none" stroke="white" strokeWidth="2" />
-              </svg>
-              <div className="relative flex items-center justify-between w-full">
-                <RichIconBadge tone="emerald" size="md" floatDelay={1}>
-                  <RichFootballHubIcon className="w-8 h-8" />
-                </RichIconBadge>
-                <ChevronLeft className="w-5 h-5 text-white/90 transition-transform group-hover:-translate-x-1" />
-              </div>
-              <div className="relative mt-3 w-full min-w-0">
-                <div className="text-base sm:text-lg font-black leading-snug line-clamp-2 break-words">
-                  قعدة اللاعيبة ⚽
-                </div>
-                <div className="text-[11px] font-bold text-white/90 mt-1 tabular-nums leading-snug line-clamp-2 break-words">
-                  {formatNumber(footballGamesCount)} تحديات كروية · {formatNumber(playerCount)} لاعبين
-                </div>
-              </div>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={guard(() => {
+              soundManager.unlock();
+              soundManager.play('next');
+              onStartArcade();
+            })}
+            style={{ animationDelay: '130ms', '--qada-accent': 'var(--qada-accent-arcade)' } as React.CSSProperties}
+            className="group qada-game-card qada-spring-card animate-stagger-in min-h-[168px] p-4 flex flex-col justify-between gap-2"
+          >
+            <div className="relative flex items-center justify-between w-full">
+              <RichIconBadge tone="teal" size="md" floatDelay={0.5}>
+                <RichArcadeIcon className="w-8 h-8" />
+              </RichIconBadge>
+              <ChevronLeft className="w-5 h-5 text-white/90 transition-transform group-hover:-translate-x-1" />
+            </div>
+            <div className="relative w-full min-w-0">
+              <div className="qada-game-card__title">تحدي الشاشة 2D</div>
+              <p className="qada-game-card__desc tabular-nums mt-1" title={`${formatNumber(arcadeGamesCount)} ألعاب حماسية`}>
+                <bdi>{formatNumber(arcadeGamesCount)}</bdi> ألعاب حماسية
+              </p>
+              <span className="qada-game-card__meta tabular-nums mt-1.5">
+                <bdi>{formatNumber(arcadePlayerCount)}</bdi>–4 و20 بالدور
+              </span>
+            </div>
+          </button>
 
-          {/* Bento Tile 5: Custom Words */}
+          <button
+            type="button"
+            onClick={guard(() => {
+              soundManager.unlock();
+              soundManager.play('next');
+              onStartFootball();
+            })}
+            style={{ animationDelay: '175ms', '--qada-accent': 'var(--qada-accent-football)' } as React.CSSProperties}
+            className="group qada-game-card qada-spring-card animate-stagger-in min-h-[168px] p-4 flex flex-col justify-between gap-2"
+          >
+            <div className="relative flex items-center justify-between w-full">
+              <RichIconBadge tone="emerald" size="md" floatDelay={1}>
+                <RichFootballHubIcon className="w-8 h-8" />
+              </RichIconBadge>
+              <ChevronLeft className="w-5 h-5 text-white/90 transition-transform group-hover:-translate-x-1" />
+            </div>
+            <div className="relative w-full min-w-0">
+              <div className="qada-game-card__title">قعدة اللاعيبة ⚽</div>
+              <p className="qada-game-card__desc tabular-nums mt-1" title={`${formatNumber(footballGamesCount)} تحديات كروية`}>
+                <bdi>{formatNumber(footballGamesCount)}</bdi> تحديات كروية
+              </p>
+              <span className="qada-game-card__meta tabular-nums mt-1.5">
+                <bdi>{formatNumber(playerCount)}</bdi> لاعبين
+              </span>
+            </div>
+          </button>
+
+          {/* Custom words + settings: quiet utility tiles */}
           <button
             type="button"
             onClick={guard(() => {
@@ -478,18 +393,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               onOpenCustomContent();
             })}
             style={{ animationDelay: '220ms' }}
-            className={`${onOpenSettings ? '' : 'col-span-2'} min-h-[54px] px-3 rounded-2xl qada-glass-pill animate-stagger-in hover:brightness-105 active:scale-95 text-xs sm:text-sm font-black text-[#1E293B] dark:text-[#F8FAFC] flex items-center justify-center gap-1.5 transition-all`}
+            className={`${onOpenSettings ? '' : 'col-span-2'} min-h-[var(--qada-touch-lg)] px-3 rounded-[var(--qada-radius-lg)] qada-glass-pill animate-stagger-in hover:brightness-105 active:scale-95 qada-text-caption font-black text-[var(--qada-ink)] dark:text-[var(--qada-on-navy)] flex items-center justify-center gap-1.5 transition-transform`}
           >
-            <RichPenIcon className="w-5 h-5 shrink-0 animate-float-icon" />
-            <span className="leading-snug line-clamp-2">كلماتك الخاصة ✍️</span>
+            <RichPenIcon className="w-5 h-5 shrink-0" />
+            <span className="break-words">كلماتك الخاصة ✍️</span>
             {customTotalCount > 0 && (
-              <span className="rounded-lg bg-[#14B8A6] text-white px-1.5 py-0.5 text-[11px] tabular-nums shrink-0">
+              <span className="rounded-lg bg-[var(--qada-accent-arcade)] text-white px-1.5 py-0.5 qada-text-caption tabular-nums shrink-0">
                 {formatNumber(customTotalCount)}
               </span>
             )}
           </button>
 
-          {/* Bento Tile 6: Settings & Fullscreen */}
           {onOpenSettings && (
             <button
               type="button"
@@ -499,21 +413,30 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 onOpenSettings();
               })}
               style={{ animationDelay: '255ms' }}
-              className="min-h-[54px] px-3 rounded-2xl qada-glass-pill animate-stagger-in hover:brightness-105 active:scale-95 text-xs sm:text-sm font-black text-[#1E293B] dark:text-[#F8FAFC] flex items-center justify-center gap-1.5 transition-all"
+              className="min-h-[var(--qada-touch-lg)] px-3 rounded-[var(--qada-radius-lg)] qada-glass-pill animate-stagger-in hover:brightness-105 active:scale-95 qada-text-caption font-black text-[var(--qada-ink)] dark:text-[var(--qada-on-navy)] flex items-center justify-center gap-1.5 transition-transform"
             >
-              <Settings className="w-4 h-4 text-[#FF6B4A] shrink-0 animate-float-icon" />
-              <span className="leading-snug line-clamp-2">الإعدادات والشاشة ⛶</span>
+              <Settings className="w-5 h-5 text-[var(--qada-accent-party)] shrink-0" />
+              <span className="break-words">الإعدادات والشاشة ⛶</span>
             </button>
           )}
         </div>
 
-        {/* Bottom Utility Actions */}
+        {/* Bottom utility row: rules + reset (moved out of the top bar) */}
         <div className="w-full max-w-md mt-4 flex flex-col items-center gap-2.5">
           <div className="w-full max-w-[300px]">
             <PWAInstallButton />
           </div>
 
-          <div className="flex flex-col items-center gap-1 text-center">
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={guard(openRulesModal)}
+              className="min-h-[var(--qada-touch)] px-4 rounded-[var(--qada-radius-lg)] qada-glass-pill hover:brightness-105 active:scale-95 qada-text-caption font-black text-[var(--qada-ink)] dark:text-[var(--qada-on-navy)] flex items-center justify-center gap-2 transition-transform"
+            >
+              <RichBookRulesIcon className="w-5 h-5 shrink-0" />
+              <span>قواعد الألعاب</span>
+            </button>
+
             <button
               type="button"
               onClick={guard(() => {
@@ -521,9 +444,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 soundManager.play('click');
                 setShowResetHistoryModal(true);
               })}
-              className="min-h-[40px] px-4 rounded-2xl qada-glass-pill hover:brightness-105 active:scale-95 text-xs font-black text-[#1E293B] dark:text-[#F8FAFC] flex items-center justify-center gap-2 transition-all whitespace-nowrap"
+              className="min-h-[var(--qada-touch)] px-4 rounded-[var(--qada-radius-lg)] qada-glass-pill hover:brightness-105 active:scale-95 qada-text-caption font-black text-[var(--qada-ink)] dark:text-[var(--qada-on-navy)] flex items-center justify-center gap-2 transition-transform"
             >
-              <Eraser className="w-4 h-4 text-[#F59E0B] shrink-0" />
+              <Eraser className="w-4 h-4 text-[var(--qada-ink-muted)] shrink-0" />
               <span>إعادة تصفير الأسئلة المحفوظة</span>
               {usedCount > 0 && (
                 <span className="text-[#D94E30] dark:text-[#FB7185] tabular-nums">({formatNumber(usedCount)})</span>
@@ -533,8 +456,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
       </main>
 
-      <footer dir="ltr" className="w-full max-w-xl mx-auto px-4 pb-5 pt-2 text-center select-none">
-        <p className="font-extrabold text-xs sm:text-sm text-[#64748B] dark:text-[#94A3B8] flex items-center justify-center gap-2 whitespace-nowrap">
+      <footer dir="ltr" className="w-full max-w-xl mx-auto qada-safe-x qada-safe-bottom pt-2 text-center select-none">
+        <p className="font-extrabold qada-text-caption text-[var(--qada-ink-muted)] dark:text-[var(--qada-on-navy-muted)] flex flex-wrap items-center justify-center gap-2">
           <span dir="rtl">صنعها إبراهيم &amp; مينا</span>
           <span aria-hidden="true" className="opacity-50">·</span>
           <span className="font-mono font-black text-[#475569] dark:text-[#CBD5E1] tabular-nums">
@@ -579,7 +502,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           aria-labelledby="rules-modal-title"
         >
           <div
-            className={`w-full max-w-md max-h-[85vh] rounded-3xl qada-glass-modal flex flex-col overflow-hidden ${
+            className={`w-full max-w-md max-h-[85dvh] rounded-3xl qada-glass-modal flex flex-col overflow-hidden ${
               closingRulesModal ? 'animate-modal-out' : 'animate-modal-in'
             }`}
           >
@@ -596,7 +519,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 type="button"
                 aria-label="إغلاق"
                 onClick={closeRulesModal}
-                className="min-w-[40px] min-h-[40px] rounded-xl qada-glass-pill flex items-center justify-center text-[#1E293B] dark:text-white"
+                className="qada-touch rounded-xl qada-glass-pill flex items-center justify-center text-[#1E293B] dark:text-white"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -817,7 +740,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   ألعاب تحدي الشاشة 2D ({formatNumber(arcadeGamesCount)} ألعاب · 2–4 أو حتى 20 بالدور):
                 </div>
 
-                <div className="flex flex-col gap-2.5 text-xs sm:text-sm font-bold text-[#475569] dark:text-slate-300 tabular-nums">
+                <div className="flex flex-col gap-2.5 text-sm sm:text-sm font-bold text-[#475569] dark:text-slate-300 tabular-nums">
                   <div className="rounded-2xl bg-white/60 dark:bg-slate-900/50 border border-[#E7DEC8] dark:border-white/10 p-3 flex items-center gap-2.5">
                     <RichArcadeGameIcon id="paint" className="w-6 h-6 shrink-0" />
                     <span><strong>حرب الرولات:</strong> لوّن أكبر مساحة من الشاشة برولتك في 30 ثانية!</span>
@@ -881,7 +804,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <div className="text-sm font-black text-[#15803D] dark:text-emerald-400 mb-2 tabular-nums">
                   قعدة اللاعيبة ⚽ ({formatNumber(footballGamesCount)} تحديات كروية جماعية):
                 </div>
-                <p className="text-xs sm:text-sm font-bold text-[#475569] dark:text-slate-300 leading-relaxed tabular-nums">
+                <p className="text-sm sm:text-sm font-bold text-[#475569] dark:text-slate-300 leading-relaxed tabular-nums">
                   • <strong>جاسوس الكورة:</strong> 220+ لاعب محلي وعالمي مع فلتر محلي/أجنبي.<br />
                   • <strong>كلمة السر:</strong> لفات تلميحات بمؤقت لكل لاعب قبل التصويت!<br />
                   • <strong>قول اسم لاعب:</strong> تحدي التوقيت للأندية والمنتخبات.<br />
@@ -918,7 +841,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           aria-labelledby="changelog-modal-title"
         >
           <div
-            className={`w-full max-w-md max-h-[85vh] rounded-3xl qada-glass-modal flex flex-col overflow-hidden ${
+            className={`w-full max-w-md max-h-[85dvh] rounded-3xl qada-glass-modal flex flex-col overflow-hidden ${
               closingChangelogModal ? 'animate-modal-out' : 'animate-modal-in'
             }`}
           >
@@ -936,7 +859,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 type="button"
                 aria-label="إغلاق"
                 onClick={closeChangelogModal}
-                className="min-w-[40px] min-h-[40px] rounded-xl qada-glass-pill flex items-center justify-center text-[#1E293B] dark:text-white"
+                className="qada-touch rounded-xl qada-glass-pill flex items-center justify-center text-[#1E293B] dark:text-white"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -950,16 +873,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <span dir="ltr" className="text-lg font-black text-[#065F46] dark:text-emerald-300 tabular-nums">
                       {APP_VERSION_TAG}
                     </span>
-                    <span className="text-xs sm:text-sm font-black text-[#047857] dark:text-emerald-200">
+                    <span className="text-sm sm:text-sm font-black text-[#047857] dark:text-emerald-200">
                       {APP_RELEASE_TITLE}
                     </span>
                   </div>
-                  <span className="rounded-lg bg-[#10B981] text-white px-2.5 py-0.5 text-[11px] font-black shrink-0">
+                  <span className="rounded-lg bg-[#10B981] text-white px-2.5 py-0.5 text-sm font-black shrink-0">
                     الأحدث
                   </span>
                 </div>
 
-                <ul className="space-y-1.5 text-xs sm:text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed list-disc pr-4">
+                <ul className="space-y-1.5 text-sm sm:text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed list-disc pr-4">
                   <li>
                     <strong>نظام عقوبات رايق ولطيف 🎭:</strong> عقوبات محترمة وممتعة للجميع مع 3 مستويات (رايق وخفيف، ضحك ومواقف، حماس وتحدي) وزر <strong>«بدّل العقاب»</strong> بدون تكرار.
                   </li>
@@ -979,25 +902,25 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <span dir="ltr" className="text-base font-black text-[#0F766E] dark:text-teal-300">
                       v3.0
                     </span>
-                    <span className="text-xs sm:text-sm font-black text-[#0D9488] dark:text-teal-200">
+                    <span className="text-sm sm:text-sm font-black text-[#0D9488] dark:text-teal-200">
                       التحديث الضخم 🚀
                     </span>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 mb-2.5">
-                  <span className="rounded-lg bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-200 px-2 py-0.5 text-[10px] font-black">
+                  <span className="rounded-lg bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-200 px-2 py-0.5 text-sm font-black">
                     ألعاب جديدة 🔥
                   </span>
-                  <span className="rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 px-2 py-0.5 text-[10px] font-black">
+                  <span className="rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 px-2 py-0.5 text-sm font-black">
                     تطوير ذكي ⚡
                   </span>
-                  <span className="rounded-lg bg-sky-100 dark:bg-sky-900/50 text-sky-800 dark:text-sky-200 px-2 py-0.5 text-[10px] font-black">
+                  <span className="rounded-lg bg-sky-100 dark:bg-sky-900/50 text-sky-800 dark:text-sky-200 px-2 py-0.5 text-sm font-black">
                     صوت ومؤثرات 🔊
                   </span>
                 </div>
 
-                <ul className="space-y-1.5 text-xs sm:text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed list-disc pr-4">
+                <ul className="space-y-1.5 text-sm sm:text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed list-disc pr-4">
                   <li>
                     <strong>3 ألعاب أركيد 2D جديدة:</strong> <strong>إنت ورزقك 🎲</strong> (جسر
                     الأزاز، طريق الذاكرة، ومتاهة الضباب بشاشة ثابتة)،{' '}
@@ -1031,12 +954,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <span dir="ltr" className="text-base font-black text-[#0F766E] dark:text-teal-300">
                       v2.0
                     </span>
-                    <span className="text-xs font-black text-[#0D9488] dark:text-teal-200">
+                    <span className="text-sm font-black text-[#0D9488] dark:text-teal-200">
                       تحديث القعدة الكبيرة ✨
                     </span>
                   </div>
                 </div>
-                <ul className="space-y-1.5 text-xs sm:text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed list-disc pr-4">
+                <ul className="space-y-1.5 text-sm sm:text-sm font-bold text-[#334155] dark:text-slate-200 leading-relaxed list-disc pr-4">
                   <li>
                     إضافة لعبتي <strong>&quot;قول 3 بسرعة 🎯&quot;</strong> و{' '}
                     <strong>&quot;خمن الكلمة واوصفها 🎙️&quot;</strong> في قسم ألعاب القعدة بأكثر من 240
@@ -1064,12 +987,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <span dir="ltr" className="text-base font-black text-[#B45309] dark:text-amber-300">
                       v1.5
                     </span>
-                    <span className="text-xs font-black text-[#92400E] dark:text-amber-200">
+                    <span className="text-sm font-black text-[#92400E] dark:text-amber-200">
                       السهرة الكاملة وقعدة اللاعيبة
                     </span>
                   </div>
                 </div>
-                <ul className="space-y-1.5 text-xs sm:text-sm font-bold text-[#475569] dark:text-slate-300 leading-relaxed list-disc pr-4">
+                <ul className="space-y-1.5 text-sm sm:text-sm font-bold text-[#475569] dark:text-slate-300 leading-relaxed list-disc pr-4">
                   <li>إضافة وضع السهرة الكاملة 🏆 (بطولات من 3 أو 5 أو 7 ألعاب وتتويج البطل).</li>
                   <li>إضافة قسم قعدة اللاعيبة ⚽ (8 تحديات كروية جماعية) ولعبة بدون كلام 🎭 بالجيروسكوب.</li>
                   <li>تطوير برج التوازن 🐘 وخلاويص بوضع الضلمة 🔦 والزومبي 🧟‍♂️.</li>
@@ -1082,11 +1005,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <span dir="ltr" className="text-base font-black text-[#475569] dark:text-slate-300">
                     v1.0
                   </span>
-                  <span className="text-xs font-black text-[#64748B] dark:text-slate-400">
+                  <span className="text-sm font-black text-[#64748B] dark:text-slate-400">
                     الإطلاق الأول لـ قعدة الشلة
                   </span>
                 </div>
-                <ul className="space-y-1.5 text-xs sm:text-sm font-bold text-[#475569] dark:text-slate-300 leading-relaxed list-disc pr-4">
+                <ul className="space-y-1.5 text-sm sm:text-sm font-bold text-[#475569] dark:text-slate-300 leading-relaxed list-disc pr-4">
                   <li>إطلاق ألعاب القعدة الأساسية (الجاسوس، القنبلة، رسمة في 10 ثواني، المزور، محكمة الصحاب).</li>
                   <li>إطلاق تحدي الشاشة 2D ومكتبة الكلمات الخاصة ودعم التثبيت كتطبيق أوفلاين (PWA).</li>
                 </ul>

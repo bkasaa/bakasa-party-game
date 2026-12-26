@@ -6,7 +6,6 @@ import { GameId, Player } from '../types/game';
 import { formatNumber } from '../utils/formatNumber';
 import { soundManager, triggerHaptic } from '../utils/soundManager';
 import { BannerThumb } from './BannerThumb';
-import { CardWatermark } from './CardWatermark';
 import { PWAInstallButton } from './PWAInstallButton';
 import { PlayerAvatar } from './PlayerAvatar';
 import { RichDiceIcon } from './RichGameIcons';
@@ -17,6 +16,27 @@ interface MainHubScreenProps {
   onSelectGame: (gameId: GameId) => void;
   onEditPlayers: () => void;
 }
+
+/** One-line meta per game: players · duration · type (design-system P0). */
+const GAME_META: Partial<Record<GameId, string>> = {
+  spy: '2–20 لاعب · ~5 دقايق · تخمين',
+  bomb_questions: '2–20 لاعب · سريع · أسئلة',
+  bomb_classic: '2–20 لاعب · سريع · كلمات',
+  headsup: '2–20 لاعب · ~2 دقيقة · تمثيل',
+  zoom: '2–20 لاعب · 18 ثانية · تخمين صورة',
+  general_charades: 'فرق · ~دقيقة · وصف',
+  general_three: '2–20 لاعب · 12 ثانية · سرعة',
+  draw: '2–20 لاعب · 15 ثانية · رسم',
+  forger: '3–20 لاعب · ~5 دقايق · رسم وخداع',
+  one_in_million: '2–20 لاعب · ~3 دقايق · ندرة',
+  court: '2–20 لاعب · على راحتكم · صراحة',
+  buzzer_quiz: '2–8 لاعبين · سريع · أسئلة',
+  skrew: '2–8 لاعبين · ~10 دقايق · ورق',
+  basra: '2–4 لاعبين · ~10 دقايق · ورق',
+  bank_el_hazz: '2–6 لاعبين · طويلة · لوحة',
+};
+
+const ROSTER_VISIBLE = 6;
 
 export const MainHubScreen: React.FC<MainHubScreenProps> = ({
   players,
@@ -46,6 +66,9 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
   const [activeCategory, setActiveCategory] = useState<'party' | 'board'>('party');
 
   const sortedPlayers = [...players].sort((a, b) => b.score - a.score);
+  const leader = sortedPlayers[0];
+  const rosterShown = sortedPlayers.slice(0, ROSTER_VISIBLE);
+  const rosterOverflow = sortedPlayers.length - rosterShown.length;
   const fastPartyGames = HUB_GAMES.filter((g) => !BOARD_CARD_IDS.includes(g.id));
   const boardCardGames = HUB_GAMES.filter((g) => BOARD_CARD_IDS.includes(g.id));
   const displayedGames = activeCategory === 'party' ? fastPartyGames : boardCardGames;
@@ -104,7 +127,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
   });
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-[100dvh] flex flex-col">
       <TopBar
         title="تلعبوا إيه؟"
         exitVariant="back"
@@ -113,16 +136,15 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
         onExit={onEditPlayers}
       />
 
-      <main className="flex-1 w-full max-w-xl mx-auto px-4 pb-10 pt-2 flex flex-col">
-        {/* Active players score summary strip */}
-        <section
-          aria-label="ملخص نقاط اللاعبين"
-          className="mb-4 rounded-3xl qada-card p-3.5"
-        >
-          <div className="flex items-center justify-between gap-2 mb-2.5 px-1">
-            <span className="text-xs sm:text-sm font-black text-[#1E293B] dark:text-[#F8FAFC] flex items-center gap-1.5">
-              <Users className="w-4 h-4 text-[#FF6B4A]" />
-              <span className="tabular-nums">الشلة الحالية ({formatNumber(players.length)} لاعبين)</span>
+      <main className="flex-1 w-full max-w-xl mx-auto qada-safe-x qada-safe-bottom pt-2 flex flex-col">
+        {/* Roster: avatar stack +N overflow, leader, edit */}
+        <section aria-label="الشلة الحالية" className="mb-4 rounded-[var(--qada-radius-xl)] qada-card p-4">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <span className="qada-text-caption font-black text-[var(--qada-ink)] dark:text-[var(--qada-on-navy)] flex items-center gap-1.5">
+              <Users className="w-4 h-4 text-[var(--qada-accent-party)]" />
+              <span className="tabular-nums">
+                الشلة الحالية (<bdi>{formatNumber(players.length)}</bdi> لاعبين)
+              </span>
             </span>
             <button
               type="button"
@@ -130,88 +152,101 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                 soundManager.play('click');
                 onEditPlayers();
               })}
-              className="text-xs font-black text-[#0D9488] dark:text-[#2DD4BF] hover:text-[#0F766E] min-h-[34px] px-2.5 rounded-xl bg-[#F0FDFA] dark:bg-teal-950/50 border border-[#99F6E4] dark:border-teal-800 transition-colors"
+              className="qada-touch px-3 rounded-[var(--qada-radius-sm)] qada-text-caption font-black text-[#0D9488] dark:text-[#2DD4BF] bg-[#F0FDFA] dark:bg-teal-950/50 border border-[#99F6E4] dark:border-teal-800"
             >
               تعديل اللاعبين
             </button>
           </div>
 
-          <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
-            {sortedPlayers.map((player) => (
-              <div
-                key={player.id}
-                className="shrink-0 flex items-center gap-2 rounded-2xl bg-[#FFF9F0] dark:bg-[#0F172A]/80 border border-[#EAE0D0] dark:border-[#334155] px-2.5 py-1.5"
-              >
-                <PlayerAvatar avatarId={player.avatarId} name={player.name} size="sm" />
-                <div className="leading-tight">
-                  <div className="text-xs font-extrabold text-[#1E293B] dark:text-[#F8FAFC] max-w-[84px] truncate">
-                    {player.name}
-                  </div>
-                  <div className="text-[11px] font-black text-[#D94E30] dark:text-[#FB7185] tabular-nums">
-                    {formatNumber(player.score)} نقطة
-                  </div>
-                </div>
-              </div>
-            ))}
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className="qada-roster-stack shrink-0"
+              role="img"
+              aria-label={sortedPlayers.map((p) => p.name).join('، ')}
+            >
+              {rosterShown.map((player) => (
+                <span key={player.id} title={`${player.name} · ${formatNumber(player.score)} نقطة`}>
+                  <PlayerAvatar avatarId={player.avatarId} name={player.name} size="sm" />
+                </span>
+              ))}
+              {rosterOverflow > 0 && (
+                <span
+                  className="qada-roster-overflow tabular-nums"
+                  title={sortedPlayers.slice(ROSTER_VISIBLE).map((p) => p.name).join('، ')}
+                >
+                  +{formatNumber(rosterOverflow)}
+                </span>
+              )}
+            </div>
+            <div className="min-w-0 qada-text-caption font-bold text-[var(--qada-ink-muted)] dark:text-[var(--qada-on-navy-muted)]">
+              <span className="block truncate" title={sortedPlayers.map((p) => p.name).join('، ')}>
+                {sortedPlayers.map((p) => p.name).join(' · ')}
+              </span>
+              {leader && leader.score > 0 && (
+                <span className="block truncate tabular-nums text-[#D94E30] dark:text-[#FB7185] font-black">
+                  المتصدر: <bdi>{leader.name}</bdi> · {formatNumber(leader.score)} نقطة
+                </span>
+              )}
+            </div>
           </div>
         </section>
 
-        {/* Random Game Picker Roulette Button */}
+        {/* Random picker: secondary navy, gold stays for the primary action */}
         <button
           type="button"
           disabled={isSpinning}
           onClick={handleRandomPick}
-          className="mb-4 w-full min-h-[54px] rounded-2xl qada-btn-amber px-4 py-2.5 flex items-center justify-center gap-2.5 text-[#1E293B] font-black text-base sm:text-lg transition-transform active:scale-95 disabled:opacity-85"
+          className="mb-4 w-full min-h-[var(--qada-touch-lg)] qada-btn-secondary qada-spring-card px-4 py-3 flex items-center justify-center gap-2.5 font-black qada-text-body disabled:opacity-85"
         >
           <RichDiceIcon className={`w-6 h-6 shrink-0 ${isSpinning ? 'animate-spin' : ''}`} />
           <span>{isSpinning ? 'بنختار لكم لعبة...' : '🎲 فاجئنا! (اختيار عشوائي)'}</span>
         </button>
 
-        {/* Category Tabs: Fast Party Games vs Card & Board Games */}
-        <div className="mb-4 grid grid-cols-2 gap-2 rounded-2xl qada-card p-1.5">
+        {/* Category tabs */}
+        <div className="mb-4 grid grid-cols-2 gap-2 rounded-[var(--qada-radius-lg)] qada-card p-1.5" role="tablist" aria-label="نوع الألعاب">
           <button
             type="button"
+            role="tab"
+            aria-selected={activeCategory === 'party'}
             onClick={() => {
               if (isSpinning) return;
               soundManager.play('click');
               setActiveCategory('party');
             }}
-            className={`min-h-[44px] rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-1.5 ${
+            className={`min-h-[var(--qada-touch)] rounded-[var(--qada-radius-sm)] px-2.5 py-2 qada-text-caption font-black flex items-center justify-center gap-1.5 ${
               activeCategory === 'party'
-                ? 'qada-btn-teal text-white'
-                : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#1E293B] dark:hover:text-white'
+                ? 'bg-[var(--qada-navy-800)] text-[var(--qada-on-navy)] shadow-[inset_0_-3px_0_var(--qada-accent-party)]'
+                : 'text-[var(--qada-ink-muted)] dark:text-[var(--qada-on-navy-muted)]'
             }`}
           >
-            <span className="leading-snug">ألعاب القعدة السريعة</span>
-            <span className="text-[11px] opacity-85 tabular-nums">
-              ({formatNumber(fastPartyGames.length)})
-            </span>
+            <span>ألعاب القعدة السريعة</span>
+            <span className="tabular-nums">({formatNumber(fastPartyGames.length)})</span>
           </button>
 
           <button
             type="button"
+            role="tab"
+            aria-selected={activeCategory === 'board'}
             onClick={() => {
               if (isSpinning) return;
               soundManager.play('click');
               setActiveCategory('board');
             }}
-            className={`min-h-[44px] rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-1.5 ${
+            className={`min-h-[var(--qada-touch)] rounded-[var(--qada-radius-sm)] px-2.5 py-2 qada-text-caption font-black flex items-center justify-center gap-1.5 ${
               activeCategory === 'board'
-                ? 'bg-[#4F46E5] text-white shadow-[0_2px_0_#312E81]'
-                : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#1E293B] dark:hover:text-white'
+                ? 'bg-[var(--qada-navy-800)] text-[var(--qada-on-navy)] shadow-[inset_0_-3px_0_var(--qada-accent-board)]'
+                : 'text-[var(--qada-ink-muted)] dark:text-[var(--qada-on-navy-muted)]'
             }`}
           >
-            <span className="leading-snug">ألعاب الورق واللوحة 🃏</span>
-            <span className="text-[11px] opacity-85 tabular-nums">
-              ({formatNumber(boardCardGames.length)})
-            </span>
+            <span>ألعاب الورق واللوحة 🃏</span>
+            <span className="tabular-nums">({formatNumber(boardCardGames.length)})</span>
           </button>
         </div>
 
-        {/* Liquid Glass Asymmetrical Bento Grid for Selected Category */}
+        {/* Unified game cards: same anatomy in every hub */}
         <div className="grid grid-cols-2 gap-3.5">
           {displayedGames.map((game, idx) => {
-            const style = BANNER_COLOR_CLASSES[game.color];
+            const accent = BANNER_COLOR_CLASSES[game.color].hex;
             const isHighlighted = rouletteId === game.id;
             const isBoardSection = activeCategory === 'board';
             const isFeatured =
@@ -220,87 +255,72 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
               (displayedGames.length > 2 &&
                 idx === displayedGames.length - 1 &&
                 (displayedGames.length - 1) % 2 === 1);
+            const meta = GAME_META[game.id];
 
             return (
-              <div
-                key={game.id}
-                className={`animate-card-float ${isFeatured ? 'col-span-2' : 'h-full'}`}
-                style={{ animationDelay: `${idx * 0.35}s` }}
-              >
+              <div key={game.id} className={isFeatured ? 'col-span-2' : 'h-full'}>
                 <button
                   type="button"
                   onClick={() => handleCardTap(game.id, game.active, game.title)}
-                  className={`group relative overflow-hidden w-full h-full ${
+                  style={{ '--qada-accent': accent } as React.CSSProperties}
+                  className={`group qada-game-card qada-spring-card ${
                     isFeatured
-                      ? 'min-h-[92px] px-4 py-3.5 flex items-center justify-between gap-3'
-                      : 'min-h-[164px] p-3.5 sm:p-4 flex flex-col justify-between gap-2.5'
-                  } rounded-3xl ${style.bg} ${style.shadow} border ${style.border} qada-spring-card text-right ${
-                    !game.active ? 'opacity-80' : 'hover:brightness-105'
-                  } ${
+                      ? 'min-h-[104px] px-5 py-4 flex items-center justify-between gap-3'
+                      : 'min-h-[184px] p-4 flex flex-col justify-between gap-2.5'
+                  } ${!game.active ? 'opacity-80' : ''} ${
                     isHighlighted
-                      ? 'ring-4 ring-[#F59E0B] scale-[1.03] brightness-110'
+                      ? 'ring-4 ring-[var(--qada-gold)] scale-[1.02] brightness-110'
                       : isSpinning
                         ? 'opacity-65'
                         : ''
                   }`}
                 >
-                  <CardWatermark kind={game.id} />
-                  <div className="pointer-events-none absolute -top-6 -left-6 w-24 h-24 rounded-full bg-white/10" />
-                  {game.active && (
-                    <div
-                      className="pointer-events-none absolute inset-y-0 w-1/4 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-shimmer-sweep"
-                      style={{ animationDelay: `${idx * 0.9}s` }}
-                    />
-                  )}
-
                   {isFeatured ? (
                     <>
                       <div className="relative flex items-center gap-3.5 min-w-0 flex-1">
                         <BannerThumb type={game.id} locked={!game.active} floatDelay={idx * 0.35} />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-base sm:text-xl font-black text-white leading-snug line-clamp-2">
-                              {game.title}
-                            </span>
+                            <span className="qada-game-card__title">{game.title}</span>
                             {!game.active && (
-                              <span className="inline-flex items-center gap-1 rounded-lg bg-black/25 border border-white/25 px-2 py-0.5 text-[11px] font-black text-amber-100 shrink-0">
-                                <Lock className="w-3 h-3" />
+                              <span className="inline-flex items-center gap-1 rounded-lg bg-white/15 border border-white/25 px-2 py-0.5 qada-text-caption font-black shrink-0">
+                                <Lock className="w-3.5 h-3.5" />
                                 قريباً
                               </span>
                             )}
                           </div>
-                          <p className="text-xs sm:text-sm font-bold text-white/95 line-clamp-2 leading-snug mt-0.5 break-words">
+                          <p className="qada-game-card__desc mt-0.5" title={game.subtitle}>
                             {game.subtitle}
                           </p>
+                          {meta && (
+                            <span className="qada-game-card__meta tabular-nums mt-1.5" title={meta}>
+                              {meta}
+                            </span>
+                          )}
                         </div>
                       </div>
-                      <div className="relative shrink-0 text-white/95 transition-transform group-hover:-translate-x-1">
-                        {game.active ? (
-                          <ChevronLeft className="w-6 h-6" />
-                        ) : (
-                          <Lock className="w-5 h-5 text-white/75" />
-                        )}
-                      </div>
+                      <span className="relative shrink-0 text-white/90 transition-transform group-hover:-translate-x-1">
+                        {game.active ? <ChevronLeft className="w-6 h-6" /> : <Lock className="w-5 h-5 text-white/70" />}
+                      </span>
                     </>
                   ) : (
                     <>
                       <div className="relative flex items-start justify-between gap-2 w-full">
                         <BannerThumb type={game.id} locked={!game.active} floatDelay={idx * 0.35} />
                         <span className="shrink-0 text-white/90 mt-1 transition-transform group-hover:-translate-x-1">
-                          {game.active ? (
-                            <ChevronLeft className="w-5 h-5" />
-                          ) : (
-                            <Lock className="w-4 h-4 text-white/75" />
-                          )}
+                          {game.active ? <ChevronLeft className="w-5 h-5" /> : <Lock className="w-4 h-4 text-white/70" />}
                         </span>
                       </div>
                       <div className="relative w-full min-w-0">
-                        <div className="text-[15px] sm:text-lg font-black text-white leading-snug line-clamp-2 break-words">
-                          {game.title}
-                        </div>
-                        <p className="text-[11px] sm:text-xs font-bold text-white/90 line-clamp-2 mt-1 leading-snug break-words">
+                        <div className="qada-game-card__title">{game.title}</div>
+                        <p className="qada-game-card__desc mt-1" title={game.subtitle}>
                           {game.subtitle}
                         </p>
+                        {meta && (
+                          <span className="qada-game-card__meta tabular-nums mt-1.5" title={meta}>
+                            {meta}
+                          </span>
+                        )}
                       </div>
                     </>
                   )}
@@ -319,7 +339,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
         {comingSoonToast && (
           <div
             role="status"
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 rounded-2xl bg-white dark:bg-[#1E293B] border-2 border-[#F59E0B] border-b-4 px-5 py-3 text-sm font-black text-[#B45309] dark:text-[#FCD34D] shadow-xl whitespace-nowrap"
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-[var(--qada-navy-800)] border-2 border-[var(--qada-navy-700)] px-5 py-3 qada-text-caption font-black text-[var(--qada-ink)] dark:text-[var(--qada-on-navy)] shadow-xl text-center"
           >
             {comingSoonToast}
           </div>

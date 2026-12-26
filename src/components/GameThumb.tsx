@@ -11,26 +11,26 @@ interface GameThumbProps {
 
 /**
  * Illustrated thumbnail from existing public/assets art, in the shared
- * navy + gold frame. Falls back to the rich SVG icon badge content.
+ * design-system frame: navy surface, category-accent edge (inherited
+ * --qada-accent from the card), token radius. Gold is reserved for the
+ * primary action, so the frame never uses it decoratively.
+ * Falls back to the rich SVG icon badge content.
  */
 export const GameThumb: React.FC<GameThumbProps> = ({
   gameId,
   size = 'lg',
-  floatDelay = 0,
   className = '',
   children,
 }) => {
   const src = GAME_THUMBNAILS[gameId];
   const [failed, setFailed] = useState(false);
-  const sizeCls =
-    size === 'lg' ? 'w-16 h-16 sm:w-[70px] sm:h-[70px] rounded-2xl' : 'w-12 h-12 rounded-2xl';
+  const sizeCls = size === 'lg' ? 'w-[72px] h-[72px]' : 'w-14 h-14';
 
   if (!src || failed) return <>{children}</>;
 
   return (
     <div
-      style={{ animationDelay: `${floatDelay}s` }}
-      className={`relative shrink-0 ${sizeCls} overflow-hidden bg-[#0F172A] border-2 border-[#F59E0B]/80 shadow-[0_6px_0_rgba(15,23,42,0.28),0_10px_18px_rgba(15,23,42,0.25)] animate-float-icon ${className}`}
+      className={`relative shrink-0 ${sizeCls} overflow-hidden rounded-[var(--qada-radius-lg)] bg-[var(--qada-navy-900)] border-2 border-[color-mix(in_srgb,var(--qada-accent,var(--qada-accent-party))_70%,transparent)] shadow-[0_6px_0_rgba(9,16,32,0.55),0_10px_18px_rgba(15,23,42,0.3)] ${className}`}
     >
       <img
         src={src}
@@ -43,7 +43,7 @@ export const GameThumb: React.FC<GameThumbProps> = ({
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0F172A]/35 via-transparent to-white/15"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[var(--qada-navy-950)]/35 via-transparent to-white/10"
       />
     </div>
   );

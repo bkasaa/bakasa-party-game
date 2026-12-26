@@ -40,6 +40,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const { isFullscreen, isSupported: fsSupported, toggleFullscreen } = useFullscreen();
   const [sfxMuted, setSfxMuted] = useState<boolean>(() => soundManager.isMuted());
   const [musicMuted, setMusicMuted] = useState<boolean>(() => soundManager.isMusicMuted());
+  const [sfxVolume, setSfxVolume] = useState<number>(() => soundManager.getSfxVolume());
+  const [musicVolume, setMusicVolume] = useState<number>(() => soundManager.getMusicVolume());
   const [penaltyIntensity, setPenaltyIntensity] = usePenaltyIntensity();
   const [usedCount, setUsedCount] = useState<number>(() => getUsedItemsCount());
   const [confirmReset, setConfirmReset] = useState(false);
@@ -49,9 +51,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   useEffect(() => {
     const unsubSfx = soundManager.subscribe(setSfxMuted);
     const unsubMusic = soundManager.subscribeMusic(setMusicMuted);
+    const unsubVolumes = soundManager.subscribeVolumes((sfx, music) => {
+      setSfxVolume(sfx);
+      setMusicVolume(music);
+    });
     return () => {
       unsubSfx();
       unsubMusic();
+      unsubVolumes();
     };
   }, []);
 
@@ -174,10 +181,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
                 <div className="min-w-0">
                   <div className="text-sm sm:text-base font-black text-[#1E293B] dark:text-white">
-                    أصوات التفاعل والتنبيهات
+                    كتم الصوت كله
                   </div>
                   <div className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8]">
-                    {sfxMuted ? 'مكتومة حالياً' : 'شغالة — كليكات وصفارة الفوز'}
+                    {sfxMuted ? 'كل الأصوات والموسيقى مكتومة' : 'شغال — كليكات ومؤثرات وموسيقى'}
                   </div>
                 </div>
               </div>
@@ -230,6 +237,47 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {musicMuted ? 'إيقاف' : 'تشغيل'}
               </span>
             </button>
+
+            {/* Volume Sliders: SFX vs Music */}
+            <div className="w-full rounded-2xl qada-card px-4 py-3.5 flex flex-col gap-3">
+              <label className="flex flex-col gap-1.5">
+                <span className="flex items-center justify-between text-xs sm:text-sm font-black text-[#1E293B] dark:text-white">
+                  <span>🔊 صوت المؤثرات</span>
+                  <span className="tabular-nums">{formatNumber(Math.round(sfxVolume * 100))}٪</span>
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(sfxVolume * 100)}
+                  aria-label="مستوى صوت المؤثرات"
+                  onChange={(e) => {
+                    soundManager.unlock();
+                    soundManager.setSfxVolume(Number(e.target.value) / 100);
+                  }}
+                  onPointerUp={() => soundManager.play('confirm')}
+                  className="w-full min-h-[32px] accent-[#14B8A6]"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="flex items-center justify-between text-xs sm:text-sm font-black text-[#1E293B] dark:text-white">
+                  <span>🎵 صوت الموسيقى</span>
+                  <span className="tabular-nums">{formatNumber(Math.round(musicVolume * 100))}٪</span>
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(musicVolume * 100)}
+                  aria-label="مستوى صوت الموسيقى"
+                  onChange={(e) => {
+                    soundManager.unlock();
+                    soundManager.setMusicVolume(Number(e.target.value) / 100);
+                  }}
+                  className="w-full min-h-[32px] accent-[#F59E0B]"
+                />
+              </label>
+            </div>
 
             {/* Theme Toggle */}
             <button
