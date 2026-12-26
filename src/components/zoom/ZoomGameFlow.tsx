@@ -31,6 +31,26 @@ const ZOOM_DURATION_SEC = 18;
 const TIER_3X_END_SEC = 6;
 const TIER_2X_END_SEC = 12;
 
+function zoomLevelLabel(scale: number): string {
+  if (scale >= 3.2) return '🔍 قريبة أوي… تفاصيل بس';
+  if (scale >= 1.8) return '🔍 بدأت تبان الملامح';
+  if (scale > 1.05) return '🔍 قربت تكمل';
+  return '✨ الصورة كاملة';
+}
+
+/** Deterministic confetti-lite pieces for the reveal moment (no media). */
+const REVEAL_CONFETTI = [
+  { left: '8%', dx: '-28px', rot: '300deg', color: 'var(--qada-gold)', delay: '0ms' },
+  { left: '18%', dx: '18px', rot: '-260deg', color: 'var(--qada-accent-arcade)', delay: '40ms' },
+  { left: '30%', dx: '-12px', rot: '380deg', color: 'var(--qada-accent-party)', delay: '80ms' },
+  { left: '42%', dx: '24px', rot: '-320deg', color: 'var(--qada-gold-soft)', delay: '20ms' },
+  { left: '52%', dx: '-20px', rot: '280deg', color: 'var(--qada-accent-arcade)', delay: '60ms' },
+  { left: '62%', dx: '14px', rot: '-380deg', color: 'var(--qada-gold)', delay: '0ms' },
+  { left: '72%', dx: '-16px', rot: '340deg', color: 'var(--qada-accent-party)', delay: '90ms' },
+  { left: '82%', dx: '22px', rot: '-300deg', color: 'var(--qada-accent-football)', delay: '50ms' },
+  { left: '90%', dx: '-24px', rot: '360deg', color: 'var(--qada-gold-soft)', delay: '30ms' },
+] as const;
+
 function computeZoomTransform(item: ZoomItem, progress: number) {
   const scale = Number((5.0 * Math.pow(1 / 5.0, progress)).toFixed(3));
   const panStrength = 1 - progress;
@@ -156,7 +176,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
         zoomLayerRef.current.style.transform = `scale(${scale}) translate3d(${translateX}%, ${translateY}%, 0)`;
       }
       if (zoomPctRef.current) {
-        zoomPctRef.current.textContent = `🔍 ${Math.round(scale * 100)}%`;
+        zoomPctRef.current.textContent = zoomLevelLabel(scale);
       }
 
       const rem = Math.max(0, ZOOM_DURATION_SEC - elapsed);
@@ -226,7 +246,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
         const ptsNow = getTierPoints(elapsed);
         const remNow = Math.max(0, ZOOM_DURATION_SEC - elapsed);
         if (zoomPctRef.current) {
-          zoomPctRef.current.textContent = `🔍 ${Math.round(scale * 100)}%`;
+          zoomPctRef.current.textContent = zoomLevelLabel(scale);
         }
         if (timerLabelRef.current) {
           timerLabelRef.current.textContent = `${remNow.toFixed(1)} ث · +${formatNumber(ptsNow)} نقط`;
@@ -386,7 +406,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
         }}
       />
 
-      <main className="flex-1 w-full max-w-xl mx-auto px-4 pb-6 pt-2 flex flex-col">
+      <main className="flex-1 w-full max-w-xl mx-auto qada-safe-x qada-safe-bottom pt-2 flex flex-col">
         {/* PHASE 1: READY */}
         {phase === 'READY' && (
           <div className="flex-1 flex flex-col items-center justify-center py-3 text-center gap-4 animate-screen-in">
@@ -396,10 +416,10 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
               </div>
 
               <h2 className="text-2xl font-black text-[#1E293B] dark:text-white mb-2">
-                تخمين من الزووم 500%!
+                خمّن الصورة من قريب!
               </h2>
               <p className="text-sm font-bold text-[#64748B] dark:text-[#94A3B8] leading-relaxed tabular-nums">
-                {formatNumber(ZOOM_ITEMS.length)} صورة ورسمة بتبدأ مقربة 500% على جزء من الصورة وبتتفك
+                {formatNumber(ZOOM_ITEMS.length)} صورة ورسمة بتبدأ مقربة أوي على تفصيلة صغيرة وبتتفك
                 تدريجياً في {ZOOM_DURATION_SEC} ثانية: ×3 نقاط (أول 6ث) · ×2 نقاط (6-12ث) · ×1 نقطة
                 (آخر 6ث)!
               </p>
@@ -407,7 +427,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
 
             <div className="w-full max-w-md rounded-3xl qada-card p-4 text-right flex flex-col gap-3.5">
               <div>
-                <div className="text-xs font-black text-[#64748B] dark:text-[#94A3B8] mb-2">
+                <div className="qada-text-caption font-black text-[#64748B] dark:text-[#94A3B8] mb-2">
                   اختار الفئة:
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -419,7 +439,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
                         soundManager.play('click');
                         setSelectedCategory(cat);
                       }}
-                      className={`min-h-[38px] px-3.5 rounded-xl text-xs font-black border transition-transform active:scale-95 whitespace-nowrap ${
+                      className={`min-h-[var(--qada-touch)] px-4 rounded-xl qada-text-caption font-black border transition-transform active:scale-95 whitespace-nowrap ${
                         selectedCategory === cat
                           ? 'bg-[#0D9488] text-white border-[#0F766E] shadow-[0_2px_0_#115E59]'
                           : 'bg-[#FFF9F0] dark:bg-[#0F172A] border-[#E7DEC8] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1]'
@@ -432,7 +452,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
               </div>
 
               <div>
-                <div className="text-xs font-black text-[#64748B] dark:text-[#94A3B8] mb-2">
+                <div className="qada-text-caption font-black text-[#64748B] dark:text-[#94A3B8] mb-2">
                   عدد الجولات:
                 </div>
                 <div className="grid grid-cols-4 gap-2">
@@ -444,7 +464,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
                         soundManager.play('click');
                         setTotalRounds(cnt);
                       }}
-                      className={`min-h-[40px] rounded-xl text-xs font-black border transition-transform active:scale-95 tabular-nums ${
+                      className={`min-h-[var(--qada-touch)] rounded-xl qada-text-caption font-black border transition-transform active:scale-95 tabular-nums ${
                         totalRounds === cnt
                           ? 'bg-[#F59E0B] text-[#1E293B] border-[#D97706] shadow-[0_2px_0_#B45309]'
                           : 'bg-[#FFF9F0] dark:bg-[#0F172A] border-[#E7DEC8] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1]'
@@ -472,7 +492,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
         {(phase === 'ZOOMING' || phase === 'PICK_WINNER') && (
           <div className="flex-1 flex flex-col items-center justify-between gap-3 py-1">
             {/* Unboxed Metadata Bar */}
-            <div className="w-full max-w-md flex items-center justify-between text-xs sm:text-sm font-black text-[#475569] dark:text-[#CBD5E1] px-1">
+            <div className="w-full max-w-md flex items-center justify-between qada-text-caption sm:text-base font-black text-[#475569] dark:text-[#CBD5E1] px-1">
               <span className="tabular-nums">
                 جولة {formatNumber(roundNum)} / {formatNumber(totalRounds)} · {currentItem.category}
               </span>
@@ -505,8 +525,13 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
             )}
 
             {/* Smooth Zoom Viewport Card */}
-            <div className="w-full max-w-md rounded-3xl qada-card p-3 sm:p-4 flex flex-col items-center">
-              <div className="relative w-full aspect-square max-h-[340px] rounded-2xl overflow-hidden border-2 border-[#E7DEC8] dark:border-[#334155] bg-slate-100 dark:bg-slate-900 select-none">
+            <div className="w-full max-w-md rounded-[var(--qada-radius-xl)] qada-card p-3 sm:p-4 flex flex-col items-center">
+              <div
+                className={`relative aspect-square rounded-[var(--qada-radius-lg)] overflow-hidden border-2 border-[#E7DEC8] dark:border-[#334155] bg-[var(--qada-navy-900)] select-none ${
+                  phase === 'PICK_WINNER' ? 'animate-qada-reveal-pop' : ''
+                }`}
+                style={{ width: 'min(88vw, 46dvh, 420px)' }}
+              >
                 <div
                   key={`${roundNum}-${currentItem.id}`}
                   ref={zoomLayerRef}
@@ -538,9 +563,29 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
 
                 {/* Expanding Answer Reveal Burst Ring on Reveal */}
                 {phase === 'PICK_WINNER' && (
-                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                    <div className="w-40 h-40 rounded-full border-[5px] border-emerald-400/90 animate-answer-burst" />
-                  </div>
+                  <>
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-0 animate-qada-reveal-flash" />
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+                      {REVEAL_CONFETTI.map((piece, i) => (
+                        <span
+                          key={i}
+                          className="animate-qada-confetti-lite absolute top-0 h-2.5 w-1.5 rounded-sm"
+                          style={
+                            {
+                              left: piece.left,
+                              backgroundColor: piece.color,
+                              animationDelay: piece.delay,
+                              '--confetti-dx': piece.dx,
+                              '--confetti-rot': piece.rot,
+                            } as React.CSSProperties
+                          }
+                        />
+                      ))}
+                    </div>
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                      <div className="w-40 h-40 rounded-full border-[5px] border-[var(--qada-gold)]/90 animate-answer-burst" />
+                    </div>
+                  </>
                 )}
 
                 {/* Optical Lens Radial Vignette + Reticle Corners (shown while zooming) */}
@@ -567,15 +612,19 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
                 {/* Live Zoom Magnification Corner Readout */}
                 <div
                   ref={zoomPctRef}
-                  dir="ltr"
-                  className="absolute top-3 left-3 rounded-xl bg-slate-950/80 border border-white/15 text-amber-300 px-2.5 py-1 text-xs font-black tabular-nums backdrop-blur-sm shadow"
+                  role="status"
+                  className="absolute top-3 start-3 rounded-xl bg-[var(--qada-navy-950)]/85 border border-white/15 text-[var(--qada-gold-soft)] px-3 py-1.5 qada-text-caption font-black backdrop-blur-sm shadow"
                 >
-                  🔍 {phase === 'PICK_WINNER' ? '100%' : '500%'}
+                  {phase === 'PICK_WINNER' ? '✨ الصورة كاملة' : '🔍 قريبة أوي… تفاصيل بس'}
                 </div>
               </div>
 
               {/* GPU-scaled Progress Strip */}
-              <div className="w-full h-2.5 rounded-full bg-[#EAE0D0] dark:bg-[#0F172A] overflow-hidden mt-3">
+              <div
+                role="progressbar"
+                aria-label="تقدم فك الزووم"
+                className="w-full h-3 rounded-full bg-[#EAE0D0] dark:bg-[#0F172A] overflow-hidden mt-3"
+              >
                 <div
                   ref={progressBarRef}
                   className="w-full h-full rounded-full origin-right will-change-transform"
@@ -589,7 +638,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
               {phase === 'ZOOMING' && (
                 <div className="w-full mt-2.5 flex flex-col gap-2">
                   {/* 3-Stage Progressive Zoom Clue Steps */}
-                  <div className="grid grid-cols-3 gap-1.5 text-[11px] font-black text-center tabular-nums">
+                  <div className="grid grid-cols-3 gap-1.5 qada-text-caption font-black text-center tabular-nums">
                     <div
                       className={`py-1 px-1.5 rounded-lg border transition-colors ${
                         potentialPointsUi === 3
@@ -597,7 +646,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
                           : 'bg-[#FFF9F0] dark:bg-[#0F172A] text-[#64748B] dark:text-[#94A3B8] border-[#E7DEC8] dark:border-[#334155]'
                       }`}
                     >
-                      5× تفاصيل · +3
+                      تفاصيل · +3
                     </div>
                     <div
                       className={`py-1 px-1.5 rounded-lg border transition-colors ${
@@ -606,7 +655,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
                           : 'bg-[#FFF9F0] dark:bg-[#0F172A] text-[#64748B] dark:text-[#94A3B8] border-[#E7DEC8] dark:border-[#334155]'
                       }`}
                     >
-                      3× ملامح · +2
+                      ملامح · +2
                     </div>
                     <div
                       className={`py-1 px-1.5 rounded-lg border transition-colors ${
@@ -615,11 +664,11 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
                           : 'bg-[#FFF9F0] dark:bg-[#0F172A] text-[#64748B] dark:text-[#94A3B8] border-[#E7DEC8] dark:border-[#334155]'
                       }`}
                     >
-                      1× كاملة · +1
+                      كاملة · +1
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 text-xs font-black">
+                  <div className="flex items-center justify-between gap-2 qada-text-caption font-black">
                     <div className="flex items-center gap-2">
                       <span className="text-[#1E293B] dark:text-white tabular-nums">
                         +{formatNumber(potentialPointsUi)}{' '}
@@ -645,7 +694,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
                           setHintRevealed(true);
                         }}
                         disabled={hintRevealed}
-                        className={`min-h-[34px] px-3 rounded-xl text-xs font-black flex items-center gap-1 transition-transform whitespace-nowrap shrink-0 ${
+                        className={`min-h-[var(--qada-touch)] px-3.5 rounded-xl qada-text-caption font-black flex items-center gap-1 transition-transform whitespace-nowrap shrink-0 ${
                           hintRevealed
                             ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700'
                             : 'qada-btn-amber text-[#1E293B] active:scale-95'
@@ -655,14 +704,14 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
                         <span>{hintRevealed ? 'تم عرض التلميح' : 'تلميح 💡'}</span>
                       </button>
                     ) : (
-                      <span className="text-[11px] font-bold text-[#94A3B8] tabular-nums">
+                      <span className="qada-text-caption font-bold text-[#94A3B8] tabular-nums">
                         تلميح خلال {formatNumber(hintCountdownUi)}ث
                       </span>
                     )}
                   </div>
 
                   {hintRevealed && (
-                    <div className="w-full rounded-xl bg-[#FFFBEB] dark:bg-amber-950/60 border border-[#FDE68A] dark:border-amber-700/70 px-3 py-2 text-xs font-black text-[#92400E] dark:text-amber-200 text-center animate-screen-in">
+                    <div className="w-full rounded-xl bg-[#FFFBEB] dark:bg-amber-950/60 border border-[#FDE68A] dark:border-amber-700/70 px-3 py-2.5 qada-text-caption font-black text-[#92400E] dark:text-amber-200 text-center animate-screen-in">
                       💡 الفئة: {currentItem.category} — {currentItem.hint}
                     </div>
                   )}
@@ -682,7 +731,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
             ) : (
               <div className="w-full max-w-md rounded-3xl qada-card p-4 text-center flex flex-col gap-3 animate-score-pop">
                 <div>
-                  <div className="text-xs font-black text-[#0D9488] dark:text-[#2DD4BF] flex items-center justify-center gap-1 mb-0.5">
+                  <div className="qada-text-caption font-black text-[#0D9488] dark:text-[#2DD4BF] flex items-center justify-center gap-1 mb-0.5">
                     <Eye className="w-3.5 h-3.5" />
                     <span>الصورة الكاملة:</span>
                   </div>
@@ -691,7 +740,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
                   </h3>
                 </div>
 
-                <div className="text-xs font-black text-[#64748B] dark:text-[#94A3B8]">
+                <div className="qada-text-caption font-black text-[#64748B] dark:text-[#94A3B8]">
                   مين جاوب صح؟ (ياخد +{formatNumber(potentialPointsUi)} نقط)
                 </div>
 
@@ -701,10 +750,11 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
                       key={p.id}
                       type="button"
                       onClick={() => awardAndAdvance(p.id)}
-                      className="min-h-[48px] rounded-2xl bg-[#FFF9F0] dark:bg-[#0F172A] border-2 border-[#E7DEC8] dark:border-[#334155] hover:border-[#10B981] px-2.5 py-1.5 flex items-center gap-2 text-right transition-transform active:scale-95"
+                      title={p.name}
+                      className="min-h-[var(--qada-touch-lg)] rounded-2xl bg-[#FFF9F0] dark:bg-[#0F172A] border-2 border-[#E7DEC8] dark:border-[#334155] hover:border-[#10B981] px-2.5 py-1.5 flex items-center gap-2 text-right transition-transform active:scale-95"
                     >
                       <PlayerAvatar avatarId={p.avatarId} name={p.name} size="sm" />
-                      <span className="text-xs sm:text-sm font-black text-[#1E293B] dark:text-white truncate flex-1">
+                      <span className="qada-text-caption sm:text-base font-black text-[#1E293B] dark:text-white truncate flex-1">
                         {p.name}
                       </span>
                       <Check className="w-4 h-4 text-[#10B981] shrink-0" />
@@ -715,7 +765,7 @@ export const ZoomGameFlow: React.FC<ZoomGameFlowProps> = ({
                 <button
                   type="button"
                   onClick={() => awardAndAdvance(null)}
-                  className="w-full min-h-[44px] rounded-2xl qada-glass-pill text-xs sm:text-sm font-black text-[#64748B] dark:text-[#CBD5E1] active:scale-[0.98] transition-transform"
+                  className="w-full min-h-[var(--qada-touch)] rounded-2xl qada-glass-pill qada-text-caption sm:text-base font-black text-[#64748B] dark:text-[#CBD5E1] active:scale-[0.98] transition-transform"
                 >
                   محدش جاوب صح (0 نقط — اللي بعده)
                 </button>
